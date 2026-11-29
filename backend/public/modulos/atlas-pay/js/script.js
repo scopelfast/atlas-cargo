@@ -1460,6 +1460,17 @@
       cobField('Situação', badgeStatus(c.STATUS)) +
       cobField('Tipo', badgeModalidade(c.MODALIDADE) + ' · ' + direcaoCob(c)) +
       cobField('Valor', fmtBRL(c.VALOR_CENTAVOS)) +
+      (c.AJUSTE_CENTAVOS != null || c.VL_LIQUIDADO_CENTAVOS != null
+        ? cobField(
+            'Ajuste / liquidado',
+            (Number(c.AJUSTE_CENTAVOS) || 0) === 0
+              ? fmtBRL(c.VL_LIQUIDADO_CENTAVOS != null ? c.VL_LIQUIDADO_CENTAVOS : c.VALOR_CENTAVOS)
+              : (Number(c.AJUSTE_CENTAVOS) > 0 ? '+' : '') +
+                fmtBRL(Math.abs(Number(c.AJUSTE_CENTAVOS) || 0)) +
+                ' → ' +
+                fmtBRL(c.VL_LIQUIDADO_CENTAVOS)
+          )
+        : '') +
       cobField('Criada em', fmtQuando(c.DH_CRIACAO)) +
       cobField('Pagador', rotuloPagadorCob(c)) +
       cobField('Beneficiário', rotuloBeneficiarioCob(c)) +
@@ -1503,15 +1514,42 @@
       (c.STATUS === 'ABERTA' || c.STATUS === 'PAGA') &&
       hasPerm('FIN_COBRANCA_CANCELAR') &&
       !bloqueado;
+    var podeWaUi =
+      c.STATUS === 'ABERTA' && hasPerm('FIN_COBRANCA_WHATSAPP') && !bloqueado;
 
     var baixaBox = document.getElementById('apBaixaBox');
     if (baixaBox) {
-      baixaBox.style.display = c.STATUS === 'ABERTA' || bloqueado ? 'flex' : 'none';
+      baixaBox.style.display =
+        podeBaixaUi || podeCancUi || podeWaUi || (bloqueado && c.STATUS === 'ABERTA')
+          ? 'flex'
+          : 'none';
+    }
+    var ajusteRow = document.getElementById('apBaixaAjusteRow');
+    if (ajusteRow) {
+      ajusteRow.style.display = podeBaixaUi ? '' : 'none';
+    }
+    if (podeBaixaUi) {
+      cobSelValorCentavos = Number(c.VALOR_CENTAVOS) || 0;
+      var dEl = document.getElementById('baixaDesconto');
+      var aEl = document.getElementById('baixaAcrescimo');
+      if (dEl) dEl.value = '';
+      if (aEl) aEl.value = '';
+      atualizarPreviewLiquidado(c.VALOR_CENTAVOS);
     }
     var btnBaixa = document.getElementById('btnBaixar');
     if (btnBaixa) {
       btnBaixa.style.display = podeBaixaUi ? '' : 'none';
       btnBaixa.disabled = !podeBaixaUi;
+    }
+    var btnWaPix = document.getElementById('btnWhatsappPix');
+    if (btnWaPix) {
+      btnWaPix.style.display = podeWaUi ? '' : 'none';
+      btnWaPix.disabled = !podeWaUi;
+    }
+    var btnWaAviso = document.getElementById('btnWhatsappAviso');
+    if (btnWaAviso) {
+      btnWaAviso.style.display = podeWaUi ? '' : 'none';
+      btnWaAviso.disabled = !podeWaUi;
     }
     var btnCanc = document.getElementById('btnCancelarCob');
     if (btnCanc) {
@@ -1573,6 +1611,7 @@
     FIN_COBRANCA_GERAR: { GRUPO: 'COBRANCA', DESCRICAO: 'Gerar cobranças' },
     FIN_COBRANCA_CANCELAR: { GRUPO: 'COBRANCA', DESCRICAO: 'Cancelar cobranças' },
     FIN_COBRANCA_BAIXAR: { GRUPO: 'COBRANCA', DESCRICAO: 'Baixa manual de cobranças' },
+    FIN_COBRANCA_WHATSAPP: { GRUPO: 'COBRANCA', DESCRICAO: 'Enviar WhatsApp de cobrança / PIX' },
     FIN_CONFIGURAR: { GRUPO: 'ADMIN', DESCRICAO: 'Configurar parâmetros financeiros' },
     FIN_GERENCIAR_PERMISSOES: { GRUPO: 'ADMIN', DESCRICAO: 'Administrar permissões do tenant' },
   };
@@ -1713,6 +1752,14 @@
     var tabDashMeu = document.getElementById('tabBtnDashTenant');
     if (tabDashMeu) {
       tabDashMeu.style.display = '';
+    }
+    var btnIrDashAtlas = document.getElementById('btnIrDashAtlas');
+    if (btnIrDashAtlas) {
+      btnIrDashAtlas.style.display = podeOperarAgentes ? '' : 'none';
+    }
+    var linkMockDashAtlas = document.getElementById('linkMockDashAtlas');
+    if (linkMockDashAtlas) {
+      linkMockDashAtlas.style.display = podeOperarAgentes ? '' : 'none';
     }
     var dhWrap = document.getElementById('cfgDhInicioWrap');
     if (dhWrap) {
@@ -2020,6 +2067,42 @@
     var naPublicar = hostId === 'apAgenteHostContrato';
     if (hostContrato) hostContrato.style.display = naPublicar ? '' : 'none';
     sincronizarTopoTenant(nomeTab);
+  }
+
+  function irParaTab(nomeTab) {
+    var btn = document.querySelector(
+      '.atlas-pay-container .tabs .tab-btn[data-tab="' + nomeTab + '"]'
+    );
+    if (btn && btn.style.display !== 'none') btn.click();
+  }
+
+  function parseReaisInput(el) {
+    if (!el || el.value == null || String(el.value).trim() === '') return 0;
+    var n = Number(String(el.value).replace(',', '.'));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  var cobSelValorCentavos = 0;
+
+  function atualizarPreviewLiquidado(valorCentavos) {
+    cobSelValorCentavos = Number(valorCentavos) || cobSelValorCentavos || 0;
+    var desc = parseReaisInput(document.getElementById('baixaDesconto'));
+    var acre = parseReaisInput(document.getElementById('baixaAcrescimo'));
+    var prev = document.getElementById('baixaLiquidadoPrev');
+    if (!prev) return;
+    if (desc > 0 && acre > 0) {
+      prev.textContent = 'Use só desconto ou só acréscimo';
+      prev.style.color = '#b91c1c';
+      return;
+    }
+    var liq = cobSelValorCentavos - Math.round(desc * 100) + Math.round(acre * 100);
+    if (liq < 0) {
+      prev.textContent = 'Desconto maior que a fatura';
+      prev.style.color = '#b91c1c';
+      return;
+    }
+    prev.style.color = '';
+    prev.textContent = fmtBRL(liq);
   }
 
   function initTabs() {
@@ -3564,6 +3647,24 @@
       });
     };
 
+    var dInp = document.getElementById('baixaDesconto');
+    var aInp = document.getElementById('baixaAcrescimo');
+    if (dInp) dInp.addEventListener('input', function () { atualizarPreviewLiquidado(); });
+    if (aInp) aInp.addEventListener('input', function () { atualizarPreviewLiquidado(); });
+
+    var btnIrAtlas = document.getElementById('btnIrDashAtlas');
+    if (btnIrAtlas) {
+      btnIrAtlas.onclick = function () {
+        irParaTab('dash-atlas');
+      };
+    }
+    var btnIrMeu = document.getElementById('btnIrDashMeu');
+    if (btnIrMeu) {
+      btnIrMeu.onclick = function () {
+        irParaTab('dash-tenant');
+      };
+    }
+
     document.getElementById('btnBaixar').onclick = async function () {
       var msg = document.getElementById('msgBaixa');
       msg.textContent = '';
@@ -3573,8 +3674,28 @@
         notify('Sem permissão FIN_COBRANCA_BAIXAR.', 'error');
         return;
       }
+      var descontoReais = parseReaisInput(document.getElementById('baixaDesconto'));
+      var acrescimoReais = parseReaisInput(document.getElementById('baixaAcrescimo'));
+      if (descontoReais > 0 && acrescimoReais > 0) {
+        notify('Informe desconto ou acréscimo, não os dois.', 'error');
+        return;
+      }
+      var liq =
+        cobSelValorCentavos -
+        Math.round(descontoReais * 100) +
+        Math.round(acrescimoReais * 100);
+      if (liq < 0) {
+        notify('Desconto maior que o valor da fatura.', 'error');
+        return;
+      }
+      var txtAjuste =
+        descontoReais > 0
+          ? ' Desconto ' + fmtReais(descontoReais) + ' → liquidado ' + fmtBRL(liq) + '.'
+          : acrescimoReais > 0
+            ? ' Acréscimo ' + fmtReais(acrescimoReais) + ' → liquidado ' + fmtBRL(liq) + '.'
+            : '';
       if (
-        !(await confirmAp('Confirmar baixa manual desta cobrança?', {
+        !(await confirmAp('Confirmar baixa manual desta cobrança?' + txtAjuste, {
           title: 'Baixa de cobrança',
           confirmText: 'Confirmar baixa',
         }))
@@ -3586,6 +3707,8 @@
           body: JSON.stringify({
             confirmacao: 'BAIXAR',
             motivo: document.getElementById('baixaMotivo').value,
+            descontoReais: descontoReais || undefined,
+            acrescimoReais: acrescimoReais || undefined,
           }),
         });
         clearInlineMsg(msg);
@@ -3598,6 +3721,59 @@
         notify(e.message || 'Falha na baixa', 'error');
       }
     };
+
+    var btnPix = document.getElementById('btnWhatsappPix');
+    if (btnPix) {
+      btnPix.onclick = async function () {
+        if (!cobSelId) return;
+        if (!hasPerm('FIN_COBRANCA_WHATSAPP')) {
+          notify('Sem permissão FIN_COBRANCA_WHATSAPP.', 'error');
+          return;
+        }
+        if (
+          !(await confirmAp('Enviar a chave PIX desta fatura por WhatsApp?', {
+            title: 'WhatsApp · PIX',
+            confirmText: 'Enviar',
+          }))
+        )
+          return;
+        try {
+          var r = await api('/cobrancas/' + cobSelId + '/whatsapp-pix', {
+            method: 'POST',
+            body: JSON.stringify({ confirmacao: 'ENVIAR_PIX' }),
+          });
+          notify('PIX enviado' + (r.destinoMascara ? ' para ' + r.destinoMascara : '') + '.', 'success');
+        } catch (e) {
+          notify(e.message || 'Falha no WhatsApp PIX', 'error');
+        }
+      };
+    }
+    var btnAviso = document.getElementById('btnWhatsappAviso');
+    if (btnAviso) {
+      btnAviso.onclick = async function () {
+        if (!cobSelId) return;
+        if (!hasPerm('FIN_COBRANCA_WHATSAPP')) {
+          notify('Sem permissão FIN_COBRANCA_WHATSAPP.', 'error');
+          return;
+        }
+        if (
+          !(await confirmAp('Avisar por WhatsApp que esta fatura está em aberto?', {
+            title: 'WhatsApp · aviso',
+            confirmText: 'Avisar',
+          }))
+        )
+          return;
+        try {
+          var r = await api('/cobrancas/' + cobSelId + '/whatsapp-aviso', {
+            method: 'POST',
+            body: JSON.stringify({ confirmacao: 'AVISAR_ABERTA' }),
+          });
+          notify('Aviso enviado' + (r.destinoMascara ? ' para ' + r.destinoMascara : '') + '.', 'success');
+        } catch (e) {
+          notify(e.message || 'Falha no WhatsApp aviso', 'error');
+        }
+      };
+    }
 
     var btnFiltrarPerm = document.getElementById('btnFiltrarPerm');
     if (btnFiltrarPerm) {

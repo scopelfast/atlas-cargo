@@ -849,8 +849,31 @@ function assertPodeBaixarOuCancelar(cob, sessionTenantId) {
   }
 }
 
+function parseCentavosAjuste(opts) {
+  const o = opts || {};
+  let desc = o.descontoCentavos;
+  let acre = o.acrescimoCentavos;
+  if (desc == null && o.descontoReais != null && String(o.descontoReais).trim() !== '') {
+    desc = reaisParaCentavos(o.descontoReais);
+  }
+  if (acre == null && o.acrescimoReais != null && String(o.acrescimoReais).trim() !== '') {
+    acre = reaisParaCentavos(o.acrescimoReais);
+  }
+  const desconto = Math.max(0, Math.round(Number(desc) || 0));
+  const acrescimo = Math.max(0, Math.round(Number(acre) || 0));
+  if (desconto > 0 && acrescimo > 0) {
+    throw new ErroFinanceiro(
+      'Informe desconto ou acréscimo, não os dois ao mesmo tempo.',
+      400,
+      'AJUSTE_AMBOS'
+    );
+  }
+  return { desconto, acrescimo, ajuste: acrescimo - desconto };
+}
+
 async function baixarCobrancaManual(tenantId, id, usuario, motivo, ip, opts) {
   const sessionTenantId = opts && opts.sessionTenantId != null ? opts.sessionTenantId : tenantId;
+  const { desconto, acrescimo, ajuste } = parseCentavosAjuste(opts);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -864,17 +887,37 @@ async function baixarCobrancaManual(tenantId, id, usuario, motivo, ip, opts) {
     if (String(cob.STATUS).toUpperCase() !== 'ABERTA') {
       throw new ErroFinanceiro('Só é possível baixar cobrança em aberto.', 409, 'STATUS');
     }
-    const det = String(motivo || '').trim().slice(0, 400);
-    if (det.length < 3) throw new ErroFinanceiro('Informe o motivo da baixa (mín. 3 caracteres).', 400, 'MOTIVO');
+    const detBase = String(motivo || '').trim().slice(0, 400);
+    if (detBase.length < 3) throw new ErroFinanceiro('Informe o motivo da baixa (mín. 3 caracteres).', 400, 'MOTIVO');
+
+    const valorOrig = Number(cob.VALOR_CENTAVOS) || 0;
+    if (desconto > valorOrig) {
+      throw new ErroFinanceiro(
+        'Desconto não pode ser maior que o valor da fatura.',
+        400,
+        'DESCONTO_EXCEDE'
+      );
+    }
+    const liquidado = valorOrig + ajuste;
+    if (liquidado < 0) {
+      throw new ErroFinanceiro('Valor liquidado inválido.', 400, 'LIQUIDADO_INVALIDO');
+    }
+
+    const det =
+      (ajuste === 0
+        ? detBase
+        : `${detBase} | original=${valorOrig}c ajuste=${ajuste}c liquidado=${liquidado}c`).slice(0, 400);
 
     await client.query(
       `UPDATE "FIN_COBRANCA"
           SET "STATUS" = 'PAGA',
               "DH_BAIXA" = CURRENT_TIMESTAMP,
               "SGUSER_BAIXA" = $2,
-              "DS_BAIXA" = $3
+              "DS_BAIXA" = $3,
+              "AJUSTE_CENTAVOS" = $4,
+              "VL_LIQUIDADO_CENTAVOS" = $5
         WHERE "ID" = $1 AND "STATUS" = 'ABERTA'`,
-      [id, usuario, det]
+      [id, usuario, det, ajuste, liquidado]
     );
     await client.query(
       `INSERT INTO "FIN_COBRANCA_EVENTO"
@@ -924,7 +967,11 @@ async function cancelarCobrancaManual(tenantId, id, usuario, motivo, origem, ip,
       );
       await client.query(
         `UPDATE "FIN_COBRANCA"
-            SET "DH_BAIXA" = NULL, "SGUSER_BAIXA" = NULL, "DS_BAIXA" = NULL
+            SET "DH_BAIXA" = NULL,
+                "SGUSER_BAIXA" = NULL,
+                "DS_BAIXA" = NULL,
+                "AJUSTE_CENTAVOS" = NULL,
+                "VL_LIQUIDADO_CENTAVOS" = NULL
           WHERE "ID" = $1`,
         [id]
       );
@@ -936,7 +983,9 @@ async function cancelarCobrancaManual(tenantId, id, usuario, motivo, origem, ip,
               "DH_CANCELAMENTO" = CURRENT_TIMESTAMP,
               "SGUSER_CANCELAMENTO" = $2,
               "DS_CANCELAMENTO" = $3,
-              "ORIGEM_CANCELAMENTO" = $4
+              "ORIGEM_CANCELAMENTO" = $4,
+              "AJUSTE_CENTAVOS" = CASE WHEN "STATUS" = 'ABERTA' THEN NULL ELSE "AJUSTE_CENTAVOS" END,
+              "VL_LIQUIDADO_CENTAVOS" = CASE WHEN "STATUS" = 'ABERTA' THEN NULL ELSE "VL_LIQUIDADO_CENTAVOS" END
         WHERE "ID" = $1 AND "STATUS" IN ('ABERTA', 'PAGA')`,
       [id, usuario, det, origemOk]
     );

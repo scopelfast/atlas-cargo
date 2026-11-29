@@ -1393,7 +1393,9 @@ CREATE TABLE IF NOT EXISTS "FIN_COBRANCA" (
   "GATEWAY_CHARGE_ID" varchar(120) NULL,
   "PIX_TXID" varchar(120) NULL,
   "PIX_COPIA_COLA" text NULL,
-  "PIX_QR_URL" text NULL
+  "PIX_QR_URL" text NULL,
+  "AJUSTE_CENTAVOS" bigint NULL,
+  "VL_LIQUIDADO_CENTAVOS" bigint NULL
 );
 CREATE TABLE IF NOT EXISTS "FIN_COBRANCA_EVENTO" (
   "ID" bigserial PRIMARY KEY,
@@ -1480,6 +1482,21 @@ WHERE NOT EXISTS (
   SELECT 1 FROM "CONFIGURACAO" c
   WHERE c."CHAVE" = 'whatsapp_destino_suporte'
     AND COALESCE(NULLIF(TRIM(c."TENANT_ID"::text), ''), 'default') = 'default'
+);
+
+-- Atlas Pay pré-PIX (ajuste na baixa + WhatsApp). Script completo:
+-- backend/scripts/financeiro_atlas_pay_pre_pix_operacao_postgres.sql
+CREATE TABLE IF NOT EXISTS "FIN_WHATSAPP_LOG" (
+  "ID" bigserial PRIMARY KEY,
+  "DH" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "ID_COBRANCA" bigint NULL,
+  "TENANT_ID" varchar(64) NOT NULL,
+  "TIPO" varchar(30) NOT NULL,
+  "SGUSUARIO" varchar(80) NULL,
+  "RESULTADO" char(1) NOT NULL,
+  "DETALHE" varchar(400) NULL,
+  "DESTINO_MASCARA" varchar(20) NULL,
+  "IP" varchar(64) NULL
 );
 
 -- -----------------------------------------------------------------------------

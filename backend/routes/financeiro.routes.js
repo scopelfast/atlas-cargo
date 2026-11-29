@@ -295,15 +295,90 @@ router.post(
           code: 'CONFIRMACAO_OBRIGATORIA',
         });
       }
+      const body = req.body || {};
       const cob = await fin.baixarCobrancaManual(
         tid(req),
         parseInt(req.params.id, 10),
         usuario,
         motivo,
         fin.ipDe(req),
-        { sessionTenantId: sessionTenantId(req) }
+        {
+          sessionTenantId: sessionTenantId(req),
+          descontoCentavos: body.descontoCentavos != null ? body.descontoCentavos : body.desconto_centavos,
+          acrescimoCentavos: body.acrescimoCentavos != null ? body.acrescimoCentavos : body.acrescimo_centavos,
+          descontoReais: body.descontoReais != null ? body.descontoReais : body.desconto_reais,
+          acrescimoReais: body.acrescimoReais != null ? body.acrescimoReais : body.acrescimo_reais,
+        }
       );
       res.json({ success: true, cobranca: cob });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  }
+);
+
+router.get(
+  '/pix/config',
+  requireFinPerm('FIN_COBRANCA_WHATSAPP', 'FIN_COBRANCA_BAIXAR', 'FIN_CONSULTAR'),
+  async (req, res) => {
+    try {
+      const finWa = require('../services/financeiro-whatsapp.service');
+      const data = await finWa.statusPixConfig();
+      res.json({ success: true, ...data });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  }
+);
+
+router.post(
+  '/cobrancas/:id/whatsapp-pix',
+  requireFinPerm('FIN_COBRANCA_WHATSAPP'),
+  async (req, res) => {
+    try {
+      const confirmacao = String((req.body && req.body.confirmacao) || '').trim().toUpperCase();
+      if (confirmacao !== 'ENVIAR_PIX') {
+        return res.status(400).json({
+          error: 'Confirme enviando confirmacao: "ENVIAR_PIX".',
+          code: 'CONFIRMACAO_OBRIGATORIA',
+        });
+      }
+      const finWa = require('../services/financeiro-whatsapp.service');
+      const data = await finWa.enviarPix({
+        tenantId: tid(req),
+        id: parseInt(req.params.id, 10),
+        usuario: loginReq(req),
+        ip: fin.ipDe(req),
+        req,
+      });
+      res.json({ success: true, ...data });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  }
+);
+
+router.post(
+  '/cobrancas/:id/whatsapp-aviso',
+  requireFinPerm('FIN_COBRANCA_WHATSAPP'),
+  async (req, res) => {
+    try {
+      const confirmacao = String((req.body && req.body.confirmacao) || '').trim().toUpperCase();
+      if (confirmacao !== 'AVISAR_ABERTA') {
+        return res.status(400).json({
+          error: 'Confirme enviando confirmacao: "AVISAR_ABERTA".',
+          code: 'CONFIRMACAO_OBRIGATORIA',
+        });
+      }
+      const finWa = require('../services/financeiro-whatsapp.service');
+      const data = await finWa.enviarAvisoAberta({
+        tenantId: tid(req),
+        id: parseInt(req.params.id, 10),
+        usuario: loginReq(req),
+        ip: fin.ipDe(req),
+        req,
+      });
+      res.json({ success: true, ...data });
     } catch (e) {
       handleErr(res, e);
     }

@@ -100,6 +100,21 @@
     }
     .atlas-pay-container .tabs.tabs-com-icones .tab-btn.active i { color: var(--ac-primary, #0d2137); }
 
+    .ap-baixa-ajuste-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      width: 100%;
+      margin-bottom: 8px;
+    }
+    .ap-baixa-ajuste-grid label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+      margin-bottom: 4px;
+    }
+
     .tab-content { display: none; }
     .tab-content.active { display: block; }
 
@@ -1470,11 +1485,11 @@
 
     <div class="tabs tabs-com-icones" role="tablist">
       <button type="button" class="tab-btn active" data-tab="resumo"><i class="bx bx-pie-chart-alt-2"></i> <span>Visão geral</span></button>
+      <button type="button" class="tab-btn" data-tab="dash-atlas" id="tabBtnDashAtlas" style="display:none" title="Relatórios comerciais Atlas"><i class="bx bx-bar-chart-alt-2"></i> <span>Dash Atlas</span></button>
+      <button type="button" class="tab-btn" data-tab="dash-tenant" id="tabBtnDashTenant" title="Conexão recebida e uso pago"><i class="bx bx-line-chart"></i> <span>Meu faturamento</span></button>
       <button type="button" class="tab-btn" data-tab="contrato"><i class="bx bx-file"></i> <span>Contratos</span></button>
       <button type="button" class="tab-btn" data-tab="fechamento"><i class="bx bx-calendar-check"></i> <span id="apTabFechLabel">Fatura de uso</span></button>
       <button type="button" class="tab-btn" data-tab="cobrancas"><i class="bx bx-receipt"></i> <span>Cobranças</span></button>
-      <button type="button" class="tab-btn" data-tab="dash-atlas" id="tabBtnDashAtlas" style="display:none"><i class="bx bx-bar-chart-alt-2"></i> <span>Dash Atlas</span></button>
-      <button type="button" class="tab-btn" data-tab="dash-tenant" id="tabBtnDashTenant"><i class="bx bx-line-chart"></i> <span>Meu faturamento</span></button>
       <button type="button" class="tab-btn" data-tab="permissoes" id="tabBtnPermissoes" style="display:none"><i class="bx bx-shield-quarter"></i> <span>Permissões</span></button>
     </div>
 
@@ -1493,6 +1508,26 @@
         <p class="atlas-pay-info" id="apInadTexto"></p>
       </div>
       <div class="wms-stat-grid" id="apKpis"></div>
+      <div class="filtros-box" id="apDashAtalhos" style="margin-bottom:16px">
+        <h3 style="margin:0 0 8px"><i class="bx bx-bar-chart-alt-2"></i> Relatórios</h3>
+        <p class="atlas-pay-info" style="margin:0 0 12px">
+          Dashboards com dados reais nas abas. Os <em>mocks</em> são protótipo visual (números ilustrativos).
+        </p>
+        <div class="filtros-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:8px">
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnIrDashAtlas" style="display:none">
+            <i class="bx bx-bar-chart-alt-2"></i> Abrir Dash Atlas
+          </button>
+          <button type="button" class="btn-filtro btn-filtro-novo" id="btnIrDashMeu">
+            <i class="bx bx-line-chart"></i> Abrir Meu faturamento
+          </button>
+          <a class="btn-filtro btn-filtro-limpar" href="/modulos/atlas-pay/dash-faturamento-mock.html" target="_blank" rel="noopener" id="linkMockDashAtlas" style="display:none;text-decoration:none">
+            <i class="bx bx-window-open"></i> Mock Dash Atlas
+          </a>
+          <a class="btn-filtro btn-filtro-limpar" href="/modulos/atlas-pay/dash-tenant-mock.html" target="_blank" rel="noopener" style="text-decoration:none">
+            <i class="bx bx-window-open"></i> Mock Meu faturamento
+          </a>
+        </div>
+      </div>
       <div class="filtros-box" id="apResumoConexaoBox" style="display:none">
         <h3><i class="bx bx-user"></i> Faturamento conexão em aberto</h3>
         <p class="atlas-pay-info" style="margin:0 0 12px">
@@ -1724,8 +1759,27 @@
         </div>
         <div class="ap-modal-body" id="apCobModalBody"></div>
         <div class="ap-modal-actions" id="apBaixaBox" style="display:none">
+          <div id="apBaixaAjusteRow" class="ap-baixa-ajuste" style="display:none;width:100%">
+            <div class="ap-baixa-ajuste-grid">
+              <div>
+                <label for="baixaDesconto">Desconto (R$)</label>
+                <input id="baixaDesconto" class="form-control" type="number" min="0" step="0.01" placeholder="0,00" />
+              </div>
+              <div>
+                <label for="baixaAcrescimo">Acréscimo (R$)</label>
+                <input id="baixaAcrescimo" class="form-control" type="number" min="0" step="0.01" placeholder="0,00" />
+              </div>
+              <div>
+                <label>Liquidado</label>
+                <p class="atlas-pay-info" id="baixaLiquidadoPrev" style="margin:6px 0 0;font-weight:600">—</p>
+              </div>
+            </div>
+            <p class="atlas-pay-info" style="margin:6px 0 0">Use desconto <em>ou</em> acréscimo (não os dois). Valor original da fatura não muda.</p>
+          </div>
           <input id="baixaMotivo" class="form-control" placeholder="Motivo da baixa/cancelamento" />
           <button type="button" class="btn-filtro btn-filtro-novo" id="btnBaixar"><i class="bx bx-check"></i> Baixa manual</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnWhatsappPix" style="display:none"><i class="bx bxl-whatsapp"></i> Enviar PIX</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnWhatsappAviso" style="display:none"><i class="bx bx-bell"></i> Avisar WhatsApp</button>
           <button type="button" class="btn-filtro btn-filtro-limpar" id="btnCancelarCob" style="display:none"><i class="bx bx-x"></i> Cancelar cobrança</button>
         </div>
         <div id="msgBaixa" class="ap-modal-msg"></div>
@@ -1817,6 +1871,8 @@
         <p class="atlas-pay-info" style="margin:10px 0 0">
           Conexão da instalação padrão, faturamento dos clientes e uso SaaS.
           Escolha um tenant para filtrar o ranking de motoristas; <em>Todos</em> mostra a visão completa.
+          Protótipo visual:
+          <a href="/modulos/atlas-pay/dash-faturamento-mock.html" target="_blank" rel="noopener">dash-faturamento-mock.html</a>.
         </p>
       </div>
       <div class="wms-stat-grid" id="apDashAtlasKpis"></div>
@@ -1842,6 +1898,8 @@
         <div id="apAgenteHostDashTenant" class="ap-tenant-slot"></div>
         <p class="atlas-pay-info" style="margin:10px 0 0" id="apDashMeuHint">
           Conexão que você recebe dos motoristas e uso que paga à Atlas. Top motoristas para a próxima campanha.
+          Protótipo visual:
+          <a href="/modulos/atlas-pay/dash-tenant-mock.html" target="_blank" rel="noopener">dash-tenant-mock.html</a>.
         </p>
       </div>
       <div class="wms-stat-grid" id="apDashMeuKpis"></div>
@@ -1918,6 +1976,6 @@
     </div>
   <script src="/js/utils.js"></script>
   <script src="/js/grid-editor.js"></script>
-  <script src="js/script.js?v=20261127payDash1"></script>
+  <script src="js/script.js?v=20261128prePix2"></script>
 </body>
 </html>

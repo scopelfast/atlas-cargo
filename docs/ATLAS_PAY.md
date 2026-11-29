@@ -32,7 +32,9 @@ Fase 4: `docs/ATLAS_PAY_FASE4_INADIMPLENCIA.md`.
 - P1: catálogo/perfis FIN_*, bootstrap `FINANCEIRO_ADMIN`, overrides `EFEITO`, auditoria.
 - P2: cinco SKIPs das fases 1–2 fechados com execução real.
 
-Fora do escopo ainda: Pix/gateway. Inadimplência: **entregue** (`docs/ATLAS_PAY_FASE4_INADIMPLENCIA.md`).
+Fora do escopo ainda: Pix/gateway automático. Inadimplência: **entregue** (`docs/ATLAS_PAY_FASE4_INADIMPLENCIA.md`).
+
+**Pré-PIX (manual):** desconto/acréscimo na baixa, WhatsApp com chave PIX estática e aviso de fatura aberta — `docs/ATLAS_PAY_PRE_PIX_OPERACAO.md`.
 
 **Evolução comercial (agentes):** tabela de pacotes → piloto no 9.7 → transparência no painel do tenant → WhatsApp opcional. Roteiro: `docs/ATLAS_PAY_EVOLUCAO_AGENTES.md`.
 
@@ -81,6 +83,10 @@ Prefixo: `/api/financeiro` (JWT torre + atividade `atlas-pay` / FIN_*).
 | POST | `/fechamentos-uso/calcular` | Grava/recalcula rascunho |
 | POST | `/fechamentos-uso/:id/aprovar` | `confirmacao: "APROVAR"` |
 | POST | `/fechamentos-uso/:id/gerar-cobranca` | `confirmacao: "GERAR_COBRANCA"` (explícito) |
+| GET | `/dash/atlas` | Dash comercial Atlas (só sessão `default`) |
+| GET | `/dash/meu` | Meu faturamento (tenant alvo) |
+| POST | `/cobrancas/:id/whatsapp-pix` | Envia chave PIX via Switch (`ENVIAR_PIX`) — pré-PIX |
+| POST | `/cobrancas/:id/whatsapp-aviso` | Avisa fatura aberta via Switch (`AVISAR_ABERTA`) — pré-PIX |
 
 ## Permissão
 

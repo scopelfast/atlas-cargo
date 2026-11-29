@@ -1,8 +1,10 @@
 # Atlas Pay — evolução: cobrança dos agentes
 
-Atualizado em 27/11/2026.
+Atualizado em 28/11/2026.
 
-**Caminho acordado** (ordem fixa). Fases 1–4 do motor estão fechadas no HML local (`docs/ATLAS_PAY_FECHAMENTO_FASES_1_A_4.md`). Pix (Fase 5) fica **depois** deste roteiro.
+**Caminho acordado** (ordem fixa). Fases 1–4 do motor estão fechadas no HML local (`docs/ATLAS_PAY_FECHAMENTO_FASES_1_A_4.md`).  
+Pacote **pré-PIX** (baixa com ajuste + WhatsApp PIX/aviso + dashes): `docs/ATLAS_PAY_PRE_PIX_OPERACAO.md`.  
+Pix automático / gateway (Fase 5) fica **depois** deste roteiro + pré-PIX.
 
 Regras de negócio: `docs/PLANO_MODULO_FINANCEIRO.md`.  
 Fechamento de uso: `docs/ATLAS_PAY_FASE3_FECHAMENTO_USO.md` + decisões D1–D7.
@@ -15,7 +17,8 @@ Fechamento de uso: `docs/ATLAS_PAY_FASE3_FECHAMENTO_USO.md` + decisões D1–D7.
 | 1 | Tabela comercial Atlas (1–3 pacotes reais) | Negócio | **Pendente** — preencher abaixo |
 | 2 | Cadastro operacional no 9.7 por agente piloto | Operação + Atlas Pay | Aguarda etapa 0 + 1 |
 | 3 | Transparência no painel do tenant (contrato + fechamento + abertas) | Produto | Aguarda etapa 2 estável |
-| 4 | WhatsApp opcional (fechamento / aprovação) | Produto | Depois da 3 |
+| 3b | **Pré-PIX operação:** desconto/acréscimo na baixa; WhatsApp chave PIX + aviso fatura aberta; dashes | Produto | **Feito no HML (29/11)** — `ATLAS_PAY_PRE_PIX_OPERACAO.md` |
+| 4 | WhatsApp opcional (fechamento / aprovação + régua) | Produto | Depois da 3 / 3b manual |
 | 5 | Pix / gateway (Fase 5) | Produto + sandbox | Fora deste roteiro até piloto OK |
 
 ### Etapa 0 — Sem login tenant a tenant (**feita**)

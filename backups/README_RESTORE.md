@@ -3,8 +3,8 @@
 **Guia completo (Cursor / outro servidor / espelho scopelfast):**  
 veja na raiz do repo → [`INSTALACAO_OUTRO_SERVIDOR.md`](../INSTALACAO_OUTRO_SERVIDOR.md)
 
-Dump atual gerado em **27/11/2026** a partir de `atlas_cargo_prd` (PostgreSQL, formato custom `-Fc`), com Atlas Pay (contratos, cobranças, fechamento de uso, permissões FIN_*) e Apoio WhatsApp.
-Arquivo: `backups/atlas_cargo_prd_20261127.dump`. O `atlas_cargo_prd_20261126.dump` é o snapshot anterior.
+Dump atual gerado em **29/11/2026** a partir de `atlas_cargo_prd` (PostgreSQL, formato custom `-Fc`), com Atlas Pay (pré-PIX: ajuste na baixa, WhatsApp PIX/aviso, dashes) + fases 1–4 e Apoio WhatsApp.
+Arquivo: `backups/atlas_cargo_prd_20261129.dump`. O `atlas_cargo_prd_20261127.dump` é o snapshot anterior.
 
 Banco que **já existe** não restaura este dump por cima. Rode, nesta ordem:
 
@@ -20,6 +20,7 @@ Banco que **já existe** não restaura este dump por cima. Rode, nesta ordem:
 10. `backend/scripts/apoio_whatsapp_log_postgres.sql` (Suporte / Pedido de apoio)
 11. `backend/scripts/financeiro_atlas_pay_fase3_fechamento_uso_postgres.sql` (Atlas Pay Fase 3)
 12. `backend/scripts/financeiro_atlas_pay_uk_comp_grupo_tipo_postgres.sql` (1 linha por tipo em Conexão/Uso)
+13. `backend/scripts/financeiro_atlas_pay_pre_pix_operacao_postgres.sql` (baixa com ajuste + WhatsApp PIX/aviso)
 
 ## Pré-requisitos no servidor novo
 
@@ -34,13 +35,13 @@ Banco que **já existe** não restaura este dump por cima. Rode, nesta ordem:
 createdb -U postgres atlas_cargo_prd
 
 # restaurar
-pg_restore -h localhost -U postgres -d atlas_cargo_prd --no-owner --no-acl backups/atlas_cargo_prd_20261127.dump
+pg_restore -h localhost -U postgres -d atlas_cargo_prd --no-owner --no-acl backups/atlas_cargo_prd_20261129.dump
 ```
 
 Windows (PowerShell), com `psql`/`pg_restore` no PATH ou em `C:\Program Files\PostgreSQL\*\bin\`:
 
 ```powershell
-& "C:\Program Files\PostgreSQL\18\bin\pg_restore.exe" -h localhost -U postgres -d atlas_cargo_prd --no-owner --no-acl backups\atlas_cargo_prd_20261127.dump
+& "C:\Program Files\PostgreSQL\18\bin\pg_restore.exe" -h localhost -U postgres -d atlas_cargo_prd --no-owner --no-acl backups\atlas_cargo_prd_20261129.dump
 ```
 
 ## App
