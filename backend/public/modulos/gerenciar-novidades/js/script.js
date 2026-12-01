@@ -1,7 +1,9 @@
 // backend/public/modulos/gerenciar-novidades/js/script.js
+// Padrão: Gerenciar Usuários (Filtros / Grid / Dados + Limpar / Filtrar / Novo / Voltar)
 (function () {
   let initOk = false;
-  let listaCache = [];
+  let gridTab = null;
+  let lastRows = [];
 
   function apiUrl(path) {
     if (typeof window.corrigirUrl === 'function') return window.corrigirUrl(path);
@@ -43,6 +45,14 @@
     if (o) o.style.display = 'none';
   }
 
+  function yieldPaint() {
+    return new Promise(function (r) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(r);
+      });
+    });
+  }
+
   function showTab(tabId) {
     const container = document.querySelector('.novidades-admin-container');
     if (!container) return;
@@ -56,14 +66,36 @@
     const btn = container.querySelector('.tab-btn[data-tab="' + tabId + '"]');
     if (content) content.classList.add('active');
     if (btn) btn.classList.add('active');
+
+    if (tabId === 'grid') {
+      ensureGrid().then(function () {
+        if (gridTab) {
+          try {
+            gridTab.render(lastRows || []);
+          } catch (e) {}
+        }
+      });
+    }
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  function setGridCount(n) {
+    const el = document.getElementById('novidadesGridCountText');
+    if (!el) return;
+    const q = Number(n) || 0;
+    el.textContent = q + ' registro(s) encontrado(s)';
+  }
+
+  function mapApiToGrid(list) {
+    return (list || []).map(function (n) {
+      return {
+        ID: n.id,
+        DH: n.dh,
+        TIPO: n.tipo,
+        TITULO: n.titulo,
+        CORPO: n.corpo,
+        FG_PUBLICADO: n.publicado === 'N' ? 'N' : 'S',
+      };
+    });
   }
 
   function fmtDh(v) {
@@ -77,17 +109,110 @@
     }
   }
 
-  function badgeTipo(tipo) {
-    const t = String(tipo || '').toUpperCase();
-    if (t === 'CORRECAO') return '<span class="badge-tipo badge-correcao">Correção</span>';
-    if (t === 'INFRA') return '<span class="badge-tipo badge-infra">Infra</span>';
-    return '<span class="badge-tipo badge-nova">Novidade</span>';
-  }
-
-  function badgePub(p) {
-    return String(p).toUpperCase() === 'S'
-      ? '<span class="badge-tipo badge-pub-s">Sim</span>'
-      : '<span class="badge-tipo badge-pub-n">Não</span>';
+  async function ensureGrid() {
+    if (gridTab) return gridTab;
+    if (typeof window.GridEditor === 'undefined') {
+      let t = 0;
+      while (typeof window.GridEditor === 'undefined' && t < 25) {
+        await new Promise(function (r) {
+          setTimeout(r, 100);
+        });
+        t += 1;
+      }
+    }
+    if (typeof window.GridEditor === 'undefined') {
+      console.error('[Novidades] GridEditor não disponível');
+      return null;
+    }
+    gridTab = new window.GridEditor({
+      container: '#novidadesGrid',
+      columns: [
+        {
+          field: 'ID',
+          header: 'ID',
+          editable: false,
+          isId: true,
+          width: '70px',
+        },
+        {
+          field: 'DH',
+          header: 'Data',
+          editable: false,
+          width: '140px',
+          format: function (val) {
+            return fmtDh(val);
+          },
+        },
+        {
+          field: 'TIPO',
+          header: 'Tipo',
+          editable: false,
+          width: '110px',
+          format: function (val) {
+            const t = String(val || '').toUpperCase();
+            if (t === 'CORRECAO') return 'Correção';
+            if (t === 'INFRA') return 'Infra';
+            return 'Novidade';
+          },
+        },
+        { field: 'TITULO', header: 'Título', editable: false },
+        {
+          field: 'CORPO',
+          header: 'Resumo',
+          editable: false,
+          format: function (val) {
+            const s = String(val || '').replace(/\s+/g, ' ').trim();
+            return s.length > 80 ? s.slice(0, 80) + '…' : s;
+          },
+        },
+        {
+          field: 'FG_PUBLICADO',
+          header: 'Pub.',
+          editable: true,
+          type: 'select',
+          width: '100px',
+          options: [
+            { value: 'S', label: 'Sim' },
+            { value: 'N', label: 'Não' },
+          ],
+          format: function (val) {
+            return String(val).toUpperCase() === 'S' ? 'Sim' : 'Não';
+          },
+        },
+      ],
+      apiEndpoint: null,
+      onBeforeEdit: async function (id) {
+        await abrirEditarPorId(id);
+        return false;
+      },
+      onDelete: async function (id) {
+        await excluir(id);
+      },
+      onAfterEdit: async function (id, field, value) {
+        if (field !== 'FG_PUBLICADO') return;
+        try {
+          showLoadingOverlay();
+          await yieldPaint();
+          const res = await fetch(apiUrl('/api/sistema/novidades/' + encodeURIComponent(id) + '/publicado'), {
+            method: 'PATCH',
+            headers: authHeaders(),
+            body: JSON.stringify({ publicado: value }),
+          });
+          const data = await res.json().catch(function () {
+            return {};
+          });
+          if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
+          showMsg(value === 'S' ? 'Publicada.' : 'Despublicada.', true);
+          await carregarLista(false);
+        } catch (e) {
+          showMsg(e.message || 'Falha ao alterar publicação.', false);
+          await carregarLista(false);
+        } finally {
+          hideLoadingOverlay();
+        }
+      },
+    });
+    return gridTab;
   }
 
   function abrirNovo() {
@@ -101,84 +226,25 @@
     showTab('dados');
   }
 
-  function abrirEditar(item) {
-    if (!item) return;
-    document.getElementById('editId').value = String(item.id);
-    document.getElementById('campoTipo').value = item.tipo || 'NOVIDADE';
-    document.getElementById('campoTitulo').value = item.titulo || '';
-    document.getElementById('campoCorpo').value = item.corpo || '';
-    document.getElementById('campoPub').value = item.publicado === 'N' ? 'N' : 'S';
-    document.getElementById('formTituloCard').textContent = 'Editar #' + item.id;
+  async function abrirEditarPorId(id) {
+    const item = lastRows.find(function (x) {
+      return String(x.ID) === String(id);
+    });
+    if (!item) {
+      showMsg('Registro não encontrado na lista. Filtre novamente.', false);
+      return;
+    }
+    document.getElementById('editId').value = String(item.ID);
+    document.getElementById('campoTipo').value = item.TIPO || 'NOVIDADE';
+    document.getElementById('campoTitulo').value = item.TITULO || '';
+    document.getElementById('campoCorpo').value = item.CORPO || '';
+    document.getElementById('campoPub').value = item.FG_PUBLICADO === 'N' ? 'N' : 'S';
+    document.getElementById('formTituloCard').textContent = 'Editar #' + item.ID;
     document.getElementById('btnExcluirForm').style.display = '';
     showTab('dados');
   }
 
-  function atualizarStats(list) {
-    const rows = list || [];
-    let pub = 0;
-    let draft = 0;
-    let cor = 0;
-    rows.forEach(function (n) {
-      if (String(n.publicado || '').toUpperCase() === 'S') pub += 1;
-      else draft += 1;
-      if (String(n.tipo || '').toUpperCase() === 'CORRECAO') cor += 1;
-    });
-    const elT = document.getElementById('statTotal');
-    const elP = document.getElementById('statPub');
-    const elD = document.getElementById('statDraft');
-    const elC = document.getElementById('statCor');
-    const elG = document.getElementById('gridCountLabel');
-    if (elT) elT.textContent = String(rows.length);
-    if (elP) elP.textContent = String(pub);
-    if (elD) elD.textContent = String(draft);
-    if (elC) elC.textContent = String(cor);
-    if (elG) elG.textContent = rows.length + ' registro(s)';
-  }
-
-  function renderLista(list) {
-    listaCache = list || [];
-    atualizarStats(listaCache);
-    const tb = document.getElementById('novidadesTbody');
-    if (!tb) return;
-    if (!listaCache.length) {
-      tb.innerHTML = '<tr><td colspan="6" class="empty-msg">Nenhum registro encontrado.</td></tr>';
-      return;
-    }
-    tb.innerHTML = listaCache
-      .map(function (n) {
-        const pub = String(n.publicado || 'N').toUpperCase() === 'S';
-        return (
-          '<tr data-id="' +
-          esc(n.id) +
-          '">' +
-          '<td>' +
-          esc(fmtDh(n.dh)) +
-          '</td>' +
-          '<td>' +
-          badgeTipo(n.tipo) +
-          '</td>' +
-          '<td class="titulo-cell">' +
-          esc(n.titulo) +
-          '</td>' +
-          '<td><div class="corpo-preview">' +
-          esc(n.corpo) +
-          '</div></td>' +
-          '<td>' +
-          badgePub(n.publicado) +
-          '</td>' +
-          '<td><div class="row-actions">' +
-          '<button type="button" class="btn-filtro btn-filtro-aplicar btn-sm" data-act="edit"><i class="bx bx-edit"></i> Editar</button>' +
-          (pub
-            ? '<button type="button" class="btn-filtro btn-filtro-limpar btn-sm" data-act="unpub"><i class="bx bx-hide"></i> Despublicar</button>'
-            : '<button type="button" class="btn-filtro btn-filtro-novo btn-sm" data-act="pub"><i class="bx bx-check"></i> Publicar</button>') +
-          '<button type="button" class="btn-filtro btn-filtro-danger btn-sm" data-act="del"><i class="bx bx-trash"></i> Excluir</button>' +
-          '</div></td></tr>'
-        );
-      })
-      .join('');
-  }
-
-  async function carregarLista() {
+  async function carregarLista(irGrid) {
     const tipo = document.getElementById('filtroTipo').value;
     const publicado = document.getElementById('filtroPub').value;
     const q = document.getElementById('filtroQ').value.trim();
@@ -189,11 +255,7 @@
     qs.set('limit', '100');
 
     showLoadingOverlay();
-    await new Promise(function (r) {
-      requestAnimationFrame(function () {
-        requestAnimationFrame(r);
-      });
-    });
+    await yieldPaint();
     try {
       const res = await fetch(apiUrl('/api/sistema/novidades/admin?' + qs.toString()), {
         headers: authHeaders(),
@@ -202,12 +264,21 @@
         return {};
       });
       if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
-      renderLista(data.novidades || []);
-      showTab('grid');
+      lastRows = mapApiToGrid(data.novidades || []);
+      setGridCount(lastRows.length);
+      await ensureGrid();
+      if (gridTab) gridTab.render(lastRows);
+      if (irGrid !== false) showTab('grid');
     } catch (e) {
       console.warn('[gerenciar-novidades]', e);
       showMsg(e.message || 'Falha ao carregar.', false);
-      renderLista([]);
+      lastRows = [];
+      setGridCount(0);
+      if (gridTab) {
+        try {
+          gridTab.render([]);
+        } catch (e2) {}
+      }
     } finally {
       hideLoadingOverlay();
     }
@@ -227,11 +298,7 @@
       return;
     }
     showLoadingOverlay();
-    await new Promise(function (r) {
-      requestAnimationFrame(function () {
-        requestAnimationFrame(r);
-      });
-    });
+    await yieldPaint();
     try {
       const url = id
         ? apiUrl('/api/sistema/novidades/' + encodeURIComponent(id))
@@ -246,7 +313,7 @@
       });
       if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
       showMsg(id ? 'Novidade atualizada.' : 'Novidade criada.', true);
-      await carregarLista();
+      await carregarLista(true);
     } catch (e) {
       showMsg(e.message || 'Falha ao salvar.', false);
     } finally {
@@ -254,40 +321,22 @@
     }
   }
 
-  async function setPublicado(id, publicado) {
-    showLoadingOverlay();
-    await new Promise(function (r) {
-      requestAnimationFrame(function () {
-        requestAnimationFrame(r);
-      });
-    });
-    try {
-      const res = await fetch(apiUrl('/api/sistema/novidades/' + encodeURIComponent(id) + '/publicado'), {
-        method: 'PATCH',
-        headers: authHeaders(),
-        body: JSON.stringify({ publicado: publicado }),
-      });
-      const data = await res.json().catch(function () {
-        return {};
-      });
-      if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
-      showMsg(publicado === 'S' ? 'Publicada.' : 'Despublicada.', true);
-      await carregarLista();
-    } catch (e) {
-      showMsg(e.message || 'Falha ao alterar publicação.', false);
-      hideLoadingOverlay();
-    }
-  }
-
   async function excluir(id) {
     if (!id) return;
-    if (!window.confirm('Excluir esta novidade? Quem ainda não leu deixará de vê-la.')) return;
-    showLoadingOverlay();
-    await new Promise(function (r) {
-      requestAnimationFrame(function () {
-        requestAnimationFrame(r);
+    let ok = false;
+    if (typeof window.confirmPadrao === 'function') {
+      ok = await window.confirmPadrao('Excluir esta novidade?', {
+        title: 'Excluir',
+        confirmText: 'Excluir',
+        cancelText: 'Cancelar',
+        danger: true,
       });
-    });
+    } else {
+      ok = window.confirm('Excluir esta novidade?');
+    }
+    if (!ok) return;
+    showLoadingOverlay();
+    await yieldPaint();
     try {
       const res = await fetch(apiUrl('/api/sistema/novidades/' + encodeURIComponent(id)), {
         method: 'DELETE',
@@ -299,9 +348,10 @@
       if (!res.ok) throw new Error(data.error || 'HTTP ' + res.status);
       showMsg('Excluída.', true);
       document.getElementById('editId').value = '';
-      await carregarLista();
+      await carregarLista(true);
     } catch (e) {
       showMsg(e.message || 'Falha ao excluir.', false);
+    } finally {
       hideLoadingOverlay();
     }
   }
@@ -314,15 +364,18 @@
     });
     document.getElementById('filtroForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
-      carregarLista();
+      carregarLista(true);
     });
-    document.getElementById('btnLimpar').addEventListener('click', function () {
+    document.getElementById('btnLimparFiltros').addEventListener('click', function () {
       document.getElementById('filtroTipo').value = '';
       document.getElementById('filtroPub').value = '';
       document.getElementById('filtroQ').value = '';
     });
-    document.getElementById('btnNovo').addEventListener('click', abrirNovo);
-    document.getElementById('btnNovoGrid').addEventListener('click', abrirNovo);
+    document.getElementById('btnNovoRegistro').addEventListener('click', abrirNovo);
+    document.getElementById('btnNovoRegistroGrid').addEventListener('click', abrirNovo);
+    document.getElementById('btnVoltarGrid').addEventListener('click', function () {
+      showTab('filtros');
+    });
     document.getElementById('dadosForm').addEventListener('submit', salvar);
     document.getElementById('btnCancelar').addEventListener('click', function () {
       showTab('grid');
@@ -331,28 +384,13 @@
       const id = document.getElementById('editId').value.trim();
       excluir(id);
     });
-    document.getElementById('novidadesTbody').addEventListener('click', function (ev) {
-      const btn = ev.target.closest('button[data-act]');
-      if (!btn) return;
-      const tr = btn.closest('tr[data-id]');
-      if (!tr) return;
-      const id = tr.getAttribute('data-id');
-      const item = listaCache.find(function (x) {
-        return String(x.id) === String(id);
-      });
-      const act = btn.getAttribute('data-act');
-      if (act === 'edit') abrirEditar(item);
-      else if (act === 'pub') setPublicado(id, 'S');
-      else if (act === 'unpub') setPublicado(id, 'N');
-      else if (act === 'del') excluir(id);
-    });
   }
 
   async function init() {
     if (initOk) return;
     initOk = true;
     bind();
-    await carregarLista();
+    await carregarLista(false);
   }
 
   if (document.readyState === 'loading') {

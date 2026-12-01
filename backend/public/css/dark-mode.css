@@ -1922,18 +1922,59 @@ body[data-theme="dark"] .sidebar .menu-item[data-programa="gerenciar-cadastro-ge
   color: var(--dc-accent) !important;
 }
 
-/* Atlas Pay + Gerenciar Novidades: aba ativa clara (mesmo underline do Pay) */
-[data-theme="dark"] .atlas-pay-container .tabs.tabs-com-icones .tab-btn.active,
-[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active {
+/* Atlas Pay: aba ativa clara */
+[data-theme="dark"] .atlas-pay-container .tabs.tabs-com-icones .tab-btn.active {
   color: #e2e8f0 !important;
   border-bottom-color: #e2e8f0 !important;
   background: transparent !important;
 }
 [data-theme="dark"] .atlas-pay-container .tabs.tabs-com-icones .tab-btn.active i,
-[data-theme="dark"] .atlas-pay-container .tabs.tabs-com-icones .tab-btn.active span,
+[data-theme="dark"] .atlas-pay-container .tabs.tabs-com-icones .tab-btn.active span {
+  color: #e2e8f0 !important;
+}
+
+/* Gerenciar Novidades — mesmo tratamento das abas do Usuários */
+[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active {
+  color: var(--dc-accent) !important;
+  border-bottom-color: var(--dc-accent) !important;
+  background: transparent !important;
+}
 [data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active i,
 [data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active span {
+  color: var(--dc-accent) !important;
+}
+[data-theme="dark"] .novidades-admin-container .filtros-box,
+[data-theme="dark"] .novidades-admin-container .form-box,
+[data-theme="dark"] .novidades-admin-container .form-dados-card {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+  box-shadow: none !important;
+}
+[data-theme="dark"] .novidades-admin-container .filtros-box h3,
+[data-theme="dark"] .novidades-admin-container .form-panel-titulo,
+[data-theme="dark"] .novidades-admin-container .novidades-admin-header h2,
+[data-theme="dark"] .novidades-admin-container .form-dados-card-header {
   color: #e2e8f0 !important;
+  background: #1e293b;
+  border-color: #334155;
+}
+[data-theme="dark"] .novidades-admin-container .filtros-grid label,
+[data-theme="dark"] .novidades-admin-container .form-dados-card-body label {
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .novidades-admin-container .form-control {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+[data-theme="dark"] .novidades-admin-container .btn-filtro-limpar {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+[data-theme="dark"] .novidades-admin-container #novidadesGridCount,
+[data-theme="dark"] .novidades-admin-container #novidadesGridCountText {
+  color: #94a3b8 !important;
 }
 
 /* Gerenciar Equipamentos — form-box de todas as abas: mesmo tratamento do global (sem painel com borda só em Ficha/Documentos/Grid) */
