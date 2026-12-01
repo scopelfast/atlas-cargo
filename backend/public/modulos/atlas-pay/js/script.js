@@ -2297,6 +2297,24 @@
     if (btn && btn.style.display !== 'none') btn.click();
   }
 
+  /** Deep-link do dashboard (cobranças em aberto). */
+  window.__aplicarAtlasPayDeepLink = function (opts) {
+    var o = opts || {};
+    var tab = String(o.tab || 'cobrancas').trim() || 'cobrancas';
+    var status = o.status != null ? String(o.status).trim().toUpperCase() : '';
+    try {
+      if (status && document.getElementById('filStatus')) {
+        document.getElementById('filStatus').value = status;
+      }
+    } catch (e) {}
+    irParaTab(tab);
+    if (tab === 'cobrancas') {
+      loadCobrancas().catch(function (e) {
+        notify(e.message || 'Falha ao carregar cobranças.', 'error');
+      });
+    }
+  };
+
   function parseReaisInput(el) {
     if (!el || el.value == null || String(el.value).trim() === '') return 0;
     var n = Number(String(el.value).replace(',', '.'));

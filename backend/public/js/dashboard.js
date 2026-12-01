@@ -100,6 +100,8 @@
           out[k] = localStorage.getItem(k);
         } else if (k === 'novidadesVistoEm' || k.indexOf('novidadesVistoEm:') === 0) {
           out[k] = localStorage.getItem(k);
+        } else if (k.indexOf('cobrancasAbertasVisto:') === 0) {
+          out[k] = localStorage.getItem(k);
         }
       }
     } catch (e) {}
@@ -2342,6 +2344,21 @@
       };
       setTimeout(() => tentarDiv(0), 500);
     }
+    if (params.atlasPayTab || params.atlasPayStatus) {
+      const tentarPay = (tentativa) => {
+        if (typeof window.__aplicarAtlasPayDeepLink === 'function') {
+          window.__aplicarAtlasPayDeepLink({
+            tab: params.atlasPayTab || 'cobrancas',
+            status: params.atlasPayStatus || 'ABERTA',
+          });
+          return;
+        }
+        if (tentativa < 40) {
+          setTimeout(() => tentarPay(tentativa + 1), 200);
+        }
+      };
+      setTimeout(() => tentarPay(0), 400);
+    }
     if (params.wmsCadNavProgramacao) {
       const tentarWms = (tentativa) => {
         if (typeof window.__aplicarNavProgramacaoPeso === 'function') {
@@ -3414,11 +3431,398 @@
   window.bindNovidadesHeaderOnce = bindNovidadesHeaderOnce;
   window.abrirNovidadesModal = abrirNovidadesModal;
 
+  /* —— Cobranças em aberto (MVP torre / Atlas Pay) —— */
+  let cobrancasAbertasCache = { idsHash: '', lista: [], resumo: null, inad: null, urgente: false };
+
+  function tenantSessaoAtual() {
+    try {
+      const u = JSON.parse(localStorage.getItem('user') || '{}');
+      return String((u && (u.tenantId || u.TENANT_ID || u.tenant_id)) || localStorage.getItem('tenantId') || 'default').trim() || 'default';
+    } catch (e) {
+      return 'default';
+    }
+  }
+
+  function loginSessaoAtual() {
+    return localStorage.getItem('userLogin') || 'anon';
+  }
+
+  function chaveCobrancasVisto(idsHash) {
+    return 'cobrancasAbertasVisto:' + loginSessaoAtual() + ':' + tenantSessaoAtual() + ':' + (idsHash || '');
+  }
+
+  function hashIdsCobrancas(lista) {
+    return (lista || [])
+      .map(function (c) {
+        return String(c.ID != null ? c.ID : c.id || '');
+      })
+      .filter(Boolean)
+      .sort()
+      .join(',');
+  }
+
+  function fmtCentavosBRL(centavos) {
+    const n = Number(centavos || 0) / 100;
+    try {
+      return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    } catch (e) {
+      return 'R$ ' + n.toFixed(2);
+    }
+  }
+
+  function fmtDataCurta(v) {
+    if (!v) return '—';
+    try {
+      const d = new Date(v);
+      if (Number.isNaN(d.getTime())) return String(v);
+      return d.toLocaleDateString('pt-BR');
+    } catch (e) {
+      return String(v);
+    }
+  }
+
+  function cobrancaVencida(c) {
+    const raw = c.DH_VENCIMENTO != null ? c.DH_VENCIMENTO : c.dh_vencimento;
+    if (!raw) return false;
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return false;
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    const ven = new Date(d);
+    ven.setHours(0, 0, 0, 0);
+    return ven.getTime() < hoje.getTime();
+  }
+
+  function copyCobrancasAbertas(inad, temVencida) {
+    const modo = String((inad && inad.modo) || '').toUpperCase();
+    const fase = String((inad && (inad.fase || (inad.warning && inad.warning.fase))) || '').toUpperCase();
+    if (modo === 'BLOQUEADO' || fase === 'BLOQUEADO') {
+      return {
+        classe: 'restrito',
+        texto:
+          'O uso de algumas funções pode estar restrito até a regularização das cobranças em aberto, conforme as regras do contrato.',
+      };
+    }
+    if (temVencida || fase === 'PRE_BLOQUEIO' || modo === 'ALERTA') {
+      return {
+        classe: 'urgente',
+        texto:
+          'Existem cobranças com vencimento ultrapassado. Regularize pelo Atlas Pay para evitar restrição de uso conforme o contrato.',
+      };
+    }
+    return {
+      classe: '',
+      texto: 'Nenhuma ação urgente: há cobrança(s) em aberto. Consulte vencimentos no Atlas Pay.',
+    };
+  }
+
+  function htmlListaCobrancasAbertas(lista, resumo, inad) {
+    const rows = lista || [];
+    const temVencida = rows.some(cobrancaVencida);
+    const copy = copyCobrancasAbertas(inad, temVencida);
+    const totalCent =
+      (resumo && (resumo.centavos_abertos != null ? resumo.centavos_abertos : resumo.CENTAVOS_ABERTOS)) ||
+      rows.reduce(function (acc, c) {
+        return acc + Number(c.VALOR_CENTAVOS != null ? c.VALOR_CENTAVOS : c.valor_centavos || 0);
+      }, 0);
+    const qtd = Number((resumo && (resumo.abertas != null ? resumo.abertas : resumo.ABERTAS)) || rows.length) || rows.length;
+    let html =
+      '<div class="cobrancas-abertas-resumo ' +
+      copy.classe +
+      '">' +
+      '<p>Há cobranças registradas no Atlas Pay que ainda não foram baixadas.</p>' +
+      '<p>' +
+      escHtmlNov(copy.texto) +
+      '</p>' +
+      '<p class="cob-total">' +
+      escHtmlNov(fmtCentavosBRL(totalCent)) +
+      ' · ' +
+      qtd +
+      ' cobrança(s)</p></div>';
+    if (!rows.length) {
+      html += '<p class="novidades-home-empty">Nenhuma cobrança em aberto neste momento.</p>';
+    } else {
+      html +=
+        '<div class="cobrancas-abertas-lista">' +
+        rows
+          .map(function (c) {
+            const mod = String(c.MODALIDADE || c.modalidade || '').toUpperCase();
+            const modLabel = mod === 'USO_PLATAFORMA' ? 'Uso' : mod === 'CONEXAO' ? 'Conexão' : mod || '—';
+            const vencida = cobrancaVencida(c);
+            const id = c.ID != null ? c.ID : c.id;
+            const viagem = c.IDVIAGEM != null ? c.IDVIAGEM : c.idviagem;
+            const conv = c.IDCONVOCACAO != null ? c.IDCONVOCACAO : c.idconvocacao;
+            const refParts = [];
+            if (viagem) refParts.push('Viagem #' + viagem);
+            if (conv) refParts.push('Conv. #' + conv);
+            if (!refParts.length) refParts.push('#' + id);
+            const ven = c.DH_VENCIMENTO != null ? c.DH_VENCIMENTO : c.dh_vencimento;
+            const val = c.VALOR_CENTAVOS != null ? c.VALOR_CENTAVOS : c.valor_centavos;
+            return (
+              '<article class="cobrancas-abertas-item">' +
+              '<div class="cobrancas-abertas-item-top">' +
+              '<span class="cob-mod' +
+              (mod === 'USO_PLATAFORMA' ? ' uso' : '') +
+              '">' +
+              escHtmlNov(modLabel) +
+              '</span>' +
+              '<span class="cob-sit' +
+              (vencida ? ' vencida' : '') +
+              '">' +
+              (vencida ? 'Vencida' : 'Em aberto') +
+              '</span></div>' +
+              '<p class="cob-meta">' +
+              escHtmlNov(refParts.join(' · ')) +
+              ' · Venc. ' +
+              escHtmlNov(fmtDataCurta(ven)) +
+              '</p>' +
+              '<p class="cob-valor">' +
+              escHtmlNov(fmtCentavosBRL(val)) +
+              '</p></article>'
+            );
+          })
+          .join('') +
+        '</div>';
+    }
+    html +=
+      '<p class="cobrancas-abertas-rodape">Este aviso é informativo. Detalhes, valores e baixa constam no Atlas Pay. Em dúvida, fale com o responsável financeiro da sua empresa.</p>';
+    return html;
+  }
+
+  function atualizarBadgeCobrancasAbertas(qtd, urgente) {
+    const btn = document.getElementById('headerBtnCobrancasAbertas');
+    const badge = document.getElementById('headerBadgeCobrancasAbertas');
+    if (!btn || !badge) return;
+    const q = Number(qtd) || 0;
+    if (q <= 0) {
+      btn.style.display = 'none';
+      badge.style.display = 'none';
+      btn.classList.remove('cobrancas-alerta-pisca');
+      return;
+    }
+    btn.style.display = '';
+    badge.dataset.count = String(q);
+    badge.textContent = q > 9 ? '9+' : String(q);
+    badge.style.display = '';
+    if (urgente) btn.classList.add('cobrancas-alerta-pisca');
+    else btn.classList.remove('cobrancas-alerta-pisca');
+  }
+
+  function fecharCobrancasAbertasModal() {
+    const modal = document.getElementById('cobrancasAbertasModal');
+    if (!modal) return;
+    modal.style.display = 'none';
+    modal.hidden = true;
+  }
+
+  function marcarCobrancasAbertasVistas() {
+    const hash = cobrancasAbertasCache.idsHash || '';
+    try {
+      localStorage.setItem(chaveCobrancasVisto(hash), '1');
+      sessionStorage.setItem('cobrancasAbertasAutoAbriu:' + hash, '1');
+    } catch (e) {}
+    atualizarBadgeCobrancasAbertas(
+      (cobrancasAbertasCache.lista || []).length,
+      !!cobrancasAbertasCache.urgente
+    );
+  }
+
+  function confirmarCobrancasAbertasOk() {
+    marcarCobrancasAbertasVistas();
+    fecharCobrancasAbertasModal();
+  }
+
+  function irAtlasPayCobrancasAbertas() {
+    marcarCobrancasAbertasVistas();
+    fecharCobrancasAbertasModal();
+    if (typeof window.loadModuleContent === 'function') {
+      window.loadModuleContent('atlas-pay', { atlasPayTab: 'cobrancas', atlasPayStatus: 'ABERTA' });
+    }
+  }
+
+  async function fetchCobrancasAbertasPainel() {
+    const token = localStorage.getItem('token');
+    const headers = {
+      Authorization: token ? 'Bearer ' + token : '',
+      'user-login': loginSessaoAtual() || '',
+      Accept: 'application/json',
+    };
+    const urlResumo =
+      typeof window.corrigirUrl === 'function'
+        ? window.corrigirUrl('/api/financeiro/resumo')
+        : '/api/financeiro/resumo';
+    const urlCob =
+      typeof window.corrigirUrl === 'function'
+        ? window.corrigirUrl('/api/financeiro/cobrancas?status=ABERTA&limit=30')
+        : '/api/financeiro/cobrancas?status=ABERTA&limit=30';
+    const [rResumo, rCob] = await Promise.all([
+      fetch(urlResumo, { headers: headers }),
+      fetch(urlCob, { headers: headers }),
+    ]);
+    if (rResumo.status === 401 || rResumo.status === 403 || rCob.status === 401 || rCob.status === 403) {
+      const err = new Error('SEM_PERM');
+      err.code = 'SEM_PERM';
+      throw err;
+    }
+    if (!rResumo.ok || !rCob.ok) {
+      throw new Error('HTTP ' + (rResumo.status || rCob.status));
+    }
+    const dataResumo = await rResumo.json();
+    const dataCob = await rCob.json();
+    return {
+      resumo: (dataResumo && dataResumo.resumo) || {},
+      inad: (dataResumo && dataResumo.inadimplencia) || null,
+      warning: (dataResumo && dataResumo.warning) || null,
+      lista: (dataCob && dataCob.cobrancas) || [],
+    };
+  }
+
+  async function abrirCobrancasAbertasModal() {
+    const modal = document.getElementById('cobrancasAbertasModal');
+    const body = document.getElementById('cobrancasAbertasModalBody');
+    if (!modal || !body) return;
+    modal.hidden = false;
+    modal.style.display = 'flex';
+    body.innerHTML = '<p class="novidades-home-loading">Carregando…</p>';
+    try {
+      const data = await fetchCobrancasAbertasPainel();
+      const lista = data.lista || [];
+      const idsHash = hashIdsCobrancas(lista);
+      const temVencida = lista.some(cobrancaVencida);
+      const inad = data.inad;
+      const modo = String((inad && inad.modo) || '').toUpperCase();
+      const fase = String((inad && inad.fase) || '').toUpperCase();
+      const urgente = temVencida || modo === 'BLOQUEADO' || fase === 'PRE_BLOQUEIO' || fase === 'BLOQUEADO';
+      cobrancasAbertasCache = {
+        idsHash: idsHash,
+        lista: lista,
+        resumo: data.resumo,
+        inad: inad,
+        urgente: urgente,
+      };
+      body.innerHTML = htmlListaCobrancasAbertas(lista, data.resumo, inad);
+      atualizarBadgeCobrancasAbertas(lista.length, urgente);
+    } catch (e) {
+      console.warn('[cobrancas abertas modal]', e);
+      if (e && e.code === 'SEM_PERM') {
+        fecharCobrancasAbertasModal();
+        atualizarBadgeCobrancasAbertas(0, false);
+        return;
+      }
+      body.innerHTML =
+        '<p class="novidades-home-empty">Não foi possível carregar as cobranças agora. Tente pelo Atlas Pay.</p>';
+    }
+  }
+
+  function bindCobrancasAbertasHeaderOnce() {
+    if (bindCobrancasAbertasHeaderOnce.done) return;
+    bindCobrancasAbertasHeaderOnce.done = true;
+    const btn = document.getElementById('headerBtnCobrancasAbertas');
+    if (btn) btn.addEventListener('click', function () {
+      abrirCobrancasAbertasModal();
+    });
+    const x = document.getElementById('cobrancasAbertasModalX');
+    if (x) x.addEventListener('click', fecharCobrancasAbertasModal);
+    const ok = document.getElementById('cobrancasAbertasOk');
+    if (ok) ok.addEventListener('click', confirmarCobrancasAbertasOk);
+    const ir = document.getElementById('cobrancasAbertasIrPay');
+    if (ir) ir.addEventListener('click', irAtlasPayCobrancasAbertas);
+    const modal = document.getElementById('cobrancasAbertasModal');
+    if (modal) {
+      modal.querySelectorAll('[data-close-cobrancas-abertas]').forEach(function (el) {
+        el.addEventListener('click', fecharCobrancasAbertasModal);
+      });
+    }
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      const m = document.getElementById('cobrancasAbertasModal');
+      if (m && m.style.display === 'flex') fecharCobrancasAbertasModal();
+    });
+  }
+
+  function tocarSomCobrancasAbertasUmaVez() {
+    try {
+      if (document.hidden) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = 660;
+      g.gain.value = 0.0001;
+      o.connect(g);
+      g.connect(ctx.destination);
+      const agora = ctx.currentTime;
+      g.gain.exponentialRampToValueAtTime(0.04, agora + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, agora + 0.22);
+      o.start(agora);
+      o.stop(agora + 0.25);
+      setTimeout(function () {
+        try {
+          ctx.close();
+        } catch (e2) {}
+      }, 400);
+    } catch (e) {}
+  }
+
+  async function carregarCobrancasAbertasLogin() {
+    bindCobrancasAbertasHeaderOnce();
+    try {
+      const data = await fetchCobrancasAbertasPainel();
+      const lista = data.lista || [];
+      const qtdResumo = Number(
+        (data.resumo && (data.resumo.abertas != null ? data.resumo.abertas : data.resumo.ABERTAS)) || 0
+      );
+      if (!lista.length && qtdResumo <= 0) {
+        atualizarBadgeCobrancasAbertas(0, false);
+        return;
+      }
+      const idsHash = hashIdsCobrancas(lista);
+      const temVencida = lista.some(cobrancaVencida);
+      const inad = data.inad;
+      const modo = String((inad && inad.modo) || '').toUpperCase();
+      const fase = String((inad && inad.fase) || '').toUpperCase();
+      const urgente = temVencida || modo === 'BLOQUEADO' || fase === 'PRE_BLOQUEIO' || fase === 'BLOQUEADO';
+      cobrancasAbertasCache = {
+        idsHash: idsHash,
+        lista: lista,
+        resumo: data.resumo,
+        inad: inad,
+        urgente: urgente,
+      };
+      atualizarBadgeCobrancasAbertas(lista.length || qtdResumo, urgente);
+
+      let jaVisto = false;
+      let jaAbriuSessao = false;
+      try {
+        jaVisto = localStorage.getItem(chaveCobrancasVisto(idsHash)) === '1';
+        jaAbriuSessao = sessionStorage.getItem('cobrancasAbertasAutoAbriu:' + idsHash) === '1';
+      } catch (e) {}
+      if (jaVisto || jaAbriuSessao) return;
+      try {
+        sessionStorage.setItem('cobrancasAbertasAutoAbriu:' + idsHash, '1');
+      } catch (e2) {}
+      if (urgente) tocarSomCobrancasAbertasUmaVez();
+      await abrirCobrancasAbertasModal();
+    } catch (e) {
+      if (e && e.code === 'SEM_PERM') {
+        atualizarBadgeCobrancasAbertas(0, false);
+        return;
+      }
+      console.warn('[cobrancas abertas]', e);
+    }
+  }
+
+  window.abrirCobrancasAbertasModal = abrirCobrancasAbertasModal;
+  window.bindCobrancasAbertasHeaderOnce = bindCobrancasAbertasHeaderOnce;
+
   window.showWelcomeScreen = async function () {
     await showWelcomeScreen();
     pintarAvisoPedidosHome();
     bindNovidadesHeaderOnce();
     carregarNovidadesHome();
+    carregarCobrancasAbertasLogin();
   };
 
   // Proteção contra múltiplas inicializações

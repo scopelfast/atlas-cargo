@@ -181,6 +181,37 @@
 [data-theme="dark"] .novidades-modal-ok:hover {
   background: #14b8a6;
 }
+[data-theme="dark"] .cobrancas-abertas-resumo {
+  background: #1e293b;
+  border-color: #334155;
+  border-left-color: #0ea5e9;
+}
+[data-theme="dark"] .cobrancas-abertas-resumo.urgente {
+  background: #422006;
+  border-left-color: #f59e0b;
+}
+[data-theme="dark"] .cobrancas-abertas-resumo.restrito {
+  background: #7f1d1d;
+  border-left-color: #f87171;
+}
+[data-theme="dark"] .cobrancas-abertas-resumo p,
+[data-theme="dark"] .cobrancas-abertas-item .cob-meta,
+[data-theme="dark"] .cobrancas-abertas-rodape {
+  color: #94a3b8;
+}
+[data-theme="dark"] .cobrancas-abertas-resumo .cob-total,
+[data-theme="dark"] .cobrancas-abertas-item .cob-valor {
+  color: #e2e8f0;
+}
+[data-theme="dark"] .cobrancas-abertas-item {
+  background: #0f172a;
+  border-color: #334155;
+}
+[data-theme="dark"] .cobrancas-abertas-entendi {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
 
 [data-theme="dark"] .novidades-admin-container .novidades-admin-header h2 {
   color: #e2e8f0;

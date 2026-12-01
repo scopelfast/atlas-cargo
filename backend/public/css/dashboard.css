@@ -857,6 +857,121 @@ body {
   color: #0f766e;
   box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.45);
 }
+#headerBtnCobrancasAbertas.cobrancas-alerta-pisca {
+  animation: novidadesIconPulse 1.1s ease-in-out infinite;
+  color: #d97706;
+  box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.45);
+}
+.cobrancas-abertas-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cobrancas-abertas-entendi {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.cobrancas-abertas-entendi:hover {
+  background: #e2e8f0;
+}
+.cobrancas-abertas-resumo {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #0ea5e9;
+}
+.cobrancas-abertas-resumo.urgente {
+  border-left-color: #d97706;
+  background: #fffbeb;
+}
+.cobrancas-abertas-resumo.restrito {
+  border-left-color: #dc2626;
+  background: #fef2f2;
+}
+.cobrancas-abertas-resumo p {
+  margin: 0 0 6px;
+  color: #334155;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.cobrancas-abertas-resumo .cob-total {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 8px 0 0;
+}
+.cobrancas-abertas-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cobrancas-abertas-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fff;
+}
+.cobrancas-abertas-item-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.cobrancas-abertas-item .cob-mod {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+}
+.cobrancas-abertas-item .cob-mod.uso {
+  background: #ecfdf5;
+  color: #047857;
+}
+.cobrancas-abertas-item .cob-sit {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+.cobrancas-abertas-item .cob-sit.vencida {
+  background: #ffedd5;
+  color: #c2410c;
+}
+.cobrancas-abertas-item .cob-meta {
+  font-size: 0.82rem;
+  color: #64748b;
+  margin: 0 0 4px;
+}
+.cobrancas-abertas-item .cob-valor {
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+}
+.cobrancas-abertas-rodape {
+  margin: 14px 0 0;
+  font-size: 0.8rem;
+  color: #64748b;
+  line-height: 1.4;
+}
 @keyframes novidadesIconPulse {
   0%,
   100% {
