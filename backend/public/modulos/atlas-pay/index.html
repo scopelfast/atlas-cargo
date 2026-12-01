@@ -230,16 +230,24 @@
       border-top: 1px solid var(--border, #e2e8f0);
       padding-top: 8px;
     }
-    #cobrancasGrid.grid-container,
     #decisoesGrid.grid-container {
       overflow-x: auto;
       overflow-y: auto;
       max-height: min(62vh, 560px);
     }
+    /* Cobranças: cabe na largura útil — sem barra horizontal.
+       Precisa !important: modulos.css força .grid-actions em 100px. */
+    #cobrancasGrid.grid-container {
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
+      max-height: min(62vh, 560px);
+      max-width: 100%;
+    }
     #cobrancasGrid .grid-table {
-      min-width: 980px;
-      table-layout: fixed;
-      width: 100%;
+      table-layout: fixed !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100%;
     }
     #cobrancasGrid .grid-table th,
     #cobrancasGrid .grid-table td {
@@ -247,6 +255,43 @@
       overflow: hidden;
       text-overflow: ellipsis;
       vertical-align: middle;
+      box-sizing: border-box !important;
+      padding: 10px 8px !important;
+    }
+    /* Sem coluna Direção: Tipo já diz A/B; detalhe no modal */
+    #cobrancasGrid .grid-table th:nth-child(1),
+    #cobrancasGrid .grid-table td:nth-child(1) { width: 48px !important; }   /* ID */
+    #cobrancasGrid .grid-table th:nth-child(2),
+    #cobrancasGrid .grid-table td:nth-child(2) { width: 112px !important; }  /* Tipo */
+    #cobrancasGrid .grid-table th:nth-child(3),
+    #cobrancasGrid .grid-table td:nth-child(3) { width: 78px !important; }   /* Status */
+    #cobrancasGrid .grid-table th:nth-child(4),
+    #cobrancasGrid .grid-table td:nth-child(4) { width: 28% !important; }    /* Pagador */
+    #cobrancasGrid .grid-table th:nth-child(5),
+    #cobrancasGrid .grid-table td:nth-child(5) { width: 18% !important; }    /* Beneficiário */
+    #cobrancasGrid .grid-table th:nth-child(6),
+    #cobrancasGrid .grid-table td:nth-child(6) { width: 64px !important; }   /* Viagem */
+    #cobrancasGrid .grid-table th:nth-child(7),
+    #cobrancasGrid .grid-table td:nth-child(7) { width: 96px !important; }   /* Valor */
+    #cobrancasGrid .grid-table th:nth-child(8),
+    #cobrancasGrid .grid-table td:nth-child(8) { width: 118px !important; }  /* Quando */
+    #cobrancasGrid .grid-table .cell-value,
+    #cobrancasGrid .ap-cell-clip {
+      display: block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #cobrancasGrid .grid-actions,
+    #cobrancasGrid .grid-actions-header,
+    #cobrancasGrid .grid-table th:last-child,
+    #cobrancasGrid .grid-table td:last-child {
+      width: 52px !important;
+      min-width: 52px !important;
+      max-width: 52px !important;
+      text-align: right !important;
+      padding: 8px 6px !important;
     }
     #decisoesGrid .ap-dec-table {
       min-width: 900px;
@@ -455,38 +500,144 @@
       white-space: nowrap;
       padding-right: 16px;
     }
-    /* Histórico de versões (contratos) */
+    /* Histórico de versões: bolinhas + A/B com chips; sem barra horizontal.
+       !important: modulos.css força .grid-actions em 100px. */
     #contratosGrid.grid-container {
-      overflow-x: auto;
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
       max-height: min(62vh, 560px);
+      max-width: 100%;
     }
     #contratosGrid .grid-table {
-      table-layout: fixed;
-      width: 100%;
-      min-width: 860px;
+      table-layout: fixed !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100%;
     }
     #contratosGrid .grid-table th,
     #contratosGrid .grid-table td {
       vertical-align: middle;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      box-sizing: border-box !important;
+      padding: 10px 8px !important;
+    }
+    #contratosGrid .grid-table th:nth-child(1),
+    #contratosGrid .grid-table td:nth-child(1) { width: 64px !important; white-space: nowrap; } /* Versão */
+    #contratosGrid .grid-table th:nth-child(2),
+    #contratosGrid .grid-table td:nth-child(2) { width: 52px !important; white-space: nowrap; text-align: center; } /* Regra */
+    #contratosGrid .grid-table th:nth-child(3),
+    #contratosGrid .grid-table td:nth-child(3) { width: 30% !important; } /* A · Conexão */
+    #contratosGrid .grid-table th:nth-child(4),
+    #contratosGrid .grid-table td:nth-child(4) { width: 34% !important; } /* B · Uso */
+    #contratosGrid .grid-table th:nth-child(5),
+    #contratosGrid .grid-table td:nth-child(5) { width: 108px !important; white-space: nowrap; } /* Início */
+    #contratosGrid .grid-table th:nth-child(6),
+    #contratosGrid .grid-table td:nth-child(6) { width: 108px !important; white-space: nowrap; } /* Fim */
+    #contratosGrid .grid-table td:nth-child(3) .cell-value,
+    #contratosGrid .grid-table td:nth-child(4) .cell-value {
+      display: block;
+      white-space: normal;
+      line-height: 1.35;
+    }
+    #contratosGrid .grid-table th .ap-th-sub {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: #64748b;
+      margin-top: 2px;
+      line-height: 1.2;
+      white-space: normal;
+    }
+    html[data-theme="dark"] #contratosGrid .grid-table th .ap-th-sub {
+      color: #94a3b8;
+    }
+    #contratosGrid .ap-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      vertical-align: middle;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
+    }
+    #contratosGrid .ap-dot-on { background: #10b981; }
+    #contratosGrid .ap-dot-off { background: #ef4444; }
+    #contratosGrid .ap-versao-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       white-space: nowrap;
     }
+    #contratosGrid .ap-regra-cell {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+    html[data-theme="dark"] #contratosGrid .ap-dot {
+      box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.2);
+    }
     #contratosGrid .ap-resumo-comp {
-      display: block;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
       max-width: 100%;
       margin: 0;
     }
+    #contratosGrid .ap-resumo-comp.empty {
+      display: inline;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+    #contratosGrid .ap-resumo-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: #0f172a;
+      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+    #contratosGrid td:nth-child(3) .ap-resumo-chip {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+    #contratosGrid td:nth-child(4) .ap-resumo-chip {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1e40af;
+    }
+    html[data-theme="dark"] #contratosGrid .ap-resumo-chip {
+      background: #1e293b;
+      border-color: #334155;
+      color: #e2e8f0;
+    }
+    html[data-theme="dark"] #contratosGrid td:nth-child(3) .ap-resumo-chip {
+      background: #064e3b;
+      border-color: #047857;
+      color: #a7f3d0;
+    }
+    html[data-theme="dark"] #contratosGrid td:nth-child(4) .ap-resumo-chip {
+      background: #1e3a5f;
+      border-color: #1d4ed8;
+      color: #bfdbfe;
+    }
     #contratosGrid .grid-actions,
-    #contratosGrid .grid-actions-header {
-      width: 72px;
-      min-width: 72px;
-      max-width: 72px;
-      text-align: right;
-      padding-right: 12px;
+    #contratosGrid .grid-actions-header,
+    #contratosGrid .grid-table th:last-child,
+    #contratosGrid .grid-table td:last-child {
+      width: 52px !important;
+      min-width: 52px !important;
+      max-width: 52px !important;
+      text-align: right !important;
+      padding: 8px 6px !important;
+      white-space: nowrap;
     }
     .atlas-pay-container .ap-tenant-topo-grid--sem-tenant {
       grid-template-columns: 1fr;
@@ -624,6 +775,12 @@
       border-radius: 12px;
       background: #fff;
       max-height: 480px;
+    }
+    /* Cobranças / contratos: reforço depois da regra overflow:auto */
+    #cobrancasGrid.grid-container,
+    #contratosGrid.grid-container {
+      overflow-x: hidden !important;
+      overflow-y: auto !important;
     }
     /* Fechamentos: cabe na largura do painel, sem barra horizontal */
     #fechamentosGrid.grid-container {
@@ -810,38 +967,225 @@
       font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
     }
     .ap-modal-panel-wide { width: min(920px, 100%); }
-    /* Fechamento: mais largo para a grid de contratos caber sem barra */
-    #apFechModal .ap-modal-panel-wide {
-      width: min(1180px, 96vw);
-      max-height: min(92vh, 980px);
+    /* Cobrança detalhe: mais largo/alto; composição compacta (não corta) */
+    #apCobModal .ap-modal-panel {
+      width: min(880px, 96vw);
+      max-height: min(92vh, 960px);
     }
-    #apFechModal .ap-fech-iv-wrap {
-      overflow-x: hidden;
+    #apCobModal .ap-modal-body {
+      padding: 12px 2px 16px;
+    }
+    #apCobModal .ap-cob-grid {
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    #apCobModal .ap-cob-field {
+      padding: 8px 10px;
+    }
+    #apCobModal .ap-cob-composicao {
+      display: block;
+      margin: 0 0 12px;
+      padding: 0;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #f8fafc;
+    }
+    #apCobModal .ap-cob-comp-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: baseline;
+      padding: 9px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 13px;
+    }
+    #apCobModal .ap-cob-comp-row:last-child {
+      border-bottom: none;
+    }
+    #apCobModal .ap-cob-comp-row .ap-cob-comp-label {
+      color: #475569;
+      font-weight: 500;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      white-space: normal;
+    }
+    #apCobModal .ap-cob-comp-row .ap-cob-comp-val {
+      font-weight: 700;
+      color: #0f172a;
+      white-space: nowrap;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #apCobModal .ap-cob-comp-row.ap-cob-comp-total {
+      background: #ecfdf5;
+      border-top: 1px solid #a7f3d0;
+    }
+    #apCobModal .ap-cob-comp-row.ap-cob-comp-total .ap-cob-comp-label,
+    #apCobModal .ap-cob-comp-row.ap-cob-comp-total .ap-cob-comp-val {
+      color: #047857;
+      font-size: 14px;
+    }
+    #apCobModal .ap-modal-actions {
+      gap: 8px;
+      padding-top: 10px;
+      max-height: min(42vh, 360px);
       overflow-y: auto;
-      max-height: 280px;
+    }
+    #apCobModal .ap-baixa-ajuste-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    #apCobModal #baixaMotivo {
+      flex: 1 1 100%;
+      max-width: 100%;
+    }
+    html[data-theme="dark"] #apCobModal .ap-cob-composicao {
+      background: #0f172a;
+      border-color: #334155;
+    }
+    html[data-theme="dark"] #apCobModal .ap-cob-comp-row {
+      border-bottom-color: #334155;
+    }
+    html[data-theme="dark"] #apCobModal .ap-cob-comp-label { color: #94a3b8; }
+    html[data-theme="dark"] #apCobModal .ap-cob-comp-val { color: #e2e8f0; }
+    html[data-theme="dark"] #apCobModal .ap-cob-comp-row.ap-cob-comp-total {
+      background: #064e3b;
+      border-top-color: #047857;
+    }
+    html[data-theme="dark"] #apCobModal .ap-cob-comp-row.ap-cob-comp-total .ap-cob-comp-label,
+    html[data-theme="dark"] #apCobModal .ap-cob-comp-row.ap-cob-comp-total .ap-cob-comp-val {
+      color: #a7f3d0;
+    }
+    /* Fechamento: cabe na viewport sem barra horizontal */
+    #apFechModal .ap-modal-panel-wide {
+      width: min(1040px, 96vw);
+      max-height: min(92vh, 960px);
+    }
+    #apFechModal .ap-modal-body {
+      overflow-x: hidden;
+      padding: 10px 2px 14px;
+    }
+    #apFechModal .ap-fech-kpi-mini {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    #apFechModal .ap-fech-kpi-mini .ap-cob-field {
+      padding: 8px 10px;
+    }
+    #apFechModal .ap-fech-breakdown {
+      padding: 0;
+      border: none;
+      background: transparent;
+    }
+    #apFechModal .ap-fech-bd-kpis {
+      display: block;
+      margin: 0;
+      padding: 0;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #f8fafc;
+    }
+    #apFechModal .ap-fech-bd-kpis .ap-cob-comp-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: baseline;
+      padding: 9px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 13px;
+    }
+    #apFechModal .ap-fech-bd-kpis .ap-cob-comp-row:last-child {
+      border-bottom: none;
+    }
+    #apFechModal .ap-fech-bd-kpis .ap-cob-comp-label {
+      color: #475569;
+      font-weight: 500;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    #apFechModal .ap-fech-bd-kpis .ap-cob-comp-val {
+      font-weight: 700;
+      color: #0f172a;
+      white-space: nowrap;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    html[data-theme="dark"] #apFechModal .ap-fech-bd-kpis {
+      background: #0f172a;
+      border-color: #334155;
+    }
+    html[data-theme="dark"] #apFechModal .ap-fech-bd-kpis .ap-cob-comp-row {
+      border-bottom-color: #334155;
+    }
+    html[data-theme="dark"] #apFechModal .ap-fech-bd-kpis .ap-cob-comp-label { color: #94a3b8; }
+    html[data-theme="dark"] #apFechModal .ap-fech-bd-kpis .ap-cob-comp-val { color: #e2e8f0; }
+    #apFechModal .ap-fech-iv-wrap {
+      overflow-x: hidden !important;
+      overflow-y: visible;
+      max-height: none;
+      max-width: 100%;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: transparent;
     }
     #apFechModal .ap-fech-iv-table {
       table-layout: fixed;
       width: 100%;
+      min-width: 0;
     }
     #apFechModal .ap-fech-iv-table th,
     #apFechModal .ap-fech-iv-table td {
-      padding: 8px 10px;
-      font-size: 13px;
-      vertical-align: top;
+      padding: 8px 8px;
+      font-size: 12px;
+      vertical-align: middle;
+      box-sizing: border-box;
     }
-    #apFechModal .ap-fech-iv-table .col-ctr { width: 88px; white-space: nowrap; }
-    #apFechModal .ap-fech-iv-table .col-regra { width: 88px; }
-    #apFechModal .ap-fech-iv-table .col-de { width: 118px; white-space: nowrap; }
-    #apFechModal .ap-fech-iv-table .col-ate { width: 148px; white-space: nowrap; }
-    #apFechModal .ap-fech-iv-table .col-dias { width: 52px; text-align: right; }
+    #apFechModal .ap-fech-iv-table .col-ctr { width: 78px; white-space: nowrap; }
+    #apFechModal .ap-fech-iv-table .col-regra { width: 78px; white-space: nowrap; }
+    #apFechModal .ap-fech-iv-table .col-de { width: 92px; white-space: nowrap; }
+    #apFechModal .ap-fech-iv-table .col-ate { width: 92px; white-space: nowrap; }
+    #apFechModal .ap-fech-iv-table .col-dias { width: 48px; text-align: right; white-space: nowrap; }
+    #apFechModal .ap-fech-iv-table .col-uso {
+      width: auto;
+      min-width: 0;
+      white-space: normal;
+    }
     #apFechModal .ap-fech-iv-table .ap-fech-tabela-uso {
-      display: block;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
       max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      overflow: visible;
+    }
+    #apFechModal .ap-fech-uso-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: #1e40af;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
       white-space: nowrap;
-      word-break: normal;
+      max-width: 100%;
+    }
+    html[data-theme="dark"] #apFechModal .ap-fech-iv-wrap {
+      border-color: #334155;
+    }
+    html[data-theme="dark"] #apFechModal .ap-fech-uso-chip {
+      background: #1e3a5f;
+      border-color: #1d4ed8;
+      color: #bfdbfe;
     }
     /* Modal fica fora de .atlas-pay-container — precisa do mesmo padrão de campo */
     .ap-modal .form-control,
@@ -1901,7 +2245,7 @@
       <div class="filtros-box" id="apDashAtalhos" style="margin-bottom:16px">
         <h3 style="margin:0 0 8px"><i class="bx bx-bar-chart-alt-2"></i> Relatórios</h3>
         <p class="atlas-pay-info" style="margin:0 0 12px">
-          Dashboards com dados reais nas abas. Os <em>mocks</em> são protótipo visual (números ilustrativos).
+          Atalhos para as abas de dashboard com dados reais.
         </p>
         <div class="filtros-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:8px">
           <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnIrDashAtlas" style="display:none">
@@ -1910,12 +2254,6 @@
           <button type="button" class="btn-filtro btn-filtro-novo" id="btnIrDashMeu">
             <i class="bx bx-line-chart"></i> Abrir Meu faturamento
           </button>
-          <a class="btn-filtro btn-filtro-limpar" href="/modulos/atlas-pay/dash-faturamento-mock.html" target="_blank" rel="noopener" id="linkMockDashAtlas" style="display:none;text-decoration:none">
-            <i class="bx bx-window-open"></i> Mock Dash Atlas
-          </a>
-          <a class="btn-filtro btn-filtro-limpar" href="/modulos/atlas-pay/dash-tenant-mock.html" target="_blank" rel="noopener" style="text-decoration:none">
-            <i class="bx bx-window-open"></i> Mock Meu faturamento
-          </a>
         </div>
       </div>
       <div class="filtros-box" id="apResumoConexaoBox" style="display:none">
@@ -2043,15 +2381,14 @@
       </div>
 
       <div class="filtros-box">
-        <h2 class="form-panel-titulo" style="margin:0"><i class="bx bx-grid-alt" aria-hidden="true"></i> Histórico de versões</h2>
-        <details class="ap-help-fold">
-          <summary><i class="bx bx-info-circle"></i> Legenda (abrir se precisar)</summary>
-          <p class="atlas-pay-info">
-            <strong>A · Conexão</strong> = deste tenant; <strong>B · Uso</strong> = tabela Atlas (default).
-            Lápis à direita abre o detalhe. Hover nas células mostra o texto completo.
-          </p>
-        </details>
-        <div id="contratosGridCount" class="ap-grid-count"><span id="contratosGridCountText">0 registros</span></div>
+        <div class="ap-panel-head">
+          <h2 class="form-panel-titulo"><i class="bx bx-grid-alt" aria-hidden="true"></i> Histórico de versões</h2>
+          <div id="contratosGridCount" class="ap-grid-count"><span id="contratosGridCountText">0 registros</span></div>
+        </div>
+        <p class="atlas-pay-info" style="margin:0 0 12px">
+          Bolinha verde ao lado da versão = <strong>vigente</strong>. Em Regra: verde = ligada, vermelha = desligada (hover confirma).
+          <strong>A · Conexão</strong> = deste tenant; <strong>B · Uso</strong> = Atlas (default). Lápis abre o detalhe.
+        </p>
         <div id="contratosGrid" class="grid-container"><p class="empty">Carregando…</p></div>
       </div>
     </div>
@@ -2316,8 +2653,6 @@
         <p class="atlas-pay-info" style="margin:10px 0 0">
           Conexão da instalação padrão, faturamento dos clientes e uso SaaS.
           Escolha um tenant para filtrar o ranking de motoristas; <em>Todos</em> mostra a visão completa.
-          Protótipo visual:
-          <a href="/modulos/atlas-pay/dash-faturamento-mock.html" target="_blank" rel="noopener">dash-faturamento-mock.html</a>.
         </p>
       </div>
       <div class="wms-stat-grid" id="apDashAtlasKpis"></div>
@@ -2343,8 +2678,6 @@
         <div id="apAgenteHostDashTenant" class="ap-tenant-slot"></div>
         <p class="atlas-pay-info" style="margin:10px 0 0" id="apDashMeuHint">
           Conexão que você recebe dos motoristas e uso que paga à Atlas. Top motoristas para a próxima campanha.
-          Protótipo visual:
-          <a href="/modulos/atlas-pay/dash-tenant-mock.html" target="_blank" rel="noopener">dash-tenant-mock.html</a>.
         </p>
       </div>
       <div class="wms-stat-grid" id="apDashMeuKpis"></div>
@@ -2421,6 +2754,6 @@
     </div>
   <script src="/js/utils.js"></script>
   <script src="/js/grid-editor.js"></script>
-  <script src="js/script.js?v=20261130gridCount2"></script>
+  <script src="js/script.js?v=20261201ctrDots4"></script>
 </body>
 </html>

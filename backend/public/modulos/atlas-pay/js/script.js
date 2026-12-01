@@ -920,19 +920,28 @@
 
   var contratoSelId = null;
 
+  function fmtResumoPartBr(part) {
+    return String(part || '').replace(/R\$\s*(\d+)\.(\d{2})\b/g, 'R$ $1,$2');
+  }
+
   function resumoCell(texto, qtd) {
     var t = String(texto == null ? '' : texto).trim();
     var n = Number(qtd);
     if (!t && !(n > 0)) {
       return '<span class="ap-resumo-comp empty">Sem componente</span>';
     }
-    var label = t || n + ' item(ns)';
+    if (!t) {
+      return '<span class="ap-resumo-comp empty">' + n + ' item(ns)</span>';
+    }
+    var parts = t.split(/\s*\+\s*/).filter(Boolean);
+    var titleBr = parts.map(fmtResumoPartBr).join(' + ');
+    var chips = parts
+      .map(function (p) {
+        return '<span class="ap-resumo-chip">' + escAttr(fmtResumoPartBr(p)) + '</span>';
+      })
+      .join('');
     return (
-      '<div class="ap-resumo-comp ap-cell-clip" title="' +
-      escAttr(label) +
-      '">' +
-      escAttr(label) +
-      '</div>'
+      '<div class="ap-resumo-comp" title="' + escAttr(titleBr) + '">' + chips + '</div>'
     );
   }
 
@@ -1082,18 +1091,21 @@
       var id = String(c.ID);
       contratosPorId[id] = c;
       var vigente = !c.DH_FIM;
+      var regraOn = c.FG_REGRA_ATIVA === 'S';
       return {
         ID: id,
         VERSAO_HTML:
-          '<strong>v' +
+          '<span class="ap-versao-cell"><strong>v' +
           c.VERSAO +
           '</strong>' +
-          (vigente ? ' <span class="ap-badge on">Vigente</span>' : ''),
+          (vigente
+            ? '<span class="ap-dot ap-dot-on" title="Vigente" aria-label="Vigente"></span>'
+            : '') +
+          '</span>',
         VERSAO_SORT: Number(c.VERSAO) || 0,
-        REGRA_HTML:
-          c.FG_REGRA_ATIVA === 'S'
-            ? '<span class="ap-badge on">Ligada</span>'
-            : '<span class="ap-badge off">Desligada</span>',
+        REGRA_HTML: regraOn
+          ? '<span class="ap-regra-cell"><span class="ap-dot ap-dot-on" title="Regra ligada" aria-label="Ligada"></span></span>'
+          : '<span class="ap-regra-cell"><span class="ap-dot ap-dot-off" title="Regra desligada" aria-label="Desligada"></span></span>',
         CONEXAO_HTML: resumoCell(
           pickContratoField(c, 'RESUMO_CONEXAO'),
           pickContratoField(c, 'QTD_CONEXAO')
@@ -1116,14 +1128,15 @@
       gridContratos = ensureGrid('#contratosGrid', gridContratos, function () {
         return new window.GridEditor({
           container: '#contratosGrid',
-          actionsWidth: '72px',
+          actionsWidth: '52px',
           columns: [
             { field: 'ID', header: 'ID', editable: false, isId: true, hidden: true },
             {
               field: 'VERSAO_HTML',
               header: 'Versão',
               editable: false,
-              width: '118px',
+              width: '64px',
+              sortable: true,
               format: function (v) {
                 return v;
               },
@@ -1132,31 +1145,34 @@
               field: 'REGRA_HTML',
               header: 'Regra',
               editable: false,
-              width: '96px',
+              width: '52px',
+              sortable: false,
               format: function (v) {
                 return v;
               },
             },
             {
               field: 'CONEXAO_HTML',
-              header: 'A · Conexão',
+              header: 'A · Conexão<span class="ap-th-sub">deste tenant</span>',
               editable: false,
-              width: '26%',
+              width: '30%',
+              sortable: false,
               format: function (v) {
                 return v;
               },
             },
             {
               field: 'USO_HTML',
-              header: 'B · Uso',
+              header: 'B · Uso<span class="ap-th-sub">Atlas / default</span>',
               editable: false,
-              width: '26%',
+              width: '34%',
+              sortable: false,
               format: function (v) {
                 return v;
               },
             },
-            { field: 'INICIO', header: 'Início', editable: false, width: '128px' },
-            { field: 'FIM', header: 'Fim', editable: false, width: '128px' },
+            { field: 'INICIO', header: 'Início', editable: false, width: '108px' },
+            { field: 'FIM', header: 'Fim', editable: false, width: '108px' },
           ],
           canDeleteRow: function () {
             return false;
@@ -1207,6 +1223,18 @@
     );
   }
 
+  function cobCompRow(label, valueHtml, isTotal) {
+    return (
+      '<div class="ap-cob-comp-row' +
+      (isTotal ? ' ap-cob-comp-total' : '') +
+      '"><span class="ap-cob-comp-label">' +
+      label +
+      '</span><span class="ap-cob-comp-val">' +
+      valueHtml +
+      '</span></div>'
+    );
+  }
+
   function labelModalidade(m) {
     var s = String(m || '').toUpperCase();
     if (s === 'USO_PLATAFORMA') return 'B · Uso (agenciador → Atlas)';
@@ -1229,6 +1257,14 @@
     var s = String((c && c.MODALIDADE) || '').toUpperCase();
     if (s === 'USO_PLATAFORMA') return 'Agenciador → Atlas';
     if (s === 'CONEXAO') return 'Motorista → agenciador';
+    return '—';
+  }
+
+  /** Versão curta para a grid (nome completo no title via htmlCelulaClip). */
+  function direcaoCobCurta(c) {
+    var s = String((c && c.MODALIDADE) || '').toUpperCase();
+    if (s === 'USO_PLATAFORMA') return 'Agenc. → Atlas';
+    if (s === 'CONEXAO') return 'Mot. → agenciador';
     return '—';
   }
 
@@ -1417,7 +1453,8 @@
         STATUS_SORT: c.STATUS || '',
         TIPO_HTML: badgeModalidade(c.MODALIDADE),
         TIPO_SORT: c.MODALIDADE || '',
-        DIRECAO: direcaoCob(c),
+        DIRECAO: direcaoCobCurta(c),
+        DIRECAO_FULL: direcaoCob(c),
         PAGADOR_HTML: htmlCelulaClip(rotuloPagadorCob(c)),
         BENEFICIARIO_HTML: htmlCelulaClip(rotuloBeneficiarioCob(c)),
         VIAGEM: dash(c.IDVIAGEM),
@@ -1448,23 +1485,25 @@
     gridCobrancas = ensureGrid('#cobrancasGrid', gridCobrancas, function () {
       return new window.GridEditor({
         container: '#cobrancasGrid',
+        actionsWidth: '52px',
         columns: [
-          { field: 'ID', header: 'ID', editable: false, isId: true, width: '64px', align: 'right' },
+          { field: 'ID', header: 'ID', editable: false, isId: true, width: '48px' },
           {
             field: 'TIPO_HTML',
             header: 'Tipo',
             editable: false,
-            width: '100px',
+            width: '112px',
+            sortable: false,
             format: function (v) {
               return v;
             },
           },
-          { field: 'DIRECAO', header: 'Quem → quem', editable: false, width: '150px' },
           {
             field: 'STATUS_HTML',
             header: 'Status',
             editable: false,
-            width: '90px',
+            width: '78px',
+            sortable: false,
             format: function (v) {
               return v;
             },
@@ -1473,7 +1512,7 @@
             field: 'PAGADOR_HTML',
             header: 'Pagador',
             editable: false,
-            width: '200px',
+            width: '28%',
             format: function (v) {
               return v;
             },
@@ -1482,14 +1521,14 @@
             field: 'BENEFICIARIO_HTML',
             header: 'Beneficiário',
             editable: false,
-            width: '140px',
+            width: '18%',
             format: function (v) {
               return v;
             },
           },
-          { field: 'VIAGEM', header: 'Viagem', editable: false, width: '72px' },
-          { field: 'VALOR', header: 'Valor', editable: false, width: '100px', align: 'right' },
-          { field: 'QUANDO', header: 'Quando', editable: false, width: '120px' },
+          { field: 'VIAGEM', header: 'Viagem', editable: false, width: '64px' },
+          { field: 'VALOR', header: 'Valor', editable: false, width: '96px' },
+          { field: 'QUANDO', header: 'Quando', editable: false, width: '118px' },
         ],
         canDeleteRow: function () {
           return false;
@@ -1526,12 +1565,12 @@
     var base = mem.baseValor != null ? Number(mem.baseValor) : null;
     if (mod === 'CONEXAO') {
       if (base != null && Number.isFinite(base)) {
-        linhas.push(cobField('Base frete (VLFRETE)', fmtReais(base)));
+        linhas.push(cobCompRow('Base frete (VLFRETE)', fmtReais(base), false));
       }
       comps.forEach(function (comp) {
         var t = String(comp.tipo || '').toUpperCase();
         if (t === 'FIXO') {
-          linhas.push(cobField('Fixo', fmtBRL(comp.valorCentavos)));
+          linhas.push(cobCompRow('Fixo', fmtBRL(comp.valorCentavos), false));
         } else if (t === 'PERCENTUAL') {
           var pct = Number(comp.percentual);
           var basePct = comp.baseVlFrete != null ? Number(comp.baseVlFrete) : base;
@@ -1541,13 +1580,13 @@
                 '% × ' +
                 fmtReais(basePct)
               : '% do frete';
-          linhas.push(cobField(label, fmtBRL(comp.valorCentavos)));
+          linhas.push(cobCompRow(label, fmtBRL(comp.valorCentavos), false));
         } else {
-          linhas.push(cobField(t || 'Componente', fmtBRL(comp.valorCentavos)));
+          linhas.push(cobCompRow(t || 'Componente', fmtBRL(comp.valorCentavos), false));
         }
       });
       if (mem.totalCentavos != null) {
-        linhas.push(cobField('Total', fmtBRL(mem.totalCentavos)));
+        linhas.push(cobCompRow('Total', fmtBRL(mem.totalCentavos), true));
       }
     } else {
       var bd = mem.breakdown || {};
@@ -1568,28 +1607,28 @@
         });
       }
       if (totais.basePercentual != null) {
-        linhas.push(cobField('Base % (frete)', fmtReais(totais.basePercentual)));
+        linhas.push(cobCompRow('Base % (frete)', fmtReais(totais.basePercentual), false));
       }
       if (mem.competencia) {
-        linhas.push(cobField('Competência', String(mem.competencia)));
+        linhas.push(cobCompRow('Competência', escAttr(String(mem.competencia)), false));
       }
-      linhas.push(cobField('Fixo (rateado)', fmtBRL(fixo)));
-      linhas.push(cobField('% do frete', fmtBRL(pctU)));
-      linhas.push(cobField('Por anúncio', fmtBRL(anun)));
+      linhas.push(cobCompRow('Fixo (rateado)', fmtBRL(fixo), false));
+      linhas.push(cobCompRow('% do frete', fmtBRL(pctU), false));
+      linhas.push(cobCompRow('Por anúncio', fmtBRL(anun), false));
       var totalU =
         mem.totalCentavos != null
           ? Number(mem.totalCentavos)
           : totais.totalCentavos != null
             ? Number(totais.totalCentavos)
             : fixo + pctU + anun;
-      if (Number.isFinite(totalU)) linhas.push(cobField('Total', fmtBRL(totalU)));
+      if (Number.isFinite(totalU)) linhas.push(cobCompRow('Total', fmtBRL(totalU), true));
     }
     if (!linhas.length) {
       return '<p class="atlas-pay-info" style="margin-top:10px">Memória sem componentes legíveis.</p>';
     }
     return (
-      '<h4 style="margin:12px 0 6px;font-size:14px">Como chegou no total</h4>' +
-      '<div class="ap-cob-grid ap-cob-composicao">' +
+      '<h4 style="margin:12px 0 8px;font-size:14px">Como chegou no total</h4>' +
+      '<div class="ap-cob-composicao">' +
       linhas.join('') +
       '</div>'
     );
@@ -1654,6 +1693,18 @@
       cobField('Pagador', rotuloPagadorCob(c)) +
       cobField('Beneficiário', rotuloBeneficiarioCob(c)) +
       cobField('Viagem', dash(c.IDVIAGEM)) +
+      '</div>' +
+      '<p class="atlas-pay-info" style="margin:4px 0 8px">' +
+      (String(c.MODALIDADE || '').toUpperCase() === 'USO_PLATAFORMA'
+        ? 'Esta é dívida SaaS: <strong>agenciador → Atlas (default)</strong>.'
+        : 'Esta é conexão: <strong>motorista → ' +
+          String(rotuloBeneficiarioCob(c) || 'agenciador').replace(/</g, '&lt;') +
+          '</strong> (recebe quem opera a oferta).') +
+      '</p>' +
+      htmlComposicaoCobranca(c, memParsed) +
+      '<details class="ap-help-fold" style="margin:10px 0">' +
+      '<summary><i class="bx bx-info-circle"></i> Referências (contrato, ciclo, convocação)</summary>' +
+      '<div class="ap-cob-grid" style="margin:10px 0 0">' +
       cobField('Convocação', dash(c.IDCONVOCACAO)) +
       cobField(
         'Contrato',
@@ -1662,15 +1713,7 @@
           : '—'
       ) +
       cobField('Ciclo', dash(c.ID_CICLO_CONFIRMACAO)) +
-      '</div>' +
-      '<p class="atlas-pay-info" style="margin-top:8px">' +
-      (String(c.MODALIDADE || '').toUpperCase() === 'USO_PLATAFORMA'
-        ? 'Esta é dívida SaaS: <strong>agenciador → Atlas (default)</strong>.'
-        : 'Esta é conexão: <strong>motorista → ' +
-          String(rotuloBeneficiarioCob(c) || 'agenciador').replace(/</g, '&lt;') +
-          '</strong> (recebe quem opera a oferta).') +
-      '</p>' +
-      htmlComposicaoCobranca(c, memParsed) +
+      '</div></details>' +
       '<h4 style="margin:12px 0 6px;font-size:14px">Eventos</h4>' +
       evHtml +
       (memTxt
@@ -1678,6 +1721,7 @@
           memTxt.replace(/</g, '&lt;') +
           '</pre></details>'
         : '<p class="atlas-pay-info" style="margin-top:12px">Sem memória de cálculo nesta cobrança.</p>');
+    body.scrollTop = 0;
 
     var modCob = String(c.MODALIDADE || '').toUpperCase();
     var sess = String(sessionTenantId || '').trim();
@@ -1935,10 +1979,6 @@
     var btnIrDashAtlas = document.getElementById('btnIrDashAtlas');
     if (btnIrDashAtlas) {
       btnIrDashAtlas.style.display = podeOperarAgentes ? '' : 'none';
-    }
-    var linkMockDashAtlas = document.getElementById('linkMockDashAtlas');
-    if (linkMockDashAtlas) {
-      linkMockDashAtlas.style.display = podeOperarAgentes ? '' : 'none';
     }
     var dhWrap = document.getElementById('cfgDhInicioWrap');
     if (dhWrap) {
@@ -3156,6 +3196,21 @@
     );
   }
 
+  function htmlTabelaUsoChips(texto) {
+    var t = String(texto == null ? '' : texto).trim();
+    if (!t) return '<span class="ap-fech-tabela-uso">—</span>';
+    var parts = t.split(/\s*\+\s*/).filter(Boolean);
+    var titleBr = parts.map(fmtResumoPartBr).join(' + ');
+    var chips = parts
+      .map(function (p) {
+        return '<span class="ap-fech-uso-chip">' + escAttr(fmtResumoPartBr(p)) + '</span>';
+      })
+      .join('');
+    return (
+      '<div class="ap-fech-tabela-uso" title="' + escAttr(titleBr) + '">' + chips + '</div>'
+    );
+  }
+
   function htmlIntervalosFech(intervalos) {
     if (!intervalos.length) {
       return '<p class="atlas-pay-info">Nenhum intervalo de contrato no mês.</p>';
@@ -3178,14 +3233,10 @@
           it.resumoUso ||
           it.RESUMO_USO ||
           (it.qtdComponentesUso != null ? it.qtdComponentesUso + ' comp.' : '—');
-        var tabelaEsc = String(tabela)
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/"/g, '&quot;');
         return (
           '<tr><td class="col-ctr">#' +
           (it.idContrato || '—') +
-          ' <span style="opacity:.65;font-size:12px">v' +
+          ' <span style="opacity:.65;font-size:11px">v' +
           (it.versao != null ? it.versao : '—') +
           '</span></td><td class="col-regra">' +
           regra +
@@ -3195,11 +3246,9 @@
           fmtDtFechFimInclusivo(it.fim) +
           '</td><td class="col-dias">' +
           (it.dias != null ? it.dias : '—') +
-          '</td><td><span class="ap-fech-tabela-uso" title="' +
-          tabelaEsc +
-          '">' +
-          tabelaEsc +
-          '</span></td></tr>'
+          '</td><td class="col-uso">' +
+          htmlTabelaUsoChips(tabela) +
+          '</td></tr>'
         );
       })
       .join('');
@@ -3210,14 +3259,14 @@
         ' publicação(ões) no mesmo segundo (0 dias) — não entram no rateio do FIXO.</td></tr>';
     }
     return (
-      '<div class="grid-container estatisticas-table-wrap ap-fech-iv-wrap">' +
+      '<div class="ap-fech-iv-wrap">' +
       '<table class="grid-table estatisticas-table ap-fech-iv-table">' +
       '<colgroup>' +
-      '<col class="col-ctr"><col class="col-regra"><col class="col-de"><col class="col-ate"><col class="col-dias"><col>' +
+      '<col class="col-ctr"><col class="col-regra"><col class="col-de"><col class="col-ate"><col class="col-dias"><col class="col-uso">' +
       '</colgroup>' +
       '<thead><tr>' +
       '<th class="col-ctr">Contrato</th><th class="col-regra">Regra</th><th class="col-de">De</th>' +
-      '<th class="col-ate">Até</th><th class="col-dias">Dias</th><th>Tabela de uso</th>' +
+      '<th class="col-ate">Até</th><th class="col-dias">Dias</th><th class="col-uso">Tabela de uso</th>' +
       '</tr></thead><tbody>' +
       rows +
       '</tbody></table></div>'
@@ -3261,9 +3310,9 @@
     return (
       '<div class="ap-fech-breakdown">' +
       '<div class="ap-fech-bd-kpis">' +
-      cobField('Fixo (rateado)', fmtBRL(fixo)) +
-      cobField('% do frete', fmtBRL(pct)) +
-      cobField('Por anúncio', fmtBRL(anun)) +
+      cobCompRow('Fixo (rateado)', fmtBRL(fixo), false) +
+      cobCompRow('% do frete', fmtBRL(pct), false) +
+      cobCompRow('Por anúncio', fmtBRL(anun), false) +
       '</div>' +
       (linhasFixo
         ? '<ul class="ap-fech-bd-fixo"><strong>Rateio do fixo</strong>' + linhasFixo + '</ul>'
@@ -3379,6 +3428,7 @@
         ' com dias)</summary>' +
         htmlIntervalosFech(intervalos) +
         '</details>';
+      body.scrollTop = 0;
     }
 
     var modal = document.getElementById('apFechModal');
