@@ -113,8 +113,31 @@
     showTab('dados');
   }
 
+  function atualizarStats(list) {
+    const rows = list || [];
+    let pub = 0;
+    let draft = 0;
+    let cor = 0;
+    rows.forEach(function (n) {
+      if (String(n.publicado || '').toUpperCase() === 'S') pub += 1;
+      else draft += 1;
+      if (String(n.tipo || '').toUpperCase() === 'CORRECAO') cor += 1;
+    });
+    const elT = document.getElementById('statTotal');
+    const elP = document.getElementById('statPub');
+    const elD = document.getElementById('statDraft');
+    const elC = document.getElementById('statCor');
+    const elG = document.getElementById('gridCountLabel');
+    if (elT) elT.textContent = String(rows.length);
+    if (elP) elP.textContent = String(pub);
+    if (elD) elD.textContent = String(draft);
+    if (elC) elC.textContent = String(cor);
+    if (elG) elG.textContent = rows.length + ' registro(s)';
+  }
+
   function renderLista(list) {
     listaCache = list || [];
+    atualizarStats(listaCache);
     const tb = document.getElementById('novidadesTbody');
     if (!tb) return;
     if (!listaCache.length) {
@@ -144,11 +167,11 @@
           badgePub(n.publicado) +
           '</td>' +
           '<td><div class="row-actions">' +
-          '<button type="button" data-act="edit">Editar</button>' +
+          '<button type="button" class="btn-filtro btn-filtro-aplicar btn-sm" data-act="edit"><i class="bx bx-edit"></i> Editar</button>' +
           (pub
-            ? '<button type="button" class="act-unpub" data-act="unpub">Despublicar</button>'
-            : '<button type="button" class="act-pub" data-act="pub">Publicar</button>') +
-          '<button type="button" class="act-del" data-act="del">Excluir</button>' +
+            ? '<button type="button" class="btn-filtro btn-filtro-limpar btn-sm" data-act="unpub"><i class="bx bx-hide"></i> Despublicar</button>'
+            : '<button type="button" class="btn-filtro btn-filtro-novo btn-sm" data-act="pub"><i class="bx bx-check"></i> Publicar</button>') +
+          '<button type="button" class="btn-filtro btn-filtro-danger btn-sm" data-act="del"><i class="bx bx-trash"></i> Excluir</button>' +
           '</div></td></tr>'
         );
       })
