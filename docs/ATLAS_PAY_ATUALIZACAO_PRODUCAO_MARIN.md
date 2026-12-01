@@ -1,5 +1,8 @@
 # Atualização produção — Atlas Pay (para o Marin)
 
+**Preferência (a partir de dez/2026):** robô único — ver `docs/ATUALIZACAO_PRODUCAO_ROBO.md`  
+(`tools/atualizar-producao.ps1` + agenda 12:00 / 23:59). Este arquivo permanece como **passo a passo manual** de emergência.
+
 **Objetivo:** baixar código do `main`, aplicar banco, reiniciar Node — **sem** restaurar dump em cima do banco vivo.  
 **Quem sobe:** Marin. **Não** recria o banco. **Não** mexe no `.env`.
 

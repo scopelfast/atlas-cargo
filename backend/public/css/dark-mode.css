@@ -116,6 +116,40 @@
   color: #94a3b8;
 }
 
+[data-theme="dark"] .novidades-home {
+  background: #0f172a;
+  border-color: #334155;
+}
+[data-theme="dark"] .novidades-home-head h3 {
+  color: #e2e8f0;
+}
+[data-theme="dark"] .novidades-home-loading,
+[data-theme="dark"] .novidades-home-empty {
+  color: #94a3b8;
+}
+[data-theme="dark"] .novidade-item {
+  background: #1e293b;
+  border-color: #334155;
+}
+[data-theme="dark"] .novidade-item h4 {
+  color: #f1f5f9;
+}
+[data-theme="dark"] .novidade-corpo {
+  color: #cbd5e1;
+}
+[data-theme="dark"] .novidade-badge-nova {
+  background: #064e3b;
+  color: #a7f3d0;
+}
+[data-theme="dark"] .novidade-badge-correcao {
+  background: #7c2d12;
+  color: #fed7aa;
+}
+[data-theme="dark"] .novidade-badge-infra {
+  background: #0c4a6e;
+  color: #bae6fd;
+}
+
 [data-theme="dark"] .logout-btn {
   background: #475569;
   color: #fff;

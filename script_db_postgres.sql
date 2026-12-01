@@ -1524,5 +1524,23 @@ CREATE TABLE IF NOT EXISTS "FIN_COBRANCA_DECISAO" (
 -- Evoluções Atlas Pay (WA automação, carência, PIX gerar uso): ver
 -- docs/ATLAS_PAY_ATUALIZACAO_PRODUCAO_MARIN.md e backend/scripts/financeiro_atlas_pay_*.sql
 
+-- Novidades + controle de deploy (script: sistema_novidades_deploy_postgres.sql)
+CREATE TABLE IF NOT EXISTS "SISTEMA_DEPLOY_SCRIPT" (
+  "ARQUIVO" varchar(200) PRIMARY KEY,
+  "DH_APLICADO" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "COMMIT_HASH" varchar(40) NULL,
+  "OBS" varchar(400) NULL
+);
+CREATE TABLE IF NOT EXISTS "SISTEMA_NOVIDADE" (
+  "ID" bigserial PRIMARY KEY,
+  "DH" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "TIPO" varchar(20) NOT NULL DEFAULT 'NOVIDADE',
+  "TITULO" varchar(200) NOT NULL,
+  "CORPO" text NOT NULL,
+  "COMMIT_HASH" varchar(40) NULL,
+  "FG_PUBLICADO" char(1) NOT NULL DEFAULT 'S',
+  "SGUSUARIO" varchar(80) NULL
+);
+
 -- -----------------------------------------------------------------------------
 -- Fim do script - ATLAS_CARGO_PRD (PostgreSQL)

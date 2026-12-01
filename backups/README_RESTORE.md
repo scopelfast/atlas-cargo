@@ -30,7 +30,9 @@ Banco que **já existe** não restaura este dump por cima. Rode, nesta ordem:
 20. `backend/scripts/financeiro_atlas_pay_wa_pix_gerar_uso_postgres.sql`
 21. `backend/scripts/financeiro_atlas_pay_inad_carencia_postgres.sql`
 
-**Produção já no ar (só atualizar):** seguir `docs/ATLAS_PAY_ATUALIZACAO_PRODUCAO_MARIN.md` (git pull + scripts 14–21 + restart).
+**Produção já no ar (só atualizar):** preferir `docs/ATUALIZACAO_PRODUCAO_ROBO.md` (`tools/atualizar-producao.ps1`).  
+Emergência manual Atlas Pay: `docs/ATLAS_PAY_ATUALIZACAO_PRODUCAO_MARIN.md` (git pull + scripts do manifest + restart).  
+Incluir também `backend/scripts/sistema_novidades_deploy_postgres.sql` (novidades + fila de deploy).
 
 ## Pré-requisitos no servidor novo
 

@@ -1,0 +1,13 @@
+# Fila de scripts SQL para produção (ordem de cima para baixo).
+# O robô/tools/atualizar-producao.ps1 aplica só o que ainda não está em SISTEMA_DEPLOY_SCRIPT.
+# Linhas com # são comentário. Não apague entradas antigas — a tabela controla o "já rodei".
+
+sistema_novidades_deploy_postgres.sql
+financeiro_atlas_pay_conexao_dias_vencimento_postgres.sql
+financeiro_atlas_pay_decisao_cobranca_postgres.sql
+financeiro_atlas_pay_decisao_backfill_postgres.sql
+financeiro_atlas_pay_wa_templates_postgres.sql
+financeiro_atlas_pay_wa_automacao_controle_postgres.sql
+financeiro_atlas_pay_wa_tpl_padroes_seed_postgres.sql
+financeiro_atlas_pay_wa_pix_gerar_uso_postgres.sql
+financeiro_atlas_pay_inad_carencia_postgres.sql

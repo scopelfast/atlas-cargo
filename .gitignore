@@ -12,6 +12,9 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 
+# Deploy produção (senha / RestartCommand locais)
+tools/deploy.config.ps1
+
 # Logs
 logs/
 *.log

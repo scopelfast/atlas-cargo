@@ -1,0 +1,27 @@
+# Copie para deploy.config.ps1 no servidor de PRODUÇÃO e ajuste.
+# deploy.config.ps1 NÃO vai no Git (senha / caminhos locais).
+
+# Raiz do repositório no servidor
+$DeployRoot = "C:\atlas-cargo"
+
+# PostgreSQL
+$DbHost = "localhost"
+$DbPort = "5432"
+$DbName = "atlas_cargo_prd"
+$DbUser = "postgres"
+# Prefira variável de ambiente PGPASSWORD no Agendador; senão preencha aqui:
+$DbPassword = ""
+
+# psql.exe (deixe "psql" se estiver no PATH)
+$PsqlExe = "psql"
+# $PsqlExe = "C:\Program Files\PostgreSQL\16\bin\psql.exe"
+
+# Reinício do Node após pull+SQL+npm (OBRIGATÓRIO em produção)
+# Exemplos:
+#   $RestartCommand = "pm2 restart atlas-cargo"
+#   $RestartCommand = "nssm restart AtlasCargo"
+#   $RestartCommand = "Restart-Service -Name 'AtlasCargo'"
+$RestartCommand = "pm2 restart atlas-cargo"
+
+# Branch
+$GitBranch = "main"

@@ -3093,9 +3093,109 @@
     banner.innerHTML = `<i class='bx bx-buildings' aria-hidden='true'></i><span><strong>${frase}</strong> ${t('web.dashboard.pedidosAcessoAbrir')}</span>`;
   }
 
+  function escHtmlNov(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtDhNovidade(v) {
+    if (!v) return '';
+    try {
+      const d = new Date(v);
+      if (Number.isNaN(d.getTime())) return String(v);
+      return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    } catch (e) {
+      return String(v);
+    }
+  }
+
+  async function carregarNovidadesHome() {
+    const area = document.getElementById('contentArea');
+    if (!area || !area.querySelector('.welcome-section')) return;
+    let box = document.getElementById('novidadesHome');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'novidadesHome';
+      box.className = 'novidades-home';
+      const welcome = area.querySelector('.welcome-section');
+      if (welcome && welcome.nextSibling) {
+        area.insertBefore(box, welcome.nextSibling);
+      } else if (welcome) {
+        welcome.insertAdjacentElement('afterend', box);
+      } else {
+        area.insertBefore(box, area.firstChild);
+      }
+    }
+    box.innerHTML =
+      '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3></div>' +
+      '<p class="novidades-home-loading">Carregando…</p>';
+    try {
+      const token = localStorage.getItem('token');
+      const base =
+        typeof window.corrigirUrl === 'function' ? window.corrigirUrl('/api/sistema/novidades?limit=8') : '/api/sistema/novidades?limit=8';
+      const res = await fetch(base, {
+        headers: {
+          Authorization: token ? 'Bearer ' + token : '',
+          'user-login': localStorage.getItem('userLogin') || '',
+        },
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const list = (data && data.novidades) || [];
+      if (!list.length) {
+        box.innerHTML =
+          '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3></div>' +
+          '<p class="novidades-home-empty">Nenhuma novidade publicada ainda.</p>';
+        return;
+      }
+      const items = list
+        .map((n) => {
+          const tipo = String(n.tipo || 'NOVIDADE').toUpperCase();
+          const badge =
+            tipo === 'CORRECAO'
+              ? '<span class="novidade-badge novidade-badge-correcao">Correção</span>'
+              : tipo === 'INFRA'
+                ? '<span class="novidade-badge novidade-badge-infra">Infra</span>'
+                : '<span class="novidade-badge novidade-badge-nova">Novidade</span>';
+          const corpo = escHtmlNov(n.corpo || '').replace(/\n/g, '<br>');
+          return (
+            '<article class="novidade-item">' +
+            '<div class="novidade-item-top">' +
+            badge +
+            '<time>' +
+            escHtmlNov(fmtDhNovidade(n.dh)) +
+            '</time>' +
+            '</div>' +
+            '<h4>' +
+            escHtmlNov(n.titulo) +
+            '</h4>' +
+            '<div class="novidade-corpo">' +
+            corpo +
+            '</div>' +
+            '</article>'
+          );
+        })
+        .join('');
+      box.innerHTML =
+        '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3></div>' +
+        '<div class="novidades-home-list">' +
+        items +
+        '</div>';
+    } catch (e) {
+      console.warn('[novidades]', e);
+      box.innerHTML =
+        '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3></div>' +
+        '<p class="novidades-home-empty">Não foi possível carregar as novidades agora.</p>';
+    }
+  }
+
   window.showWelcomeScreen = async function () {
     await showWelcomeScreen();
     pintarAvisoPedidosHome();
+    carregarNovidadesHome();
   };
 
   // Proteção contra múltiplas inicializações

@@ -42,6 +42,7 @@ const reputationRoutes = require('./routes/reputation.routes');
 const configRoutes = require('./routes/config.routes');
 const saasAdminRoutes = require('./routes/saas-admin.routes');
 const financeiroRoutes = require('./routes/financeiro.routes');
+const sistemaNovidadesRoutes = require('./routes/sistema-novidades.routes');
 const pedidoAcessoRoutes = require('./routes/pedido-acesso.routes');
 const oportunidadesCampanhasRoutes = require('./routes/oportunidades-campanhas.routes');
 const wmsCadastroRoutes = require('./routes/wms-cadastro.routes');
@@ -369,6 +370,7 @@ const apiRoutes = [
   { path: '/api/menu', route: menuRoutes },
   { path: '/api/saas', route: saasAdminRoutes },
   { path: '/api/financeiro', route: financeiroRoutes },
+  { path: '/api/sistema', route: sistemaNovidadesRoutes },
   { path: '/api/motorista', route: motoristaAppRoutes },
   { path: '/api/log', route: usuariologacaoRoutes },
   // Config (GET /contexto, /configuracoes/mapa, identidade, etc.) ANTES de cidades/estado/viagem:
