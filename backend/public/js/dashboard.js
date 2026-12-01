@@ -3143,7 +3143,7 @@
     return (
       '<div class="novidades-home-list">' +
       list
-        .map((n) => {
+        .map((n, idx) => {
           const tipo = String(n.tipo || 'NOVIDADE').toUpperCase();
           const badge =
             tipo === 'CORRECAO'
@@ -3152,18 +3152,28 @@
                 ? '<span class="novidade-badge novidade-badge-infra">Infra</span>'
                 : '<span class="novidade-badge novidade-badge-nova">Novidade</span>';
           const corpo = escHtmlNov(n.corpo || '').replace(/\n/g, '<br>');
+          const idDetalhe = 'novidadeDetalhe-' + idx;
           return (
             '<article class="novidade-item">' +
-            '<div class="novidade-item-top">' +
+            '<button type="button" class="novidade-item-resumo" aria-expanded="false" aria-controls="' +
+            idDetalhe +
+            '">' +
+            '<span class="novidade-item-meta">' +
             badge +
             '<time>' +
             escHtmlNov(fmtDhNovidade(n.dh)) +
             '</time>' +
-            '</div>' +
-            '<h4>' +
+            '</span>' +
+            '<span class="novidade-item-titulo-row">' +
+            '<span class="novidade-item-titulo">' +
             escHtmlNov(n.titulo) +
-            '</h4>' +
-            '<div class="novidade-corpo">' +
+            '</span>' +
+            '<span class="novidade-item-toggle" aria-hidden="true"><i class="bx bx-chevron-down"></i></span>' +
+            '</span>' +
+            '</button>' +
+            '<div class="novidade-corpo" id="' +
+            idDetalhe +
+            '" hidden>' +
             corpo +
             '</div>' +
             '</article>'
@@ -3172,6 +3182,20 @@
         .join('') +
       '</div>'
     );
+  }
+
+  function bindExpandNovidades(root) {
+    if (!root) return;
+    root.querySelectorAll('.novidade-item-resumo').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const article = btn.closest('.novidade-item');
+        if (!article) return;
+        const aberto = article.classList.toggle('is-open');
+        btn.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+        const corpo = article.querySelector('.novidade-corpo');
+        if (corpo) corpo.hidden = !aberto;
+      });
+    });
   }
 
   function mensagemErroNovidades(err) {
@@ -3344,6 +3368,7 @@
       const list = await fetchNovidades(20);
       novidadesUltimaLista = list;
       body.innerHTML = htmlListaNovidades(list);
+      bindExpandNovidades(body);
       atualizarBadgeNovidades(contarNovidadesNaoLidas(list));
     } catch (e) {
       console.warn('[novidades modal]', e);
@@ -3415,6 +3440,7 @@
         '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3>' +
         '<button type="button" class="novidades-home-abrir" id="novidadesHomeAbrir2">Ver todas</button></div>' +
         htmlListaNovidades(list);
+      bindExpandNovidades(box);
       const b2 = document.getElementById('novidadesHomeAbrir2');
       if (b2) b2.onclick = () => abrirNovidadesModal();
       await talvezAbrirNovidadesNoLogin(list);

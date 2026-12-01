@@ -131,11 +131,21 @@
   background: #1e293b;
   border-color: #334155;
 }
-[data-theme="dark"] .novidade-item h4 {
+[data-theme="dark"] .novidade-item-titulo {
   color: #f1f5f9;
+}
+[data-theme="dark"] .novidade-item-resumo:hover {
+  background: rgba(148, 163, 184, 0.08);
+}
+[data-theme="dark"] .novidade-item-toggle {
+  background: #334155;
+  color: #cbd5e1;
 }
 [data-theme="dark"] .novidade-corpo {
   color: #cbd5e1;
+}
+[data-theme="dark"] .novidade-item.is-open .novidade-corpo {
+  border-top-color: #334155;
 }
 [data-theme="dark"] .novidade-badge-nova {
   background: #064e3b;
