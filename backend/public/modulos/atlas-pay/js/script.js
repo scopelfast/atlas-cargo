@@ -731,7 +731,7 @@
       '</colgroup><thead><tr>' +
       '<th class="ap-col-nome">Tenant / empresa</th>' +
       '<th class="ap-col-qtd">Abertas</th><th class="ap-col-val">Em aberto</th>' +
-      '<th class="ap-col-val">Pagas</th><th class="ap-col-acao"> </th>' +
+      '<th class="ap-col-val">Pagas</th><th class="ap-col-acao grid-actions-header">Ações</th>' +
       '</tr></thead><tbody>' +
       rows
         .map(function (row) {
@@ -753,9 +753,10 @@
             '<td class="ap-col-val">' +
             fmtBRL(row.centavos_pagos) +
             '</td>' +
-            '<td class="ap-col-acao"><button type="button" class="btn-filtro btn-filtro-aplicar btn-sm ap-resumo-ir-tenant" data-tenant="' +
+            '<td class="ap-col-acao grid-actions grid-col-right">' +
+            '<button type="button" class="btn grid-btn-edit ap-resumo-ir-tenant" data-tenant="' +
             String(tid).replace(/"/g, '') +
-            '"><i class="bx bx-right-arrow-alt"></i> Abrir</button></td>' +
+            '" title="Abrir cobranças"><i class="bx bx-show" aria-hidden="true"></i></button></td>' +
             '</tr>'
           );
         })
@@ -2504,11 +2505,14 @@
           '<p class="empty" style="padding:16px;margin:0">Sem cobranças para rankear.</p>';
       } else {
         rankHost.innerHTML =
-          '<table class="grid-table estatisticas-table ap-dash-table"><thead><tr>' +
+          '<table class="grid-table estatisticas-table ap-dash-table"><colgroup>' +
+          '<col class="ap-col-nome"><col class="ap-col-val"><col class="ap-col-val">' +
+          '<col class="ap-col-val"><col class="ap-col-val"><col class="ap-col-acao">' +
+          '</colgroup><thead><tr>' +
           '<th class="ap-col-nome">Agenciador</th>' +
           '<th class="ap-col-val">Conexão paga</th><th class="ap-col-val">Conexão aberta</th>' +
           '<th class="ap-col-val">Uso pago</th><th class="ap-col-val">Uso aberto</th>' +
-          '<th class="ap-col-acao"></th>' +
+          '<th class="ap-col-acao grid-actions-header">Ações</th>' +
           '</tr></thead><tbody>' +
           ranking
             .map(function (row) {
@@ -2533,9 +2537,10 @@
                 '<td class="ap-col-val">' +
                 (tid === 'default' ? '—' : fmtBRL(row.uso_abertos)) +
                 '</td>' +
-                '<td class="ap-col-acao"><button type="button" class="btn-filtro btn-filtro-aplicar btn-sm ap-dash-ir-tenant" data-tenant="' +
+                '<td class="ap-col-acao grid-actions grid-col-right">' +
+                '<button type="button" class="btn grid-btn-edit ap-dash-ir-tenant" data-tenant="' +
                 tid.replace(/"/g, '') +
-                '"><i class="bx bx-right-arrow-alt"></i> Abrir</button></td>' +
+                '" title="Abrir cobranças"><i class="bx bx-show" aria-hidden="true"></i></button></td>' +
                 '</tr>'
               );
             })

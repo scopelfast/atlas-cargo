@@ -397,39 +397,52 @@
       text-align: right;
       white-space: nowrap;
     }
+    /* Ações = 1 ícone (52px), igual Usuários/Contratos — sem sobra “para mais botões” */
     .atlas-pay-container .ap-dash-table th.ap-col-acao,
-    .atlas-pay-container .ap-dash-table td.ap-col-acao {
-      width: 96px;
-      min-width: 96px;
-      max-width: 96px;
-      text-align: right;
-      white-space: nowrap;
-      padding-left: 8px;
-      padding-right: 12px;
+    .atlas-pay-container .ap-dash-table td.ap-col-acao,
+    .atlas-pay-container .ap-dash-table th.ap-col-acao.grid-actions-header,
+    .atlas-pay-container .ap-dash-table td.ap-col-acao.grid-actions,
+    #apResumoConexao .ap-dash-table th.ap-col-acao,
+    #apResumoConexao .ap-dash-table td.ap-col-acao,
+    #apResumoDevedores .ap-dash-table th.ap-col-acao,
+    #apResumoDevedores .ap-dash-table td.ap-col-acao,
+    #apDashAtlasRanking .ap-dash-table th.ap-col-acao,
+    #apDashAtlasRanking .ap-dash-table td.ap-col-acao {
+      width: 52px !important;
+      min-width: 52px !important;
+      max-width: 52px !important;
+      text-align: right !important;
+      white-space: nowrap !important;
+      padding-left: 4px !important;
+      padding-right: 8px !important;
+      box-sizing: border-box !important;
     }
-    .atlas-pay-container .ap-dash-table td.ap-col-acao .btn-filtro {
+    .atlas-pay-container .ap-dash-table td.ap-col-acao .grid-btn-edit {
       margin: 0;
       float: none;
+      vertical-align: middle;
     }
-    /* Resumo conexão / quem deve: tenant ~38%, métricas espalhadas, Abrir na borda */
+    /* Resumo: sobra de largura no nome; Ações fixa */
     #apResumoConexao .ap-dash-table,
-    #apResumoDevedores .ap-dash-table {
+    #apResumoDevedores .ap-dash-table,
+    #apDashAtlasRanking .ap-dash-table {
       table-layout: fixed;
       width: 100%;
     }
     #apResumoConexao .ap-dash-table col.ap-col-nome,
-    #apResumoDevedores .ap-dash-table col.ap-col-nome { width: 38%; }
+    #apResumoDevedores .ap-dash-table col.ap-col-nome { width: auto; }
     #apResumoConexao .ap-dash-table col.ap-col-qtd,
     #apResumoDevedores .ap-dash-table col.ap-col-qtd { width: 12%; }
     #apResumoConexao .ap-dash-table col.ap-col-val,
     #apResumoDevedores .ap-dash-table col.ap-col-val { width: 18%; }
     #apResumoConexao .ap-dash-table col.ap-col-acao,
-    #apResumoDevedores .ap-dash-table col.ap-col-acao { width: 96px; }
+    #apResumoDevedores .ap-dash-table col.ap-col-acao,
+    #apDashAtlasRanking .ap-dash-table col.ap-col-acao { width: 52px; }
     #apResumoConexao .ap-dash-table th.ap-col-nome,
     #apResumoConexao .ap-dash-table td.ap-col-nome,
     #apResumoDevedores .ap-dash-table th.ap-col-nome,
     #apResumoDevedores .ap-dash-table td.ap-col-nome {
-      width: 38%;
+      width: auto;
     }
     #apResumoConexao .ap-dash-table th.ap-col-qtd,
     #apResumoConexao .ap-dash-table td.ap-col-qtd,
@@ -443,13 +456,6 @@
     #apResumoDevedores .ap-dash-table th.ap-col-val,
     #apResumoDevedores .ap-dash-table td.ap-col-val {
       width: 18%;
-      text-align: right;
-    }
-    #apResumoConexao .ap-dash-table th.ap-col-acao,
-    #apResumoConexao .ap-dash-table td.ap-col-acao,
-    #apResumoDevedores .ap-dash-table th.ap-col-acao,
-    #apResumoDevedores .ap-dash-table td.ap-col-acao {
-      width: 96px;
       text-align: right;
     }
     /* Top motoristas: # | Motorista | Pago | Aberto | Qtd (Qtd na borda direita) */
@@ -2243,11 +2249,11 @@
           Atalhos para as abas de dashboard com dados reais.
         </p>
         <div class="filtros-actions" style="justify-content:flex-start;flex-wrap:wrap;gap:8px">
-          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnIrDashAtlas" style="display:none">
-            <i class="bx bx-bar-chart-alt-2"></i> Abrir Dash Atlas
+          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnIrDashAtlas" style="display:none">
+            <i class="bx bx-bar-chart-alt-2"></i> Dash Atlas
           </button>
-          <button type="button" class="btn-filtro btn-filtro-novo" id="btnIrDashMeu">
-            <i class="bx bx-line-chart"></i> Abrir Meu faturamento
+          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnIrDashMeu">
+            <i class="bx bx-line-chart"></i> Meu faturamento
           </button>
         </div>
       </div>
