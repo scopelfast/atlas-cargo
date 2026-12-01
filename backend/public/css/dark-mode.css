@@ -467,6 +467,19 @@ body[data-theme="dark"] .sidebar .menu-item[data-programa="gerenciar-cadastro-ge
 [data-theme="dark"] .chat-container .chat-info-details {
   color: #94a3b8;
 }
+[data-theme="dark"] .chat-container .chat-atlas-pay-bar {
+  border-color: #854d0e !important;
+  background: #1c1917 !important;
+  color: #fbbf24 !important;
+}
+[data-theme="dark"] .chat-container .chat-atlas-pay-bar .chat-ap-meta {
+  color: #fde68a !important;
+}
+[data-theme="dark"] .chat-container .chat-atlas-pay-bar .btn-ap-link {
+  background: #0f172a !important;
+  border-color: #b45309 !important;
+  color: #fbbf24 !important;
+}
 [data-theme="dark"] .chat-container .chat-messages {
   background: #0f172a;
 }
@@ -1489,6 +1502,90 @@ body[data-theme="dark"] .sidebar .menu-item[data-programa="gerenciar-cadastro-ge
 }
 [data-theme="dark"] .msg-alert-placeholders-titulo {
   color: #94a3b8 !important;
+}
+
+/* Atlas Pay — glossário de variáveis (recolhível) */
+[data-theme="dark"] .fin-wa-vars-fold {
+  border-color: #854d0e !important;
+  background: #1c1917 !important;
+}
+[data-theme="dark"] .fin-wa-vars-fold[open] {
+  border-color: #334155 !important;
+  background: #0f172a !important;
+}
+[data-theme="dark"] .fin-wa-vars-summary-icon {
+  background: #422006 !important;
+  color: #fbbf24 !important;
+}
+[data-theme="dark"] .fin-wa-vars-fold[open] .fin-wa-vars-summary-icon {
+  background: #0c4a6e !important;
+  color: #7dd3fc !important;
+}
+[data-theme="dark"] .fin-wa-vars-summary-title {
+  color: #fbbf24 !important;
+}
+[data-theme="dark"] .fin-wa-vars-fold[open] .fin-wa-vars-summary-title {
+  color: #e2e8f0 !important;
+}
+[data-theme="dark"] .fin-wa-vars-summary-desc {
+  color: #d97706 !important;
+}
+[data-theme="dark"] .fin-wa-vars-fold[open] .fin-wa-vars-summary-desc {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .fin-wa-vars-chevron {
+  color: #fbbf24 !important;
+}
+[data-theme="dark"] .fin-wa-vars-fold[open] .fin-wa-vars-chevron {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .fin-wa-vars-body {
+  border-top-color: #334155 !important;
+}
+[data-theme="dark"] .fin-wa-vars-hint {
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .fin-wa-vars-group {
+  border-color: #334155 !important;
+  background: #1e293b !important;
+}
+[data-theme="dark"] .fin-wa-vars-group > summary {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+[data-theme="dark"] .fin-wa-vars-group-count {
+  background: #334155 !important;
+  color: #cbd5e1 !important;
+}
+[data-theme="dark"] .fin-wa-vars-table th {
+  background: #1e293b !important;
+  border-bottom-color: #334155 !important;
+  color: #94a3b8 !important;
+}
+[data-theme="dark"] .fin-wa-vars-table td {
+  border-bottom-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+[data-theme="dark"] button.fin-wa-var-chip {
+  background: #0c4a6e !important;
+  border-color: #0369a1 !important;
+  color: #7dd3fc !important;
+}
+[data-theme="dark"] button.fin-wa-var-chip:hover {
+  background: #075985 !important;
+  border-color: #38bdf8 !important;
+}
+[data-theme="dark"] button.fin-wa-var-chip.copied {
+  background: #14532d !important;
+  border-color: #22c55e !important;
+  color: #86efac !important;
+}
+[data-theme="dark"] #finWaAutoBlocoUso {
+  border-color: #0369a1 !important;
+  background: #0c4a6e !important;
+}
+[data-theme="dark"] #finWaAutoBlocoUso .hint {
+  color: #7dd3fc !important;
 }
 
 [data-theme="dark"] .config-card .form-group label {

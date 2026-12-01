@@ -785,8 +785,10 @@
   if (btnSalvarAlertas) btnSalvarAlertas.addEventListener('click', salvarAlertas);
   carregarAlertas(true);
 
-  // Link do app motorista (mensagem de confirmação da convocação)
+  // Links públicos: app motorista + painel (raiz) para WhatsApp
   const linkAppMotoristaEl = document.getElementById('linkAppMotorista');
+  const linkPainelTorreEl = document.getElementById('linkPainelTorre');
+  const btnUsarRaizAppMotorista = document.getElementById('btnUsarRaizAppMotorista');
   const btnSalvarAppMotorista = document.getElementById('btnSalvarAppMotorista');
   const btnCarregarAppMotorista = document.getElementById('btnCarregarAppMotorista');
   const btnSalvarAppMotoristaText = document.getElementById('btnSalvarAppMotoristaText');
@@ -796,22 +798,48 @@
     toastMsg(text, type);
   }
 
+  function origemDeLink(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    try {
+      return new URL(s.includes('://') ? s : 'https://' + s).origin;
+    } catch (_) {
+      return '';
+    }
+  }
+
   async function carregarAppMotorista(silent) {
     try {
       const res = await fetch('/api/configuracoes/app-motorista');
       const data = await res.json();
       if (linkAppMotoristaEl) linkAppMotoristaEl.value = data.linkAppMotorista || '';
+      if (linkPainelTorreEl) {
+        linkPainelTorreEl.value =
+          data.linkPainelTorre || data.raizSugerida || origemDeLink(data.linkAppMotorista) || '';
+      }
       if (res.ok && !silent) showAppMotoristaMessage(t('web.modulos.configuracoes.configuracoesCarregadas') || 'Configurações carregadas.', 'success');
     } catch (err) {
       showAppMotoristaMessage('Erro ao carregar.', 'error');
     }
   }
 
+  if (btnUsarRaizAppMotorista) {
+    btnUsarRaizAppMotorista.addEventListener('click', function () {
+      const raiz = origemDeLink(linkAppMotoristaEl && linkAppMotoristaEl.value);
+      if (!raiz) {
+        showAppMotoristaMessage('Preencha o link do app motorista antes.', 'error');
+        return;
+      }
+      if (linkPainelTorreEl) linkPainelTorreEl.value = raiz;
+      showAppMotoristaMessage('Raiz aplicada: ' + raiz, 'success');
+    });
+  }
+
   let salvandoAppMotorista = false;
   async function salvarAppMotorista() {
     if (salvandoAppMotorista) return;
     salvandoAppMotorista = true;
-    showLoadingOverlay('Salvando', 'Salvando link do app...');
+    showLoadingOverlay('Salvando', 'Salvando links públicos...');
     await yieldPaint();
     if (btnSalvarAppMotorista) {
       btnSalvarAppMotorista.disabled = true;
@@ -822,10 +850,16 @@
       const res = await fetch('/api/configuracoes/app-motorista', {
         method: 'PUT',
         headers: getAuthJsonHeaders(),
-        body: JSON.stringify({ linkAppMotorista: linkAppMotoristaEl?.value?.trim() || '' })
+        body: JSON.stringify({
+          linkAppMotorista: linkAppMotoristaEl?.value?.trim() || '',
+          linkPainelTorre: linkPainelTorreEl?.value?.trim() || '',
+        })
       });
       const data = await res.json();
       if (res.ok) {
+        if (linkPainelTorreEl && data.linkPainelTorre != null) {
+          linkPainelTorreEl.value = data.linkPainelTorre || '';
+        }
         showAppMotoristaMessage(data.message || (t('web.modulos.configuracoes.sucessoSalvar') || 'Salvo com sucesso!'), 'success');
       } else {
         showAppMotoristaMessage(data.error || 'Erro ao salvar.', 'error');
@@ -845,6 +879,486 @@
   if (btnSalvarAppMotorista) btnSalvarAppMotorista.addEventListener('click', salvarAppMotorista);
   if (btnCarregarAppMotorista) btnCarregarAppMotorista.addEventListener('click', function () { carregarAppMotorista(false); });
   carregarAppMotorista(true);
+
+  // Atlas Pay — chave PIX (tenant default; WhatsApp Enviar PIX)
+  const finPixChaveEl = document.getElementById('finPixChave');
+  const finPixTipoEl = document.getElementById('finPixTipo');
+  const finPixTitularEl = document.getElementById('finPixTitular');
+  const finPixCidadeEl = document.getElementById('finPixCidade');
+  const btnSalvarFinPix = document.getElementById('btnSalvarFinPix');
+  const btnCarregarFinPix = document.getElementById('btnCarregarFinPix');
+  const btnSalvarFinPixText = document.getElementById('btnSalvarFinPixText');
+
+  function showFinPixMessage(text, type) {
+    toastMsg(text, type);
+  }
+
+  async function carregarFinPix(silent) {
+    if (!finPixChaveEl) return;
+    try {
+      const res = await fetch('/api/configuracoes/fin-pix', { headers: getAuthJsonHeaders() });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        if (!silent) showFinPixMessage(data.error || 'Erro ao carregar chave PIX.', 'error');
+        return;
+      }
+      finPixChaveEl.value = data.chave || '';
+      if (finPixTipoEl) finPixTipoEl.value = (data.tipo || 'EVP').toUpperCase();
+      if (finPixTitularEl) finPixTitularEl.value = data.titular || '';
+      if (finPixCidadeEl) finPixCidadeEl.value = data.cidade || '';
+      if (!silent) showFinPixMessage('Chave PIX carregada.', 'success');
+    } catch (err) {
+      if (!silent) showFinPixMessage('Erro ao carregar chave PIX.', 'error');
+    }
+  }
+
+  let salvandoFinPix = false;
+  async function salvarFinPix() {
+    if (salvandoFinPix || !finPixChaveEl) return;
+    salvandoFinPix = true;
+    showLoadingOverlay('Salvando', 'Salvando chave PIX…');
+    await yieldPaint();
+    if (btnSalvarFinPix) {
+      btnSalvarFinPix.disabled = true;
+      if (btnSalvarFinPixText) btnSalvarFinPixText.textContent = 'Salvando…';
+    }
+    try {
+      const res = await fetch('/api/configuracoes/fin-pix', {
+        method: 'PUT',
+        headers: getAuthJsonHeaders(),
+        body: JSON.stringify({
+          chave: finPixChaveEl.value.trim(),
+          tipo: finPixTipoEl ? finPixTipoEl.value : 'EVP',
+          titular: finPixTitularEl ? finPixTitularEl.value.trim() : '',
+          cidade: finPixCidadeEl ? finPixCidadeEl.value.trim() : '',
+        }),
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (res.ok) {
+        showFinPixMessage(data.message || 'Chave PIX salva.', 'success');
+      } else {
+        showFinPixMessage(data.error || 'Erro ao salvar chave PIX.', 'error');
+      }
+    } catch (err) {
+      showFinPixMessage('Erro ao salvar chave PIX.', 'error');
+    } finally {
+      hideLoadingOverlay();
+      salvandoFinPix = false;
+      if (btnSalvarFinPix) {
+        btnSalvarFinPix.disabled = false;
+        if (btnSalvarFinPixText) btnSalvarFinPixText.textContent = 'Salvar chave PIX';
+      }
+    }
+  }
+
+  if (btnSalvarFinPix) btnSalvarFinPix.addEventListener('click', salvarFinPix);
+  if (btnCarregarFinPix) btnCarregarFinPix.addEventListener('click', function () { carregarFinPix(false); });
+  carregarFinPix(true);
+
+  // Atlas Pay — dias de vencimento da conexão (por tenant)
+  const finConexaoDiasVencEl = document.getElementById('finConexaoDiasVenc');
+  const finConexaoVencTenantHint = document.getElementById('finConexaoVencTenantHint');
+  const btnSalvarFinConexaoVenc = document.getElementById('btnSalvarFinConexaoVenc');
+  const btnCarregarFinConexaoVenc = document.getElementById('btnCarregarFinConexaoVenc');
+  const btnSalvarFinConexaoVencText = document.getElementById('btnSalvarFinConexaoVencText');
+
+  async function carregarFinConexaoVenc(silent) {
+    if (!finConexaoDiasVencEl) return;
+    try {
+      const res = await fetch('/api/configuracoes/fin-conexao-vencimento', { headers: getAuthJsonHeaders() });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        if (!silent) toastMsg(data.error || 'Erro ao carregar vencimento.', 'error');
+        return;
+      }
+      finConexaoDiasVencEl.value = data.dias != null ? data.dias : 0;
+      if (finConexaoVencTenantHint) {
+        finConexaoVencTenantHint.textContent =
+          'Tenant: ' + (data.tenantId || '—') + '. ' + (data.hint || '');
+      }
+      if (!silent) toastMsg('Vencimento da conexão carregado.', 'success');
+    } catch (err) {
+      if (!silent) toastMsg('Erro ao carregar vencimento.', 'error');
+    }
+  }
+
+  let salvandoFinConexaoVenc = false;
+  async function salvarFinConexaoVenc() {
+    if (salvandoFinConexaoVenc || !finConexaoDiasVencEl) return;
+    salvandoFinConexaoVenc = true;
+    showLoadingOverlay('Salvando', 'Salvando vencimento da conexão…');
+    await yieldPaint();
+    if (btnSalvarFinConexaoVenc) {
+      btnSalvarFinConexaoVenc.disabled = true;
+      if (btnSalvarFinConexaoVencText) btnSalvarFinConexaoVencText.textContent = 'Salvando…';
+    }
+    try {
+      const res = await fetch('/api/configuracoes/fin-conexao-vencimento', {
+        method: 'PUT',
+        headers: getAuthJsonHeaders(),
+        body: JSON.stringify({ dias: finConexaoDiasVencEl.value }),
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (res.ok) {
+        if (data.dias != null) finConexaoDiasVencEl.value = data.dias;
+        toastMsg(data.message || 'Vencimento salvo.', 'success');
+      } else {
+        toastMsg(data.error || 'Erro ao salvar.', 'error');
+      }
+    } catch (err) {
+      toastMsg('Erro ao salvar.', 'error');
+    } finally {
+      hideLoadingOverlay();
+      salvandoFinConexaoVenc = false;
+      if (btnSalvarFinConexaoVenc) {
+        btnSalvarFinConexaoVenc.disabled = false;
+        if (btnSalvarFinConexaoVencText) btnSalvarFinConexaoVencText.textContent = 'Salvar vencimento';
+      }
+    }
+  }
+
+  if (btnSalvarFinConexaoVenc) btnSalvarFinConexaoVenc.addEventListener('click', salvarFinConexaoVenc);
+  if (btnCarregarFinConexaoVenc) btnCarregarFinConexaoVenc.addEventListener('click', function () { carregarFinConexaoVenc(false); });
+  carregarFinConexaoVenc(true);
+
+  // Atlas Pay — textos WhatsApp (aviso / PIX) por tenant da sessão
+  const FIN_WA_TPL_FALLBACK = {
+    aviso:
+      'Olá{{saudacao_nome}}!\n\n' +
+      'Há uma fatura Atlas Pay em aberto (#{{id}}, {{modalidade}}) no valor de {{valor}}{{linha_vencimento}}.\n' +
+      '{{linha_viagem}}{{linha_rota}}' +
+      'Qualquer dúvida, fale com a central{{linha_central}}.',
+    pix:
+      'Olá{{saudacao_nome}}!\n\n' +
+      'Segue a chave PIX para pagamento da fatura Atlas Pay #{{id}} — {{valor}}{{linha_venc_curto}}.\n' +
+      '{{linha_viagem}}{{linha_rota}}\n' +
+      '{{bloco_pix}}' +
+      'Após o pagamento, envie o comprovante. Obrigado{{linha_central}}.',
+    baixaPagador:
+      'Olá{{saudacao_nome}}!\n\n' +
+      'Confirmamos o recebimento da fatura Atlas Pay #{{id}} ({{modalidade}}) no valor de {{valor}}.\n' +
+      '{{linha_viagem}}{{linha_rota}}' +
+      'Obrigado. Qualquer dúvida, fale com a central{{linha_central}}.',
+    baixaTenant:
+      'Olá{{saudacao_nome}}!\n\n' +
+      'Atlas Pay — baixa registrada.\n' +
+      'Fatura #{{id}} ({{modalidade}}) no valor de {{valor}} foi quitada pelo pagador.\n' +
+      '{{linha_viagem}}{{linha_rota}}' +
+      'Controle operacional.',
+  };
+
+  const finWaTplAvisoEl = document.getElementById('finWaTplAviso');
+  const finWaTplPixEl = document.getElementById('finWaTplPix');
+  const finWaTplBaixaPagadorEl = document.getElementById('finWaTplBaixaPagador');
+  const finWaTplBaixaTenantEl = document.getElementById('finWaTplBaixaTenant');
+  const finWaTplTenantHint = document.getElementById('finWaTplTenantHint');
+  const btnSalvarFinWaTpl = document.getElementById('btnSalvarFinWaTpl');
+  const btnCarregarFinWaTpl = document.getElementById('btnCarregarFinWaTpl');
+  const btnSalvarFinWaTplText = document.getElementById('btnSalvarFinWaTplText');
+  const btnFinWaTplAvisoPadrao = document.getElementById('btnFinWaTplAvisoPadrao');
+  const btnFinWaTplPixPadrao = document.getElementById('btnFinWaTplPixPadrao');
+  const btnFinWaTplBaixaPagadorPadrao = document.getElementById('btnFinWaTplBaixaPagadorPadrao');
+  const btnFinWaTplBaixaTenantPadrao = document.getElementById('btnFinWaTplBaixaTenantPadrao');
+  let finWaPadroes = Object.assign({}, FIN_WA_TPL_FALLBACK);
+
+  function showFinWaTplMessage(text, type) {
+    toastMsg(text, type);
+  }
+
+  function textoEfetivoTpl(salvo, padraoApi, fallback) {
+    const a = salvo != null ? String(salvo).trim() : '';
+    if (a) return String(salvo);
+    const b = padraoApi != null ? String(padraoApi).trim() : '';
+    if (b) return String(padraoApi);
+    return fallback || '';
+  }
+
+  async function carregarFinWaTpl(silent) {
+    const elAviso = document.getElementById('finWaTplAviso');
+    const elPix = document.getElementById('finWaTplPix');
+    const elBaixaP = document.getElementById('finWaTplBaixaPagador');
+    const elBaixaT = document.getElementById('finWaTplBaixaTenant');
+    const elHint = document.getElementById('finWaTplTenantHint');
+    if (!elAviso) return;
+    try {
+      const res = await fetch('/api/configuracoes/fin-wa-templates', { headers: getAuthJsonHeaders() });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        if (!silent) showFinWaTplMessage(data.error || 'Erro ao carregar textos.', 'error');
+        // Mesmo com falha parcial, preenche baixa com fallback local
+        if (elBaixaP && !String(elBaixaP.value || '').trim()) elBaixaP.value = FIN_WA_TPL_FALLBACK.baixaPagador;
+        if (elBaixaT && !String(elBaixaT.value || '').trim()) elBaixaT.value = FIN_WA_TPL_FALLBACK.baixaTenant;
+        return;
+      }
+      finWaPadroes.aviso = data.avisoPadrao || FIN_WA_TPL_FALLBACK.aviso;
+      finWaPadroes.pix = data.pixPadrao || FIN_WA_TPL_FALLBACK.pix;
+      finWaPadroes.baixaPagador = data.baixaPagadorPadrao || FIN_WA_TPL_FALLBACK.baixaPagador;
+      finWaPadroes.baixaTenant = data.baixaTenantPadrao || FIN_WA_TPL_FALLBACK.baixaTenant;
+      elAviso.value = textoEfetivoTpl(data.aviso, data.avisoPadrao, FIN_WA_TPL_FALLBACK.aviso);
+      if (elPix) elPix.value = textoEfetivoTpl(data.pix, data.pixPadrao, FIN_WA_TPL_FALLBACK.pix);
+      if (elBaixaP) {
+        elBaixaP.value = textoEfetivoTpl(
+          data.baixaPagador,
+          data.baixaPagadorPadrao,
+          FIN_WA_TPL_FALLBACK.baixaPagador
+        );
+      }
+      if (elBaixaT) {
+        elBaixaT.value = textoEfetivoTpl(
+          data.baixaTenant,
+          data.baixaTenantPadrao,
+          FIN_WA_TPL_FALLBACK.baixaTenant
+        );
+      }
+      const elCentral = document.getElementById('finWaContatoCentral');
+      if (elCentral) elCentral.value = data.contatoCentral || '';
+      if (elHint) {
+        elHint.textContent =
+          'Tenant: ' + (data.tenantId || '—') +
+          '. Variáveis de viagem/contratador/central preenchem na hora do envio. Conexão = este tenant; uso = default.';
+      }
+      if (!silent) showFinWaTplMessage('Textos WhatsApp carregados.', 'success');
+    } catch (err) {
+      if (elBaixaP && !String(elBaixaP.value || '').trim()) elBaixaP.value = FIN_WA_TPL_FALLBACK.baixaPagador;
+      if (elBaixaT && !String(elBaixaT.value || '').trim()) elBaixaT.value = FIN_WA_TPL_FALLBACK.baixaTenant;
+      if (!silent) showFinWaTplMessage('Erro ao carregar textos.', 'error');
+    }
+  }
+
+  let salvandoFinWaTpl = false;
+  async function salvarFinWaTpl() {
+    if (salvandoFinWaTpl || !finWaTplAvisoEl) return;
+    salvandoFinWaTpl = true;
+    showLoadingOverlay('Salvando', 'Salvando textos WhatsApp…');
+    await yieldPaint();
+    if (btnSalvarFinWaTpl) {
+      btnSalvarFinWaTpl.disabled = true;
+      if (btnSalvarFinWaTplText) btnSalvarFinWaTplText.textContent = 'Salvando…';
+    }
+    try {
+      const elBaixaP = document.getElementById('finWaTplBaixaPagador');
+      const elBaixaT = document.getElementById('finWaTplBaixaTenant');
+      const elPix = document.getElementById('finWaTplPix');
+      const elCentral = document.getElementById('finWaContatoCentral');
+      const res = await fetch('/api/configuracoes/fin-wa-templates', {
+        method: 'PUT',
+        headers: getAuthJsonHeaders(),
+        body: JSON.stringify({
+          aviso: finWaTplAvisoEl.value,
+          pix: elPix ? elPix.value : '',
+          baixaPagador: elBaixaP ? elBaixaP.value : FIN_WA_TPL_FALLBACK.baixaPagador,
+          baixaTenant: elBaixaT ? elBaixaT.value : FIN_WA_TPL_FALLBACK.baixaTenant,
+          contatoCentral: elCentral ? elCentral.value.trim() : '',
+        }),
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (res.ok) {
+        showFinWaTplMessage(data.message || 'Textos salvos.', 'success');
+      } else {
+        showFinWaTplMessage(data.error || 'Erro ao salvar.', 'error');
+      }
+    } catch (err) {
+      showFinWaTplMessage('Erro ao salvar.', 'error');
+    } finally {
+      hideLoadingOverlay();
+      salvandoFinWaTpl = false;
+      if (btnSalvarFinWaTpl) {
+        btnSalvarFinWaTpl.disabled = false;
+        if (btnSalvarFinWaTplText) btnSalvarFinWaTplText.textContent = 'Salvar textos';
+      }
+    }
+  }
+
+  if (btnFinWaTplAvisoPadrao) {
+    btnFinWaTplAvisoPadrao.addEventListener('click', function () {
+      const el = document.getElementById('finWaTplAviso');
+      if (el) el.value = finWaPadroes.aviso || FIN_WA_TPL_FALLBACK.aviso;
+    });
+  }
+  if (btnFinWaTplPixPadrao) {
+    btnFinWaTplPixPadrao.addEventListener('click', function () {
+      const el = document.getElementById('finWaTplPix');
+      if (el) el.value = finWaPadroes.pix || FIN_WA_TPL_FALLBACK.pix;
+    });
+  }
+  if (btnFinWaTplBaixaPagadorPadrao) {
+    btnFinWaTplBaixaPagadorPadrao.addEventListener('click', function () {
+      const el = document.getElementById('finWaTplBaixaPagador');
+      if (el) el.value = finWaPadroes.baixaPagador || FIN_WA_TPL_FALLBACK.baixaPagador;
+    });
+  }
+  if (btnFinWaTplBaixaTenantPadrao) {
+    btnFinWaTplBaixaTenantPadrao.addEventListener('click', function () {
+      const el = document.getElementById('finWaTplBaixaTenant');
+      if (el) el.value = finWaPadroes.baixaTenant || FIN_WA_TPL_FALLBACK.baixaTenant;
+    });
+  }
+  if (btnSalvarFinWaTpl) btnSalvarFinWaTpl.addEventListener('click', salvarFinWaTpl);
+  if (btnCarregarFinWaTpl) btnCarregarFinWaTpl.addEventListener('click', function () { carregarFinWaTpl(false); });
+  carregarFinWaTpl(true);
+
+  (function initFinWaVarCopy() {
+    const root = document.getElementById('finWaTplPlaceholders');
+    if (!root) return;
+    let toastEl = document.getElementById('finWaVarsCopyToast');
+    if (!toastEl) {
+      toastEl = document.createElement('div');
+      toastEl.id = 'finWaVarsCopyToast';
+      toastEl.className = 'fin-wa-vars-copy-toast';
+      toastEl.setAttribute('role', 'status');
+      toastEl.setAttribute('aria-live', 'polite');
+      document.body.appendChild(toastEl);
+    }
+    let toastTimer = null;
+    function showCopyToast(text) {
+      toastEl.textContent = 'Copiado: ' + text;
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1600);
+    }
+    root.addEventListener('click', function (ev) {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('.fin-wa-var-chip') : null;
+      if (!btn || !root.contains(btn)) return;
+      const val = btn.getAttribute('data-var') || (btn.textContent || '').trim();
+      if (!val) return;
+      ev.preventDefault();
+      const done = function () {
+        btn.classList.add('copied');
+        showCopyToast(val);
+        setTimeout(function () { btn.classList.remove('copied'); }, 1200);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(done).catch(function () {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = val;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            done();
+          } catch (e) { /* ignore */ }
+        });
+      } else {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = val;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          done();
+        } catch (e) { /* ignore */ }
+      }
+    });
+  })();
+
+  // Atlas Pay — automação WhatsApp (switches de controle)
+  const finWaPixNaConfirmacaoEl = document.getElementById('finWaPixNaConfirmacao');
+  const finWaPixNoGerarUsoEl = document.getElementById('finWaPixNoGerarUso');
+  const finWaAutoBlocoUsoEl = document.getElementById('finWaAutoBlocoUso');
+  const finWaNaBaixaPagadorEl = document.getElementById('finWaNaBaixaPagador');
+  const finWaNaBaixaTenantEl = document.getElementById('finWaNaBaixaTenant');
+  const finWaAutoStatusHint = document.getElementById('finWaAutoStatusHint');
+  const btnSalvarFinWaAuto = document.getElementById('btnSalvarFinWaAuto');
+  const btnCarregarFinWaAuto = document.getElementById('btnCarregarFinWaAuto');
+  const btnSalvarFinWaAutoText = document.getElementById('btnSalvarFinWaAutoText');
+
+  function pintarHintFinWaAuto(data) {
+    if (!finWaAutoStatusHint) return;
+    const tid = data.tenantId || '—';
+    const sw = data.switchConfigurado ? 'Switch OK' : 'Switch SEM token';
+    const auto = data.automacaoAtiva ? 'automação apta a enviar' : 'sem envio automático ativo';
+    const uso =
+      data.isDefault
+        ? (data.pixNoGerarUso === 'S' ? ' · mensalidade/PIX no Gerar: S' : ' · mensalidade/PIX no Gerar: N')
+        : '';
+    let extra = data.avisoGestor ? ' · ' + data.avisoGestor : '';
+    finWaAutoStatusHint.textContent =
+      'Tenant: ' + tid + ' · ' + sw + ' · ' + auto + uso +
+      '. Textos no card 4.' + extra;
+  }
+
+  function mostrarBlocoUsoFinWa(data) {
+    const show = !!(data && data.isDefault);
+    if (finWaAutoBlocoUsoEl) finWaAutoBlocoUsoEl.style.display = show ? 'block' : 'none';
+  }
+
+  async function carregarFinWaAuto(silent) {
+    if (!finWaPixNaConfirmacaoEl) return;
+    try {
+      const res = await fetch('/api/configuracoes/fin-wa-automacao', { headers: getAuthJsonHeaders() });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok) {
+        if (!silent) toastMsg(data.error || 'Erro ao carregar automação.', 'error');
+        return;
+      }
+      finWaPixNaConfirmacaoEl.checked = data.pixNaConfirmacao === 'S';
+      if (finWaPixNoGerarUsoEl) finWaPixNoGerarUsoEl.checked = data.pixNoGerarUso === 'S';
+      if (finWaNaBaixaPagadorEl) finWaNaBaixaPagadorEl.checked = data.naBaixaPagador === 'S';
+      if (finWaNaBaixaTenantEl) finWaNaBaixaTenantEl.checked = data.naBaixaTenant === 'S';
+      mostrarBlocoUsoFinWa(data);
+      pintarHintFinWaAuto(data);
+      if (!silent) toastMsg('Disparos carregados.', 'success');
+    } catch (err) {
+      if (!silent) toastMsg('Erro ao carregar automação.', 'error');
+    }
+  }
+
+  let salvandoFinWaAuto = false;
+  async function salvarFinWaAuto() {
+    if (salvandoFinWaAuto || !finWaPixNaConfirmacaoEl) return;
+    salvandoFinWaAuto = true;
+    showLoadingOverlay('Salvando', 'Salvando disparos…');
+    await yieldPaint();
+    if (btnSalvarFinWaAuto) {
+      btnSalvarFinWaAuto.disabled = true;
+      if (btnSalvarFinWaAutoText) btnSalvarFinWaAutoText.textContent = 'Salvando…';
+    }
+    try {
+      const payload = {
+        pixNaConfirmacao: finWaPixNaConfirmacaoEl.checked ? 'S' : 'N',
+        naBaixaPagador: finWaNaBaixaPagadorEl && finWaNaBaixaPagadorEl.checked ? 'S' : 'N',
+        naBaixaTenant: finWaNaBaixaTenantEl && finWaNaBaixaTenantEl.checked ? 'S' : 'N',
+      };
+      if (finWaAutoBlocoUsoEl && finWaAutoBlocoUsoEl.style.display !== 'none' && finWaPixNoGerarUsoEl) {
+        payload.pixNoGerarUso = finWaPixNoGerarUsoEl.checked ? 'S' : 'N';
+      }
+      const res = await fetch('/api/configuracoes/fin-wa-automacao', {
+        method: 'PUT',
+        headers: getAuthJsonHeaders(),
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (res.ok) {
+        mostrarBlocoUsoFinWa(data);
+        pintarHintFinWaAuto(data);
+        toastMsg(data.message || 'Disparos salvos.', data.avisoGestor ? 'warning' : 'success');
+        if (data.avisoGestor) toastMsg(data.avisoGestor, 'warning');
+      } else {
+        toastMsg(data.error || 'Erro ao salvar.', 'error');
+      }
+    } catch (err) {
+      toastMsg('Erro ao salvar disparos.', 'error');
+    } finally {
+      hideLoadingOverlay();
+      salvandoFinWaAuto = false;
+      if (btnSalvarFinWaAuto) {
+        btnSalvarFinWaAuto.disabled = false;
+        if (btnSalvarFinWaAutoText) btnSalvarFinWaAutoText.textContent = 'Salvar disparos';
+      }
+    }
+  }
+
+  if (btnSalvarFinWaAuto) btnSalvarFinWaAuto.addEventListener('click', salvarFinWaAuto);
+  if (btnCarregarFinWaAuto) btnCarregarFinWaAuto.addEventListener('click', function () { carregarFinWaAuto(false); });
+  carregarFinWaAuto(true);
 
   // OpenAI — chave Whisper (transcrição no chat)
   const openaiApiKeyInput = document.getElementById('openaiApiKeyInput');
@@ -1625,7 +2139,16 @@
     } catch (_) {}
     const tabButtons = root.querySelectorAll('.tabs.tabs-com-icones .tab-btn[data-tab]');
     const panels = root.querySelectorAll('.tab-content[id^="tab-"]');
-    const TAB_IDS = ['contexto', 'marca-mapa', 'whatsapp', 'app-ia', 'convocacoes', 'alertas', 'recuperacao-senha'];
+    const TAB_IDS = [
+      'contexto',
+      'marca-mapa',
+      'whatsapp',
+      'atlas-pay',
+      'app-ia',
+      'convocacoes',
+      'alertas',
+      'recuperacao-senha',
+    ];
 
     function showTab(tabId) {
       const id = TAB_IDS.includes(tabId) ? tabId : 'contexto';
@@ -1638,6 +2161,9 @@
         const suffix = panel.id.replace(/^tab-/, '');
         panel.classList.toggle('active', suffix === id);
       });
+      if (id === 'atlas-pay' && typeof carregarFinWaTpl === 'function') {
+        carregarFinWaTpl(true);
+      }
       if (id === 'recuperacao-senha' && typeof window.carregarLogRecuperacaoSenha === 'function') {
         window.carregarLogRecuperacaoSenha();
       }

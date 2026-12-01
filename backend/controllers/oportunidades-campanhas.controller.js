@@ -337,10 +337,15 @@ function hostLocal(u) {
   const s = String(u || '').trim().toLowerCase();
   if (!s) return true;
   try {
-    const host = new URL(s.includes('://') ? s : `http://${s}`).hostname;
-    return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+    const host = new URL(s.includes('://') ? s : `http://${s}`).hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
+    // Túnel efêmero não deve “vencer” o domínio real gravado depois
+    if (host.endsWith('.trycloudflare.com') || host.endsWith('.ngrok-free.app') || host.endsWith('.ngrok.io')) {
+      return true;
+    }
+    return false;
   } catch (_) {
-    return /localhost|127\.0\.0\.1/.test(s);
+    return /localhost|127\.0\.0\.1|trycloudflare\.com|ngrok/i.test(s);
   }
 }
 
@@ -348,6 +353,7 @@ function hostLocal(u) {
  * Link que o motorista abre no celular.
  * O valor gravado em Configurações (link do app) vem antes de PUBLIC_URL,
  * porque PUBLIC_URL local deixa o WhatsApp com http://localhost.
+ * Túnel Cloudflare/ngrok é ignorado (mesma regra do painel).
  */
 async function resolverBasePublicaCampanha(pool, tenantId) {
   const tid = String(tenantId || 'default').trim() || 'default';
@@ -360,11 +366,12 @@ async function resolverBasePublicaCampanha(pool, tenantId) {
     const val = row && (row.VALOR != null ? row.VALOR : row.valor);
     const s = String(val || '').trim();
     if (s) {
-      const origin = new URL(s).origin;
+      const origin = new URL(s.includes('://') ? s : `https://${s}`).origin;
       if (origin && !hostLocal(origin)) return origin;
     }
   } catch (_) { /* segue para PUBLIC_URL */ }
   const envUrl = String(process.env.PUBLIC_URL || process.env.PUBLIC_APP_BASE_URL || '').trim().replace(/\/$/, '');
+  if (envUrl && !hostLocal(envUrl)) return envUrl;
   if (envUrl) return envUrl;
   return '';
 }

@@ -363,6 +363,227 @@
       font-weight: 600;
       color: var(--dark, #475569);
     }
+
+    /* Atlas Pay — glossário de variáveis (recolhível) */
+    .fin-wa-vars-fold {
+      margin-bottom: 16px;
+      border: 1px solid #fcd34d;
+      border-radius: 10px;
+      background: #fffbeb;
+      overflow: hidden;
+    }
+    .fin-wa-vars-fold[open] {
+      border-color: #cbd5e1;
+      background: #f8fafc;
+    }
+    .fin-wa-vars-summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+      user-select: none;
+    }
+    .fin-wa-vars-summary::-webkit-details-marker { display: none; }
+    .fin-wa-vars-summary-icon {
+      flex-shrink: 0;
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #fef3c7;
+      color: #b45309;
+      font-size: 20px;
+    }
+    .fin-wa-vars-fold[open] .fin-wa-vars-summary-icon {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+    .fin-wa-vars-summary-main {
+      flex: 1;
+      min-width: 0;
+    }
+    .fin-wa-vars-summary-title {
+      margin: 0 0 4px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #92400e;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .fin-wa-vars-fold[open] .fin-wa-vars-summary-title {
+      color: #0f172a;
+    }
+    .fin-wa-vars-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: #f59e0b;
+      color: #fff;
+      text-transform: uppercase;
+    }
+    .fin-wa-vars-fold[open] .fin-wa-vars-badge {
+      background: #0ea5e9;
+    }
+    .fin-wa-vars-summary-desc {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #a16207;
+    }
+    .fin-wa-vars-fold[open] .fin-wa-vars-summary-desc {
+      color: #64748b;
+    }
+    .fin-wa-vars-chevron {
+      flex-shrink: 0;
+      margin-top: 8px;
+      color: #b45309;
+      font-size: 18px;
+      transition: transform 0.18s ease;
+    }
+    .fin-wa-vars-fold[open] .fin-wa-vars-chevron {
+      transform: rotate(180deg);
+      color: #64748b;
+    }
+    .fin-wa-vars-body {
+      padding: 0 14px 14px;
+      border-top: 1px solid #e2e8f0;
+    }
+    .fin-wa-vars-hint {
+      margin: 12px 0 10px;
+      font-size: 12.5px;
+      color: #64748b;
+      line-height: 1.45;
+    }
+    .fin-wa-vars-group {
+      margin-top: 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #fff;
+      overflow: hidden;
+    }
+    .fin-wa-vars-group > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f1f5f9;
+    }
+    .fin-wa-vars-group > summary::-webkit-details-marker { display: none; }
+    .fin-wa-vars-group > summary::after {
+      content: '';
+      margin-left: auto;
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid #64748b;
+      transition: transform 0.15s ease;
+    }
+    .fin-wa-vars-group[open] > summary::after {
+      transform: rotate(180deg);
+    }
+    .fin-wa-vars-group-count {
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748b;
+      background: #e2e8f0;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+    .fin-wa-vars-table-wrap {
+      overflow-x: auto;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .fin-wa-vars-table {
+      width: 100%;
+      font-size: 12.5px;
+      border-collapse: collapse;
+    }
+    .fin-wa-vars-table th {
+      text-align: left;
+      padding: 6px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #64748b;
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      position: sticky;
+      top: 0;
+      background: #fff;
+      z-index: 1;
+    }
+    .fin-wa-vars-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+      color: #334155;
+    }
+    .fin-wa-vars-table tr:last-child td {
+      border-bottom: none;
+    }
+    .fin-wa-vars-table code,
+    button.fin-wa-var-chip {
+      font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid #bae6fd;
+      background: #f0f9ff;
+      color: #0369a1;
+      cursor: pointer;
+      line-height: 1.35;
+      margin: 0 3px 3px 0;
+      display: inline-block;
+    }
+    button.fin-wa-var-chip:hover,
+    .fin-wa-vars-table code:hover {
+      background: #e0f2fe;
+      border-color: #38bdf8;
+    }
+    button.fin-wa-var-chip.copied {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: #166534;
+    }
+    .fin-wa-vars-copy-toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(12px);
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 9999;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
+    }
+    .fin-wa-vars-copy-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
     #msgAlertPreview.msg-alert-preview-tall {
       min-height: 300px;
       max-height: min(70vh, 560px);
@@ -913,6 +1134,7 @@
       <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-contexto" id="tab-btn-contexto" data-tab="contexto"><i class="bx bx-globe"></i> <span>Contexto</span></button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-marca-mapa" id="tab-btn-marca-mapa" data-tab="marca-mapa"><i class="bx bx-palette"></i> <span>Marca e mapa</span></button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-whatsapp" id="tab-btn-whatsapp" data-tab="whatsapp"><i class="bx bxl-whatsapp"></i> <span>Switch / WhatsApp</span></button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-atlas-pay" id="tab-btn-atlas-pay" data-tab="atlas-pay"><i class="bx bx-dollar-circle"></i> <span>Atlas Pay</span></button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-app-ia" id="tab-btn-app-ia" data-tab="app-ia"><i class="bx bx-mobile-alt"></i> <span>App e transcrição</span></button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-convocacoes" id="tab-btn-convocacoes" data-tab="convocacoes"><i class="bx bx-message-rounded-dots"></i> <span>Mensagens convocações</span></button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-alertas" id="tab-btn-alertas" data-tab="alertas"><i class="bx bx-error-circle"></i> <span>Alertas de viagem</span></button>
@@ -1184,6 +1406,371 @@
           </div>
         </div>
       </article>
+
+      <article class="config-card card-full">
+        <div class="config-card-header">
+          <i class="bx bx-dollar-circle"></i>
+          <h3>Atlas Pay ($$$)</h3>
+        </div>
+        <div class="config-card-body">
+          <p class="card-desc" style="margin:0">
+            Regras de cobrança, vencimento, PIX e disparos financeiros ficam na aba
+            <strong>Atlas Pay</strong> (separado do canal Switch). O Switch só é o tubo de WhatsApp.
+          </p>
+        </div>
+      </article>
+    </div>
+    </div>
+
+    <div class="tab-content" id="tab-atlas-pay" role="tabpanel" aria-labelledby="tab-btn-atlas-pay">
+    <div class="config-cards">
+      <article class="config-card card-full" id="boxFinMapaControle">
+        <div class="config-card-header">
+          <i class="bx bx-shield-quarter"></i>
+          <h3>Atlas Pay — mapa de controle ($$$)</h3>
+        </div>
+        <div class="config-card-body">
+          <p class="card-desc">
+            Tudo que mexe em dinheiro precisa estar parametrizado e auditável.
+            <strong>Não misture</strong> quem cobra quem. Canal WhatsApp = aba Switch (token);
+            regras $$$ = esta aba.
+          </p>
+          <div style="overflow-x:auto">
+            <table class="table" style="width:100%;font-size:13px;border-collapse:collapse">
+              <thead>
+                <tr>
+                  <th style="text-align:left;padding:8px;border-bottom:1px solid #334155">Modalidade</th>
+                  <th style="text-align:left;padding:8px;border-bottom:1px solid #334155">Quem paga</th>
+                  <th style="text-align:left;padding:8px;border-bottom:1px solid #334155">Quem recebe</th>
+                  <th style="text-align:left;padding:8px;border-bottom:1px solid #334155">Onde configura</th>
+                  <th style="text-align:left;padding:8px;border-bottom:1px solid #334155">Trilha</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="padding:8px;border-bottom:1px solid #334155"><strong>A · Conexão</strong></td>
+                  <td style="padding:8px;border-bottom:1px solid #334155">Motorista</td>
+                  <td style="padding:8px;border-bottom:1px solid #334155">Agenciador (tenant da viagem)</td>
+                  <td style="padding:8px;border-bottom:1px solid #334155">Este tenant + contrato Atlas Pay</td>
+                  <td style="padding:8px;border-bottom:1px solid #334155">Cobranças · Log cobrança · FIN_WHATSAPP_LOG</td>
+                </tr>
+                <tr>
+                  <td style="padding:8px;border-bottom:1px solid #334155"><strong>B · Uso</strong></td>
+                  <td style="padding:8px;border-bottom:1px solid #334155">Agenciador (tenant)</td>
+                  <td style="padding:8px;border-bottom:1px solid #334155">Atlas (<code>default</code>)</td>
+                  <td style="padding:8px;border-bottom:1px solid #334155">Só no tenant <strong>default</strong></td>
+                  <td style="padding:8px;border-bottom:1px solid #334155">Fechamento de uso · Cobranças</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="hint" style="margin-top:12px">
+            Contrato (valores/fixos/%) = módulo <strong>9.7 Atlas Pay → Contratos</strong>.
+            Desmarcado em automação = não manda WhatsApp, mas a fatura continua controlada e o gestor é avisado.
+          </p>
+        </div>
+      </article>
+
+      <!-- 1. Vencimento -->
+      <article class="config-card card-full" id="boxFinConexaoVenc">
+        <div class="config-card-header">
+          <i class="bx bx-calendar"></i>
+          <h3>1 · Vencimento da conexão</h3>
+        </div>
+        <div class="config-card-body">
+          <p class="card-desc">
+            Quantos dias após a <strong>criação</strong> da cobrança de conexão (motorista → agenciador)
+            vence a fatura. Controlado por <strong>este tenant</strong>.
+            <strong>0</strong> = vence no mesmo dia da criação.
+          </p>
+          <div class="form-group" style="max-width:280px">
+            <label for="finConexaoDiasVenc">Dias para vencimento</label>
+            <input type="number" id="finConexaoDiasVenc" class="form-control" min="0" max="3650" step="1" value="0">
+            <div class="hint" id="finConexaoVencHint">Ex.: 0 = hoje; 7 = criação + 7 dias (fuso America/Sao_Paulo).</div>
+          </div>
+          <p class="hint" id="finConexaoVencTenantHint" style="margin-top:10px"></p>
+        </div>
+        <div class="config-card-footer">
+          <div class="config-card-footer-actions">
+            <button type="button" id="btnCarregarFinConexaoVenc" class="btn-filtro btn-filtro-limpar"><i class="bx bx-refresh"></i> Recarregar</button>
+            <button type="button" id="btnSalvarFinConexaoVenc" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-save"></i> <span id="btnSalvarFinConexaoVencText">Salvar vencimento</span></button>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. PIX -->
+      <article class="config-card card-full" id="boxFinPix">
+        <div class="config-card-header">
+          <i class="bx bx-qr"></i>
+          <h3>2 · Chave PIX</h3>
+        </div>
+        <div class="config-card-body">
+          <p class="card-desc">
+            Chave estática do botão <strong>Enviar PIX</strong> / PIX automático (pré-gateway).
+            Hoje gravada no tenant <strong>default</strong>. Canal de envio = Switch (aba Switch / WhatsApp).
+          </p>
+          <div class="form-grid">
+            <div class="form-group" style="grid-column: 1 / -1;">
+              <label for="finPixChave">Chave PIX</label>
+              <input type="text" id="finPixChave" class="form-control" placeholder="EVP, CPF, CNPJ, e-mail ou telefone" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="form-group">
+              <label for="finPixTipo">Tipo</label>
+              <select id="finPixTipo" class="form-control">
+                <option value="EVP">EVP (aleatória)</option>
+                <option value="CPF">CPF</option>
+                <option value="CNPJ">CNPJ</option>
+                <option value="EMAIL">E-mail</option>
+                <option value="TELEFONE">Telefone</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="finPixTitular">Titular (exibido no WhatsApp)</label>
+              <input type="text" id="finPixTitular" class="form-control" placeholder="Nome do recebedor" autocomplete="organization">
+            </div>
+            <div class="form-group">
+              <label for="finPixCidade">Cidade (opcional)</label>
+              <input type="text" id="finPixCidade" class="form-control" placeholder="Cidade" autocomplete="address-level2">
+            </div>
+          </div>
+        </div>
+        <div class="config-card-footer">
+          <div id="configFinPixMessage" class="message" role="alert"></div>
+          <div class="config-card-footer-actions">
+            <button type="button" id="btnCarregarFinPix" class="btn-filtro btn-filtro-limpar"><i class="bx bx-refresh"></i> Recarregar</button>
+            <button type="button" id="btnSalvarFinPix" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-save"></i> <span id="btnSalvarFinPixText">Salvar chave PIX</span></button>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3. Automação -->
+      <article class="config-card card-full" id="boxFinWaAuto">
+        <div class="config-card-header">
+          <i class="bx bx-bot"></i>
+          <h3>3 · Disparos automáticos (WhatsApp)</h3>
+        </div>
+        <div class="config-card-body">
+          <p class="card-desc">
+            <strong>Desmarcado = não envia</strong>, mas a baixa/confirmação/gerar continua gravado e o gestor é avisado.
+            Requer token Switch neste tenant (aba Switch / WhatsApp).
+          </p>
+          <p class="hint" style="margin-bottom:10px"><strong>A · Conexão</strong> (motorista → agenciador)</p>
+          <div class="form-group" style="margin-bottom:12px">
+            <label class="alertas-checkbox-item" style="display:flex;align-items:center;gap:10px">
+              <input type="checkbox" id="finWaPixNaConfirmacao" style="margin:0;width:18px;height:18px">
+              <span>Enviar <strong>PIX</strong> ao motorista na <strong>confirmação</strong> da carga (se cobrança gerou)</span>
+            </label>
+          </div>
+          <div id="finWaAutoBlocoUso" style="display:none;margin:14px 0 12px;padding:12px 14px;border-radius:10px;border:1px solid #38bdf8;background:rgba(14,165,233,0.08)">
+            <p class="hint" style="margin:0 0 10px;color:#0369a1"><strong>B · Uso / mensalidade</strong> (agenciador → Atlas) — só no tenant <code>default</code></p>
+            <div class="form-group" style="margin-bottom:0">
+              <label class="alertas-checkbox-item" style="display:flex;align-items:flex-start;gap:10px">
+                <input type="checkbox" id="finWaPixNoGerarUso" style="margin:2px 0 0;width:18px;height:18px;flex-shrink:0">
+                <span>Ao <strong>Gerar</strong> cobrança de uso (mensalidade SaaS): enviar <strong>PIX</strong> ao <strong>agenciador pagador</strong> (telefone em 9.5 Clientes)</span>
+              </label>
+            </div>
+          </div>
+          <p class="hint" style="margin:14px 0 10px"><strong>Baixa</strong> (conexão ou uso)</p>
+          <div class="form-group" style="margin-bottom:12px">
+            <label class="alertas-checkbox-item" style="display:flex;align-items:center;gap:10px">
+              <input type="checkbox" id="finWaNaBaixaPagador" style="margin:0;width:18px;height:18px">
+              <span>Na <strong>baixa</strong>: recibo ao <strong>pagador</strong> (motorista / agenciador)</span>
+            </label>
+          </div>
+          <div class="form-group" style="margin-bottom:12px">
+            <label class="alertas-checkbox-item" style="display:flex;align-items:center;gap:10px">
+              <input type="checkbox" id="finWaNaBaixaTenant" style="margin:0;width:18px;height:18px">
+              <span>Na <strong>baixa</strong>: avisar o <strong>tenant</strong> beneficiário (telefone em 9.5 Clientes)</span>
+            </label>
+          </div>
+          <p class="hint" id="finWaAutoStatusHint" style="margin-top:12px">
+            Textos das mensagens ficam no card <strong>4 · Textos WhatsApp</strong> (já com modelo padrão).
+          </p>
+        </div>
+        <div class="config-card-footer">
+          <div class="config-card-footer-actions">
+            <button type="button" id="btnCarregarFinWaAuto" class="btn-filtro btn-filtro-limpar"><i class="bx bx-refresh"></i> Recarregar</button>
+            <button type="button" id="btnSalvarFinWaAuto" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-save"></i> <span id="btnSalvarFinWaAutoText">Salvar disparos</span></button>
+          </div>
+        </div>
+      </article>
+
+      <!-- 4. Textos -->
+      <article class="config-card card-full" id="boxFinWaTpl">
+        <div class="config-card-header">
+          <i class="bx bx-message-detail"></i>
+          <h3>4 · Textos WhatsApp (manual / automático)</h3>
+        </div>
+        <div class="config-card-body">
+          <p class="card-desc">
+            Textos com <strong>modelo padrão</strong> (editável). Use variáveis para personalizar.
+            Conexão = este tenant; uso SaaS = <strong>default</strong>.
+          </p>
+          <div class="form-group" style="max-width:360px;margin-bottom:14px">
+            <label for="finWaContatoCentral">Contato da central ({{central_contato}})</label>
+            <input type="text" id="finWaContatoCentral" class="form-control" placeholder="Ex.: 41998371769" maxlength="20" autocomplete="off">
+            <div class="hint">Se vazio, usa o Destino Atlas / Suporte da aba Switch.</div>
+          </div>
+          <details id="finWaTplPlaceholders" class="fin-wa-vars-fold">
+            <summary class="fin-wa-vars-summary">
+              <span class="fin-wa-vars-summary-icon" aria-hidden="true"><i class="bx bx-info-circle"></i></span>
+              <span class="fin-wa-vars-summary-main">
+                <span class="fin-wa-vars-summary-title">
+                  Variáveis para o texto
+                  <span class="fin-wa-vars-badge">31 variáveis · vale olhar</span>
+                </span>
+                <span class="fin-wa-vars-summary-desc">Há lista completa com o que cada {{variavel}} faz. Clique aqui para expandir — o sistema troca na hora do envio; sem dado, fica em branco.</span>
+              </span>
+              <i class="bx bx-chevron-down fin-wa-vars-chevron" aria-hidden="true"></i>
+            </summary>
+            <div class="fin-wa-vars-body">
+              <p class="fin-wa-vars-hint">Clique na variável para <strong>copiar</strong> e cole no modelo abaixo. Agrupadas por tema — abra só o que precisar.</p>
+
+              <details class="fin-wa-vars-group" open>
+                <summary><i class="bx bx-user"></i> Destinatário <span class="fin-wa-vars-group-count">3</span></summary>
+                <div class="fin-wa-vars-table-wrap">
+                  <table class="fin-wa-vars-table">
+                    <thead><tr><th style="width:34%">Variável</th><th>O que é</th></tr></thead>
+                    <tbody>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{saudacao_nome}}">{{saudacao_nome}}</button></td><td>“, João” (vírgula + primeiro nome). Vazio se não houver nome → “Olá!”</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{primeiro_nome}}">{{primeiro_nome}}</button></td><td>Só o primeiro nome do destinatário (motorista ou contato)</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{nome}}">{{nome}}</button></td><td>Nome completo do destinatário</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+
+              <details class="fin-wa-vars-group" open>
+                <summary><i class="bx bx-receipt"></i> Fatura Atlas Pay <span class="fin-wa-vars-group-count">4</span></summary>
+                <div class="fin-wa-vars-table-wrap">
+                  <table class="fin-wa-vars-table">
+                    <thead><tr><th style="width:34%">Variável</th><th>O que é</th></tr></thead>
+                    <tbody>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{id}}">{{id}}</button></td><td>Número da <strong>fatura</strong> Atlas Pay (ex.: 175)</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{valor}}">{{valor}}</button></td><td>Valor da fatura em R$ (ex.: R$&nbsp;164,34)</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{vencimento}}">{{vencimento}}</button></td><td>Data de vencimento da fatura (dd/mm/aaaa, fuso SP)</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{modalidade}}">{{modalidade}}</button></td><td>“conexão” (motorista→agenciador) ou “uso da plataforma” (agenciador→Atlas)</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+
+              <details class="fin-wa-vars-group">
+                <summary><i class="bx bx-map-alt"></i> Viagem e roteiro <span class="fin-wa-vars-group-count">10</span></summary>
+                <div class="fin-wa-vars-table-wrap">
+                  <table class="fin-wa-vars-table">
+                    <thead><tr><th style="width:34%">Variável</th><th>O que é</th></tr></thead>
+                    <tbody>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{id_viagem}}">{{id_viagem}}</button></td><td>ID da viagem ligada à fatura</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{id_convocacao}}">{{id_convocacao}}</button></td><td>ID da convocação (quando existir)</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{origem}}">{{origem}}</button></td><td>Cidade/UF de origem do roteiro</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{destino}}">{{destino}}</button></td><td>Cidade/UF de destino do roteiro</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{rota}}">{{rota}}</button></td><td>Origem → destino numa linha (ex.: Curitiba/PR → São Paulo/SP)</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{roteiro}}">{{roteiro}}</button></td><td>Nome/descrição do roteiro cadastrado</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{data_carregamento}}">{{data_carregamento}}</button></td><td>Previsão de início / carregamento da viagem</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{data_descarga}}">{{data_descarga}}</button></td><td>Previsão de fim / descarga da viagem</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{data_hoje}}">{{data_hoje}}</button></td><td>Data de hoje (SP) no momento do envio</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{frete}}">{{frete}}</button></td><td>Valor do frete da viagem (VLFRETE), não o valor da fatura</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+
+              <details class="fin-wa-vars-group">
+                <summary><i class="bx bx-phone"></i> Contatos <span class="fin-wa-vars-group-count">3</span></summary>
+                <div class="fin-wa-vars-table-wrap">
+                  <table class="fin-wa-vars-table">
+                    <thead><tr><th style="width:34%">Variável</th><th>O que é</th></tr></thead>
+                    <tbody>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{contratador_nome}}">{{contratador_nome}}</button></td><td>Nome do contratador da viagem (cadastro)</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{contratador_contato}}">{{contratador_contato}}</button></td><td>Telefone do contratador, formatado</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{central_contato}}">{{central_contato}}</button></td><td>Telefone da central (campo acima; se vazio, usa Switch/Suporte)</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+
+              <details class="fin-wa-vars-group">
+                <summary><i class="bx bx-key"></i> PIX <span class="fin-wa-vars-group-count">5</span></summary>
+                <div class="fin-wa-vars-table-wrap">
+                  <table class="fin-wa-vars-table">
+                    <thead><tr><th style="width:34%">Variável</th><th>O que é</th></tr></thead>
+                    <tbody>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{bloco_pix}}">{{bloco_pix}}</button></td><td>Bloco pronto: titular, tipo, chave PIX e cidade (só no envio PIX)</td></tr>
+                      <tr><td>
+                        <button type="button" class="fin-wa-var-chip" data-var="{{chave_pix}}">{{chave_pix}}</button>
+                        <button type="button" class="fin-wa-var-chip" data-var="{{titular}}">{{titular}}</button>
+                        <button type="button" class="fin-wa-var-chip" data-var="{{tipo_pix}}">{{tipo_pix}}</button>
+                        <button type="button" class="fin-wa-var-chip" data-var="{{cidade}}">{{cidade}}</button>
+                      </td><td>Peças soltas do PIX (se preferir montar o texto à mão)</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+
+              <details class="fin-wa-vars-group">
+                <summary><i class="bx bx-text"></i> Linhas prontas (já vêm com texto ou vazias) <span class="fin-wa-vars-group-count">6</span></summary>
+                <div class="fin-wa-vars-table-wrap">
+                  <table class="fin-wa-vars-table">
+                    <thead><tr><th style="width:34%">Variável</th><th>O que é</th></tr></thead>
+                    <tbody>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{linha_vencimento}}">{{linha_vencimento}}</button></td><td>Trecho pronto “, vencimento dd/mm/aaaa” — ou vazio se não houver vencimento</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{linha_venc_curto}}">{{linha_venc_curto}}</button></td><td>Trecho pronto “ (venc. dd/mm/aaaa)” — ou vazio</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{linha_viagem}}">{{linha_viagem}}</button></td><td>Linha pronta “Viagem: 123” + quebra — ou vazio se não houver viagem</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{linha_rota}}">{{linha_rota}}</button></td><td>Linha pronta “Rota: origem → destino” + quebra — ou vazio</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{linha_central}}">{{linha_central}}</button></td><td>Trecho “ (41) 9….” para colar após “central” — ou vazio</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{bloco_contratador}}">{{bloco_contratador}}</button></td><td>Linha pronta “Contratador: nome · telefone” — ou vazio</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </div>
+          </details>
+          <div class="form-group">
+            <label for="finWaTplAviso">Aviso de fatura em aberto</label>
+            <textarea id="finWaTplAviso" class="form-control" rows="7" spellcheck="true"></textarea>
+            <div class="filtros-actions" style="justify-content:flex-start;margin-top:8px">
+              <button type="button" id="btnFinWaTplAvisoPadrao" class="btn-filtro btn-filtro-limpar"><i class="bx bx-copy"></i> Restaurar modelo padrão</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:14px">
+            <label for="finWaTplPix">Envio da chave PIX</label>
+            <textarea id="finWaTplPix" class="form-control" rows="8" spellcheck="true"></textarea>
+            <div class="filtros-actions" style="justify-content:flex-start;margin-top:8px">
+              <button type="button" id="btnFinWaTplPixPadrao" class="btn-filtro btn-filtro-limpar"><i class="bx bx-copy"></i> Restaurar modelo padrão</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:14px">
+            <label for="finWaTplBaixaPagador">Recibo de baixa (pagador — motorista / agenciador)</label>
+            <textarea id="finWaTplBaixaPagador" class="form-control" rows="7" spellcheck="true">Olá{{saudacao_nome}}!
+
+Confirmamos o recebimento da fatura Atlas Pay #{{id}} ({{modalidade}}) no valor de {{valor}}.
+{{linha_viagem}}{{linha_rota}}Obrigado. Qualquer dúvida, fale com a central{{linha_central}}.</textarea>
+            <div class="filtros-actions" style="justify-content:flex-start;margin-top:8px">
+              <button type="button" id="btnFinWaTplBaixaPagadorPadrao" class="btn-filtro btn-filtro-limpar"><i class="bx bx-copy"></i> Restaurar modelo padrão</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-top:14px">
+            <label for="finWaTplBaixaTenant">Aviso de baixa (tenant beneficiário)</label>
+            <textarea id="finWaTplBaixaTenant" class="form-control" rows="7" spellcheck="true">Olá{{saudacao_nome}}!
+
+Atlas Pay — baixa registrada.
+Fatura #{{id}} ({{modalidade}}) no valor de {{valor}} foi quitada pelo pagador.
+{{linha_viagem}}{{linha_rota}}Controle operacional.</textarea>
+            <div class="filtros-actions" style="justify-content:flex-start;margin-top:8px">
+              <button type="button" id="btnFinWaTplBaixaTenantPadrao" class="btn-filtro btn-filtro-limpar"><i class="bx bx-copy"></i> Restaurar modelo padrão</button>
+            </div>
+          </div>
+          <p class="hint" id="finWaTplTenantHint" style="margin-top:10px"></p>
+        </div>
+        <div class="config-card-footer">
+          <div id="configFinWaTplMessage" class="message" role="alert"></div>
+          <div class="config-card-footer-actions">
+            <button type="button" id="btnCarregarFinWaTpl" class="btn-filtro btn-filtro-limpar"><i class="bx bx-refresh"></i> Recarregar</button>
+            <button type="button" id="btnSalvarFinWaTpl" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-save"></i> <span id="btnSalvarFinWaTplText">Salvar textos</span></button>
+          </div>
+        </div>
+      </article>
     </div>
     </div>
 
@@ -1199,7 +1786,20 @@
           <div class="form-group">
             <label for="linkAppMotorista" data-i18n="web.modulos.configuracoes.linkAppMotoristaLabel">Link do app motorista (confirmação WhatsApp)</label>
             <input type="url" id="linkAppMotorista" class="form-control" data-i18n-placeholder="web.modulos.configuracoes.linkAppMotoristaPlaceholder" placeholder="https://…/motorista/ (PWA ou URL pública)" autocomplete="off">
-            <div class="hint" data-i18n="web.modulos.configuracoes.linkAppMotoristaHint">Incluído na mensagem quando um motorista é selecionado para a viagem.</div>
+            <div class="hint" data-i18n="web.modulos.configuracoes.linkAppMotoristaHint">Incluído na mensagem quando um motorista é selecionado para a viagem. Também base das campanhas de oportunidades.</div>
+          </div>
+          <div class="form-group" style="margin-top:14px">
+            <label for="linkPainelTorre">Link do painel (torre / liberação de acesso)</label>
+            <input type="url" id="linkPainelTorre" class="form-control" placeholder="https://atlascargo.log.br" autocomplete="off">
+            <div class="hint">
+              Usado no WhatsApp de <strong>liberação de pedido de acesso</strong> (sem <code>/motorista/</code>).
+              Se vazio ao salvar, usa a <strong>raiz</strong> do link do app acima.
+            </div>
+            <div class="filtros-actions" style="justify-content:flex-start;margin-top:8px">
+              <button type="button" id="btnUsarRaizAppMotorista" class="btn-filtro btn-filtro-limpar">
+                <i class="bx bx-git-branch"></i> Usar raiz do link do app
+              </button>
+            </div>
           </div>
         </div>
         <div class="config-card-footer">
@@ -1685,6 +2285,6 @@
 
   <script src="/js/utils.js"></script>
   <script src="/js/grid-editor.js"></script>
-  <script src="js/script.js?v=20261127cfgPadrao"></script>
+  <script src="js/script.js?v=20261130finConexaoVenc"></script>
 </body>
 </html>

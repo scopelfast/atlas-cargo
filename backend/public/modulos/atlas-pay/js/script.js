@@ -62,7 +62,9 @@
 
   function setGridCount(spanId, n) {
     var el = document.getElementById(spanId);
-    if (el) el.textContent = String(n) + ' registro(s) encontrado(s)';
+    if (!el) return;
+    var q = Number(n) || 0;
+    el.textContent = q === 1 ? '1 registro' : q + ' registros';
   }
 
   function ensureGrid(containerSel, existing, factory) {
@@ -151,20 +153,40 @@
     return rotuloTenant(dataTenantId || sessionTenantId || 'default');
   }
 
-  /** Pagador da cobrança: motorista (cadastro) ou tenant (uso da plataforma). */
+  function pickCobField(c) {
+    var keys = Array.prototype.slice.call(arguments, 1);
+    for (var i = 0; i < keys.length; i++) {
+      var v = c && c[keys[i]];
+      if (v != null && String(v).trim() !== '') return String(v).trim();
+    }
+    return '';
+  }
+
+  /** Pagador: motorista com nome (conexão) ou tenant (uso/mensalidade). */
   function rotuloPagadorCob(c) {
     if (!c) return '—';
     if (String(c.PAGADOR_TIPO || '').toUpperCase() === 'TENANT') {
-      return rotuloTenant(c.PAGADOR_TENANT_ID || c.TENANT_ID);
+      var tidPag = pickCobField(c, 'PAGADOR_TENANT_ID', 'TENANT_ID');
+      var nmPag = pickCobField(c, 'PAGADOR_TENANT_NOME', 'pagador_tenant_nome');
+      if (nmPag && tidPag) return nmPag + ' (' + tidPag + ')';
+      if (nmPag) return nmPag;
+      return rotuloTenant(tidPag);
     }
-    return dash(c.PAGADOR_NOME || c.PAGADOR_CDCADASTRO);
+    var nomeMot = pickCobField(c, 'PAGADOR_NOME', 'pagador_nome');
+    var cd = pickCobField(c, 'PAGADOR_CDCADASTRO', 'pagador_cdcadastro');
+    if (nomeMot && cd) return nomeMot + ' · cad. ' + cd;
+    if (nomeMot) return nomeMot;
+    if (cd) return 'Motorista cad. ' + cd;
+    return '—';
   }
 
   function rotuloBeneficiarioCob(c) {
     if (!c) return '—';
-    var tid = c.BENEFICIARIO_TENANT_ID;
+    var tid = pickCobField(c, 'BENEFICIARIO_TENANT_ID', 'beneficiario_tenant_id');
     if (!tid) return '—';
     if (String(tid) === 'default') return 'Atlas (default)';
+    var nm = pickCobField(c, 'BENEFICIARIO_TENANT_NOME', 'beneficiario_tenant_nome');
+    if (nm) return nm + ' (' + tid + ')';
     return rotuloTenant(tid);
   }
 
@@ -542,6 +564,14 @@
     return !!podeOperarAgentes;
   }
 
+  function syncCfgDiasBloqueioVisivel() {
+    var pol = document.getElementById('cfgPol');
+    var wrap = document.getElementById('cfgDiasBloqueioWrap');
+    if (!wrap) return;
+    var bloquear = pol && pol.value === 'BLOQUEIO';
+    wrap.style.display = bloquear ? '' : 'none';
+  }
+
   function aplicarTravaUsoPlataforma() {
     var atlas = podeEditarUsoAtlas();
     var painelB = document.querySelector('.ap-painel-b');
@@ -553,6 +583,9 @@
     if (aviso) aviso.style.display = atlas ? 'none' : '';
     if (cfgRegra) cfgRegra.disabled = !atlas;
     if (cfgPol) cfgPol.disabled = !atlas;
+    var cfgDias = document.getElementById('cfgDiasBloqueio');
+    if (cfgDias) cfgDias.disabled = !atlas;
+    syncCfgDiasBloqueioVisivel();
     if (btnUso) {
       btnUso.style.display = atlas ? '' : 'none';
       if (!atlas) btnUso.disabled = true;
@@ -692,27 +725,35 @@
       return;
     }
     host.innerHTML =
-      '<table class="grid-table estatisticas-table"><thead><tr>' +
-      '<th>Tenant / empresa</th><th>Abertas</th><th>Em aberto</th><th>Pagas</th><th></th>' +
+      '<table class="grid-table estatisticas-table ap-dash-table"><colgroup>' +
+      '<col class="ap-col-nome"><col class="ap-col-qtd"><col class="ap-col-val">' +
+      '<col class="ap-col-val"><col class="ap-col-acao">' +
+      '</colgroup><thead><tr>' +
+      '<th class="ap-col-nome">Tenant / empresa</th>' +
+      '<th class="ap-col-qtd">Abertas</th><th class="ap-col-val">Em aberto</th>' +
+      '<th class="ap-col-val">Pagas</th><th class="ap-col-acao"> </th>' +
       '</tr></thead><tbody>' +
       rows
         .map(function (row) {
           var tid = String(row.tenant_id || row.TENANT_ID || '');
+          var label = rotuloTenantResumo(row);
           return (
             '<tr>' +
-            '<td><strong>' +
-            String(rotuloTenantResumo(row)).replace(/</g, '&lt;') +
+            '<td class="ap-col-nome" title="' +
+            escAttr(label) +
+            '"><strong>' +
+            escAttr(label) +
             '</strong></td>' +
-            '<td>' +
+            '<td class="ap-col-qtd">' +
             (row.abertas || 0) +
             '</td>' +
-            '<td>' +
+            '<td class="ap-col-val">' +
             fmtBRL(row.centavos_abertos) +
             '</td>' +
-            '<td>' +
+            '<td class="ap-col-val">' +
             fmtBRL(row.centavos_pagos) +
             '</td>' +
-            '<td><button type="button" class="btn-filtro btn-filtro-aplicar btn-sm ap-resumo-ir-tenant" data-tenant="' +
+            '<td class="ap-col-acao"><button type="button" class="btn-filtro btn-filtro-aplicar btn-sm ap-resumo-ir-tenant" data-tenant="' +
             String(tid).replace(/"/g, '') +
             '"><i class="bx bx-right-arrow-alt"></i> Abrir</button></td>' +
             '</tr>'
@@ -885,7 +926,14 @@
     if (!t && !(n > 0)) {
       return '<span class="ap-resumo-comp empty">Sem componente</span>';
     }
-    return '<div class="ap-resumo-comp">' + (t || n + ' item(ns)') + '</div>';
+    var label = t || n + ' item(ns)';
+    return (
+      '<div class="ap-resumo-comp ap-cell-clip" title="' +
+      escAttr(label) +
+      '">' +
+      escAttr(label) +
+      '</div>'
+    );
   }
 
   function pickContratoField(row, upperKey) {
@@ -935,6 +983,13 @@
     document.getElementById('cfgRegra').value = contrato.FG_REGRA_ATIVA === 'S' ? 'S' : 'N';
     document.getElementById('cfgPol').value =
       contrato.POLITICA_INADIMPLENCIA === 'BLOQUEIO' ? 'BLOQUEIO' : 'ALERTA';
+    var diasBl =
+      contrato.DIAS_BLOQUEIO_APOS_VENCIMENTO != null
+        ? contrato.DIAS_BLOQUEIO_APOS_VENCIMENTO
+        : contrato.dias_bloqueio_apos_vencimento;
+    var diasEl = document.getElementById('cfgDiasBloqueio');
+    if (diasEl) diasEl.value = diasBl != null && diasBl !== '' ? diasBl : 3;
+    syncCfgDiasBloqueioVisivel();
     var vistos = { CONEXAO: {}, USO_PLATAFORMA: {} };
     (contrato.componentes || []).forEach(function (comp) {
       var g = String(comp.GRUPO || comp.grupo || '').toUpperCase();
@@ -998,7 +1053,13 @@
         'Regra',
         c.FG_REGRA_ATIVA === 'S' ? '<span class="ap-badge on">Ligada</span>' : '<span class="ap-badge off">Desligada</span>'
       ) +
-      cobField('Inadimplência', c.POLITICA_INADIMPLENCIA === 'BLOQUEIO' ? 'Bloqueio' : 'Alerta') +
+      cobField(
+        'Inadimplência',
+        (c.POLITICA_INADIMPLENCIA === 'BLOQUEIO' ? 'Bloqueio' : 'Alerta') +
+          (c.DIAS_BLOQUEIO_APOS_VENCIMENTO != null
+            ? ' · ' + c.DIAS_BLOQUEIO_APOS_VENCIMENTO + 'd após venc.'
+            : '')
+      ) +
       cobField('Início', fmtQuando(c.DH_INICIO)) +
       cobField('Fim', c.DH_FIM ? fmtQuando(c.DH_FIM) : 'Vigente') +
       '</div>' +
@@ -1033,8 +1094,11 @@
           c.FG_REGRA_ATIVA === 'S'
             ? '<span class="ap-badge on">Ligada</span>'
             : '<span class="ap-badge off">Desligada</span>',
-        CONEXAO: resumoCell(pickContratoField(c, 'RESUMO_CONEXAO'), pickContratoField(c, 'QTD_CONEXAO')),
-        USO: resumoCell(pickContratoField(c, 'RESUMO_USO'), pickContratoField(c, 'QTD_USO')),
+        CONEXAO_HTML: resumoCell(
+          pickContratoField(c, 'RESUMO_CONEXAO'),
+          pickContratoField(c, 'QTD_CONEXAO')
+        ),
+        USO_HTML: resumoCell(pickContratoField(c, 'RESUMO_USO'), pickContratoField(c, 'QTD_USO')),
         INICIO: fmtQuando(c.DH_INICIO),
         FIM: c.DH_FIM ? fmtQuando(c.DH_FIM) : '—',
       };
@@ -1052,13 +1116,14 @@
       gridContratos = ensureGrid('#contratosGrid', gridContratos, function () {
         return new window.GridEditor({
           container: '#contratosGrid',
+          actionsWidth: '72px',
           columns: [
             { field: 'ID', header: 'ID', editable: false, isId: true, hidden: true },
             {
               field: 'VERSAO_HTML',
               header: 'Versão',
               editable: false,
-              width: '120px',
+              width: '118px',
               format: function (v) {
                 return v;
               },
@@ -1067,15 +1132,31 @@
               field: 'REGRA_HTML',
               header: 'Regra',
               editable: false,
-              width: '110px',
+              width: '96px',
               format: function (v) {
                 return v;
               },
             },
-            { field: 'CONEXAO', header: 'A · Conexão (deste tenant)', editable: false },
-            { field: 'USO', header: 'B · Uso (Atlas / default)', editable: false },
-            { field: 'INICIO', header: 'Início', editable: false, width: '140px' },
-            { field: 'FIM', header: 'Fim', editable: false, width: '140px' },
+            {
+              field: 'CONEXAO_HTML',
+              header: 'A · Conexão',
+              editable: false,
+              width: '26%',
+              format: function (v) {
+                return v;
+              },
+            },
+            {
+              field: 'USO_HTML',
+              header: 'B · Uso',
+              editable: false,
+              width: '26%',
+              format: function (v) {
+                return v;
+              },
+            },
+            { field: 'INICIO', header: 'Início', editable: false, width: '128px' },
+            { field: 'FIM', header: 'Fim', editable: false, width: '128px' },
           ],
           canDeleteRow: function () {
             return false;
@@ -1151,6 +1232,20 @@
     return '—';
   }
 
+  function escAttr(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  /** Célula com reticências; nome completo no title (hover). */
+  function htmlCelulaClip(texto) {
+    var s = texto == null || texto === '' ? '—' : String(texto);
+    return '<span class="ap-cell-clip" title="' + escAttr(s) + '">' + escAttr(s) + '</span>';
+  }
+
   function renderResumoCobrancas(rowsRaw) {
     var box = document.getElementById('cobResumoModalidade');
     if (!box) return;
@@ -1181,9 +1276,9 @@
       '</span>' +
       '<span class="ap-cob-chip-sub">' +
       nCx +
-      ' cobrança(s) · motorista → <strong>' +
+      ' aberta(s) · motorista → ' +
       nomeEsc +
-      '</strong> (agenciador da viagem)</span></div>' +
+      '</span></div>' +
       '<div class="ap-cob-chip ap-cob-chip-b">' +
       '<strong>B · Uso aberto</strong>' +
       '<span class="ap-cob-chip-val">' +
@@ -1191,9 +1286,9 @@
       '</span>' +
       '<span class="ap-cob-chip-sub">' +
       nUso +
-      ' cobrança(s) · <strong>' +
+      ' aberta(s) · ' +
       nomeEsc +
-      '</strong> → Atlas (default)</span></div>';
+      ' → Atlas</span></div>';
   }
 
   function fecharDetalheCob() {
@@ -1217,6 +1312,74 @@
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape' && modal.style.display === 'flex') fecharDetalheCob();
     });
+  }
+
+  function labelResultadoDecisao(r) {
+    var s = String(r || '').toUpperCase();
+    if (s === 'GEROU') return '<span class="ap-badge on">Cobrou</span>';
+    if (s === 'NAO_GEROU') return '<span class="ap-badge warn">Não cobrou</span>';
+    if (s === 'ERRO') return '<span class="ap-badge aberta">Erro</span>';
+    return dash(r);
+  }
+
+  async function loadDecisoesCobranca() {
+    var qs = new URLSearchParams();
+    var resEl = document.getElementById('filDecResultado');
+    var convEl = document.getElementById('filDecConv');
+    var viagEl = document.getElementById('filDecViagem');
+    if (resEl && resEl.value) qs.set('resultado', resEl.value);
+    if (convEl && convEl.value.trim()) qs.set('idConvocacao', convEl.value.trim());
+    if (viagEl && viagEl.value.trim()) qs.set('idViagem', viagEl.value.trim());
+    qs.set('limit', '200');
+    var data = await api('/cobrancas/decisoes?' + qs.toString());
+    var rows = data.decisoes || [];
+    setGridCount('decisoesGridCountText', rows.length);
+    var host = document.getElementById('decisoesGrid');
+    if (!host) return;
+    if (!rows.length) {
+      host.innerHTML = '<p class="empty" style="padding:16px;margin:0">Nenhuma decisão neste filtro.</p>';
+      return;
+    }
+    host.innerHTML =
+      '<table class="grid-table estatisticas-table ap-dec-table"><thead><tr>' +
+      '<th>Quando</th><th>Resultado</th><th>Cobrança</th>' +
+      '<th>Viagem</th><th>Conv.</th><th>Valor</th><th>Motivo / detalhe</th><th>Usuário</th>' +
+      '</tr></thead><tbody>' +
+      rows
+        .map(function (d) {
+          var dh = d.DH || d.dh;
+          var val = d.VALOR_CENTAVOS != null ? d.VALOR_CENTAVOS : d.valor_centavos;
+          var cob = d.ID_COBRANCA != null ? d.ID_COBRANCA : d.id_cobranca;
+          var conv = d.IDCONVOCACAO != null ? d.IDCONVOCACAO : d.idconvocacao;
+          var viag = d.IDVIAGEM != null ? d.IDVIAGEM : d.idviagem;
+          var mot = String(d.MOTIVO || d.motivo || '').trim();
+          var usr = d.SGUSUARIO || d.sgusuario || '';
+          var det = String(d.DETALHE || d.detalhe || '').trim();
+          var motivoLinha = mot || det || '—';
+          var tip = [mot, det].filter(Boolean).join(' — ') || motivoLinha;
+          return (
+            '<tr>' +
+            '<td class="ap-td-nowrap">' +
+            fmtQuando(dh) +
+            '</td><td>' +
+            labelResultadoDecisao(d.RESULTADO || d.resultado) +
+            '</td><td class="ap-td-nowrap">' +
+            (cob != null ? '#' + cob : '—') +
+            '</td><td class="ap-td-nowrap">' +
+            dash(viag) +
+            '</td><td class="ap-td-nowrap">' +
+            dash(conv) +
+            '</td><td class="ap-td-nowrap">' +
+            (val != null ? fmtBRL(val) : '—') +
+            '</td><td>' +
+            htmlCelulaClip(tip) +
+            '</td><td class="ap-td-nowrap">' +
+            escAttr(usr || '—') +
+            '</td></tr>'
+          );
+        })
+        .join('') +
+      '</tbody></table>';
   }
 
   async function loadCobrancas() {
@@ -1255,8 +1418,8 @@
         TIPO_HTML: badgeModalidade(c.MODALIDADE),
         TIPO_SORT: c.MODALIDADE || '',
         DIRECAO: direcaoCob(c),
-        PAGADOR: rotuloPagadorCob(c),
-        BENEFICIARIO: rotuloBeneficiarioCob(c),
+        PAGADOR_HTML: htmlCelulaClip(rotuloPagadorCob(c)),
+        BENEFICIARIO_HTML: htmlCelulaClip(rotuloBeneficiarioCob(c)),
         VIAGEM: dash(c.IDVIAGEM),
         CONVOCACAO: dash(c.IDCONVOCACAO),
         VALOR: fmtBRL(c.VALOR_CENTAVOS),
@@ -1286,31 +1449,47 @@
       return new window.GridEditor({
         container: '#cobrancasGrid',
         columns: [
-          { field: 'ID', header: 'ID', editable: false, isId: true, width: '70px', align: 'right' },
+          { field: 'ID', header: 'ID', editable: false, isId: true, width: '64px', align: 'right' },
           {
             field: 'TIPO_HTML',
             header: 'Tipo',
-            editable: false,
-            width: '110px',
-            format: function (v) {
-              return v;
-            },
-          },
-          { field: 'DIRECAO', header: 'Quem → quem', editable: false, width: '160px' },
-          {
-            field: 'STATUS_HTML',
-            header: 'Status',
             editable: false,
             width: '100px',
             format: function (v) {
               return v;
             },
           },
-          { field: 'PAGADOR', header: 'Pagador', editable: false },
-          { field: 'BENEFICIARIO', header: 'Beneficiário', editable: false },
-          { field: 'VIAGEM', header: 'Viagem', editable: false, width: '80px' },
+          { field: 'DIRECAO', header: 'Quem → quem', editable: false, width: '150px' },
+          {
+            field: 'STATUS_HTML',
+            header: 'Status',
+            editable: false,
+            width: '90px',
+            format: function (v) {
+              return v;
+            },
+          },
+          {
+            field: 'PAGADOR_HTML',
+            header: 'Pagador',
+            editable: false,
+            width: '200px',
+            format: function (v) {
+              return v;
+            },
+          },
+          {
+            field: 'BENEFICIARIO_HTML',
+            header: 'Beneficiário',
+            editable: false,
+            width: '140px',
+            format: function (v) {
+              return v;
+            },
+          },
+          { field: 'VIAGEM', header: 'Viagem', editable: false, width: '72px' },
           { field: 'VALOR', header: 'Valor', editable: false, width: '100px', align: 'right' },
-          { field: 'QUANDO', header: 'Quando', editable: false, width: '130px' },
+          { field: 'QUANDO', header: 'Quando', editable: false, width: '120px' },
         ],
         canDeleteRow: function () {
           return false;
@@ -2009,7 +2188,8 @@
     document.querySelectorAll('.ap-tenant-topo-grid').forEach(function (topo) {
       var naAba =
         (nomeTab === 'fechamento' && topo.closest('#tab-fechamento')) ||
-        (nomeTab === 'cobrancas' && topo.closest('#tab-cobrancas'));
+        (nomeTab === 'cobrancas' && topo.closest('#tab-cobrancas')) ||
+        (nomeTab === 'decisoes' && topo.closest('#tab-decisoes'));
       topo.classList.toggle('ap-tenant-topo-grid--sem-tenant', !podeOperarAgentes || !naAba);
     });
     var hostResumo = document.getElementById('apAgenteHostResumo');
@@ -2056,6 +2236,7 @@
     if (nomeTab === 'contrato') hostId = 'apAgenteHostContrato';
     else if (nomeTab === 'fechamento') hostId = 'apAgenteHostFechamento';
     else if (nomeTab === 'cobrancas') hostId = 'apAgenteHostCobrancas';
+    else if (nomeTab === 'decisoes') hostId = 'apAgenteHostDecisoes';
     else if (nomeTab === 'permissoes') hostId = 'apAgenteHostResumo';
     else if (nomeTab === 'dash-atlas') hostId = 'apAgenteHostDashAtlas';
     else if (nomeTab === 'dash-tenant') hostId = 'apAgenteHostDashTenant';
@@ -2142,6 +2323,11 @@
             notify(e.message || 'Falha ao carregar cobranças.', 'error');
           });
         }
+        if (nomeTab === 'decisoes') {
+          loadDecisoesCobranca().catch(function (e) {
+            notify(e.message || 'Falha ao carregar log de cobrança.', 'error');
+          });
+        }
         if (nomeTab === 'contrato') {
           loadContratos().catch(function (e) {
             notify(e.message || 'Falha ao carregar contratos.', 'error');
@@ -2167,34 +2353,41 @@
       return '<p class="empty" style="padding:16px;margin:0">Nenhum motorista com conexão neste filtro.</p>';
     }
     return (
-      '<table class="grid-table estatisticas-table"><thead><tr>' +
-      '<th>#</th><th>Motorista</th><th>Pago</th><th>Aberto</th><th>Qtd</th>' +
+      '<table class="grid-table estatisticas-table ap-dash-table ap-dash-table--topmot"><colgroup>' +
+      '<col class="ap-col-rank"><col class="ap-col-nome"><col class="ap-col-val">' +
+      '<col class="ap-col-val"><col class="ap-col-qtd">' +
+      '</colgroup><thead><tr>' +
+      '<th class="ap-col-rank">#</th><th class="ap-col-nome">Motorista</th>' +
+      '<th class="ap-col-val">Pago</th><th class="ap-col-val">Aberto</th><th class="ap-col-qtd">Qtd</th>' +
       '</tr></thead><tbody>' +
       rows
         .map(function (row, idx) {
           var cd = row.cd_cadastro != null ? row.cd_cadastro : row.CD_CADASTRO;
           var nome = row.nome || row.NOME || '';
+          var full = nome ? String(nome) + ' (' + cd + ')' : 'Cadastro ' + cd;
           var label = nome
-            ? String(nome).replace(/</g, '&lt;') +
+            ? escAttr(String(nome)) +
               ' <span style="color:#64748b;font-weight:500">(' +
-              cd +
+              escAttr(String(cd)) +
               ')</span>'
-            : 'Cadastro ' + cd;
+            : 'Cadastro ' + escAttr(String(cd));
           return (
             '<tr>' +
-            '<td><strong>' +
+            '<td class="ap-col-rank"><strong>' +
             (idx + 1) +
             '</strong></td>' +
-            '<td>' +
+            '<td class="ap-col-nome" title="' +
+            escAttr(full) +
+            '">' +
             label +
             '</td>' +
-            '<td>' +
+            '<td class="ap-col-val">' +
             fmtBRL(row.centavos_pagos) +
             '</td>' +
-            '<td>' +
+            '<td class="ap-col-val">' +
             fmtBRL(row.centavos_abertos) +
             '</td>' +
-            '<td>' +
+            '<td class="ap-col-qtd">' +
             (row.qtd || 0) +
             '</td>' +
             '</tr>'
@@ -2253,8 +2446,11 @@
           '<p class="empty" style="padding:16px;margin:0">Sem cobranças para rankear.</p>';
       } else {
         rankHost.innerHTML =
-          '<table class="grid-table estatisticas-table"><thead><tr>' +
-          '<th>Agenciador</th><th>Conexão paga</th><th>Conexão aberta</th><th>Uso pago</th><th>Uso aberto</th><th></th>' +
+          '<table class="grid-table estatisticas-table ap-dash-table"><thead><tr>' +
+          '<th class="ap-col-nome">Agenciador</th>' +
+          '<th class="ap-col-val">Conexão paga</th><th class="ap-col-val">Conexão aberta</th>' +
+          '<th class="ap-col-val">Uso pago</th><th class="ap-col-val">Uso aberto</th>' +
+          '<th class="ap-col-acao"></th>' +
           '</tr></thead><tbody>' +
           ranking
             .map(function (row) {
@@ -2262,22 +2458,24 @@
               var label = rotuloTenantResumo(row);
               return (
                 '<tr>' +
-                '<td><strong>' +
-                String(label).replace(/</g, '&lt;') +
+                '<td class="ap-col-nome" title="' +
+                escAttr(label) +
+                '"><strong>' +
+                escAttr(label) +
                 '</strong></td>' +
-                '<td>' +
+                '<td class="ap-col-val">' +
                 fmtBRL(row.cx_pagos) +
                 '</td>' +
-                '<td>' +
+                '<td class="ap-col-val">' +
                 fmtBRL(row.cx_abertos) +
                 '</td>' +
-                '<td>' +
+                '<td class="ap-col-val">' +
                 (tid === 'default' ? '—' : fmtBRL(row.uso_pagos)) +
                 '</td>' +
-                '<td>' +
+                '<td class="ap-col-val">' +
                 (tid === 'default' ? '—' : fmtBRL(row.uso_abertos)) +
                 '</td>' +
-                '<td><button type="button" class="btn-filtro btn-filtro-aplicar btn-sm ap-dash-ir-tenant" data-tenant="' +
+                '<td class="ap-col-acao"><button type="button" class="btn-filtro btn-filtro-aplicar btn-sm ap-dash-ir-tenant" data-tenant="' +
                 tid.replace(/"/g, '') +
                 '"><i class="bx bx-right-arrow-alt"></i> Abrir</button></td>' +
                 '</tr>'
@@ -3293,6 +3491,13 @@
       adicionarComponente('USO_PLATAFORMA');
     };
 
+    var cfgPolEl = document.getElementById('cfgPol');
+    if (cfgPolEl && !cfgPolEl.dataset.boundDias) {
+      cfgPolEl.dataset.boundDias = '1';
+      cfgPolEl.addEventListener('change', syncCfgDiasBloqueioVisivel);
+      syncCfgDiasBloqueioVisivel();
+    }
+
     document.getElementById('btnPublicar').onclick = async function () {
       var msg = document.getElementById('msgContrato');
       var btn = document.getElementById('btnPublicar');
@@ -3319,6 +3524,12 @@
         }
         var fg = document.getElementById('cfgRegra').value;
         var pol = document.getElementById('cfgPol').value;
+        var diasBloqueioEl = document.getElementById('cfgDiasBloqueio');
+        var diasBloqueio =
+          diasBloqueioEl && diasBloqueioEl.value !== ''
+            ? parseInt(diasBloqueioEl.value, 10)
+            : 3;
+        if (!Number.isFinite(diasBloqueio) || diasBloqueio < 0) diasBloqueio = 3;
         // Agenciador: envia só Conexão; servidor mantém Uso/regra/política da vigente Atlas.
         var todos = podeEditarUsoAtlas() ? compsCx.concat(compsUso) : compsCx;
         if (fg === 'S' && !todos.length && !(compsUsoUi && compsUsoUi.length)) {
@@ -3410,6 +3621,7 @@
         var body = {
           fgRegraAtiva: fg,
           politicaInadimplencia: pol,
+          diasBloqueioAposVencimento: diasBloqueio,
           componentes: todos,
         };
         if (dhInicio) body.dhInicio = dhInicio;
@@ -3625,6 +3837,14 @@
             (d.cobranca && d.cobranca.ID ? 'ID ' + d.cobranca.ID : ''),
           true
         );
+        if (d.whatsappControle) {
+          var wc = d.whatsappControle;
+          if (wc.status === 'ENVIADO') {
+            notify('WhatsApp PIX (mensalidade) enviado' + (wc.destinoMascara ? ' · ' + wc.destinoMascara : '') + '.', 'success');
+          } else if (wc.avisoGestor) {
+            notify(wc.avisoGestor, 'warning');
+          }
+        }
       } catch (e) {
         msgFech(e.message || 'Falha ao gerar cobrança', false);
       }
@@ -3646,6 +3866,30 @@
         notify(e.message || 'Falha ao carregar cobranças.', 'error');
       });
     };
+
+    var formDec = document.getElementById('formFiltrosDec');
+    if (formDec) {
+      formDec.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        loadDecisoesCobranca().catch(function (e) {
+          notify(e.message || 'Falha ao filtrar log.', 'error');
+        });
+      });
+    }
+    var btnLimparDec = document.getElementById('btnLimparDec');
+    if (btnLimparDec) {
+      btnLimparDec.onclick = function () {
+        var r = document.getElementById('filDecResultado');
+        var c = document.getElementById('filDecConv');
+        var v = document.getElementById('filDecViagem');
+        if (r) r.value = '';
+        if (c) c.value = '';
+        if (v) v.value = '';
+        loadDecisoesCobranca().catch(function (e) {
+          notify(e.message || 'Falha ao carregar log.', 'error');
+        });
+      };
+    }
 
     var dInp = document.getElementById('baixaDesconto');
     var aInp = document.getElementById('baixaAcrescimo');
@@ -3702,7 +3946,7 @@
       )
         return;
       try {
-        await api('/cobrancas/' + cobSelId + '/baixa', {
+        var baixaRes = await api('/cobrancas/' + cobSelId + '/baixa', {
           method: 'POST',
           body: JSON.stringify({
             confirmacao: 'BAIXAR',
@@ -3713,6 +3957,20 @@
         });
         clearInlineMsg(msg);
         notify('Baixa registrada.', 'success');
+        var wc = baixaRes && baixaRes.whatsappControle;
+        if (wc) {
+          if (wc.status === 'SKIP_CONFIG' || wc.status === 'SEM_SWITCH') {
+            notify(
+              wc.avisoGestor ||
+                'Não há configuração ativa de WhatsApp na baixa — controle só pela tela.',
+              'warning'
+            );
+          } else if (wc.status === 'ERRO' || wc.status === 'PARCIAL') {
+            notify(wc.avisoGestor || 'Baixa OK; WhatsApp com falha parcial.', 'warning');
+          } else if (wc.status === 'ENVIADO' && wc.enviados) {
+            notify('WhatsApp de baixa enviado (' + wc.enviados + ').', 'success');
+          }
+        }
         await loadCobrancas();
         await abrirDetalhe(cobSelId);
         await loadResumo();

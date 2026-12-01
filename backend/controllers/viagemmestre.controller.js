@@ -3159,6 +3159,7 @@ const viagemController = {
             vlFrete: vlFreteConfirm,
             usuario: userLogin,
             idCicloConfirmacao: idCiclo,
+            ip: financeiroCobranca.ipDe(req),
           });
         } catch (finErr) {
           if (finErr && finErr.statusCode) {
@@ -3621,6 +3622,32 @@ const viagemController = {
           console.warn('[CONFIRMAR] Erro ao enviar mensagens via webhook:', webhookErr.message);
         }
 
+        // Atlas Pay — PIX WhatsApp na confirmação (só se marcado + cobrança GEROU). Nunca falha a confirmação.
+        let whatsappFinanceiroControle = null;
+        try {
+          if (cobrancaFinanceira && cobrancaFinanceira.gerou && cobrancaFinanceira.cobranca) {
+            const finWa = require('../services/financeiro-whatsapp.service');
+            whatsappFinanceiroControle = await finWa.processarPixNaConfirmacao({
+              cobranca: cobrancaFinanceira.cobranca,
+              usuario: userLogin,
+              ip: financeiroCobranca.ipDe(req),
+              req,
+            });
+          } else if (cobrancaFinanceira && cobrancaFinanceira.gerou === false) {
+            whatsappFinanceiroControle = {
+              status: 'SEM_COBRANCA',
+              avisoGestor:
+                'Confirmação OK. Cobrança não gerada (regra/componente) — sem PIX financeiro automático.',
+            };
+          }
+        } catch (finWaErr) {
+          console.warn('[CONFIRMAR] WhatsApp financeiro (controle):', finWaErr && finWaErr.message);
+          whatsappFinanceiroControle = {
+            status: 'ERRO',
+            avisoGestor: 'Confirmação OK. Falha ao avaliar PIX financeiro automático.',
+          };
+        }
+
         res.json(
           finInad.anexarWarning(
             {
@@ -3636,6 +3663,7 @@ const viagemController = {
                 : null,
               mensagensEnviadasViaWebhook: mensagensEnviadasViaWebhook,
               veiculosVinculadosConfirmacao,
+              whatsappFinanceiroControle,
             },
             finWarningConfirm
           )

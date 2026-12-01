@@ -342,8 +342,19 @@ router.put('/configuracoes/contexto', towerAuthAndTenant, async (req, res) => {
 });
 
 const CHAVE_LINK_APP_MOTORISTA = 'link_app_motorista';
+const CHAVE_LINK_PAINEL_TORRE = 'link_painel_torre';
 
-// GET /api/configuracoes/app-motorista - Link do aplicativo do motorista (mensagem de confirmação)
+function origemDeUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  try {
+    return new URL(s.includes('://') ? s : `https://${s}`).origin;
+  } catch (_) {
+    return '';
+  }
+}
+
+// GET /api/configuracoes/app-motorista - Links públicos (app motorista + painel torre)
 router.get('/configuracoes/app-motorista', async (req, res) => {
   try {
     const pool = await poolPromise;
@@ -351,37 +362,423 @@ router.get('/configuracoes/app-motorista', async (req, res) => {
     const result = await pool
       .request()
       .input('tenantId', sqlCfg.NVarChar(64), tid)
-      .input('k', CHAVE_LINK_APP_MOTORISTA)
       .query(`
-      SELECT "CHAVE", "VALOR" FROM "CONFIGURACAO" WHERE "TENANT_ID" = @tenantId AND "CHAVE" = @k
+      SELECT "CHAVE", "VALOR" FROM "CONFIGURACAO"
+      WHERE "TENANT_ID" = @tenantId
+        AND "CHAVE" IN ('${CHAVE_LINK_APP_MOTORISTA}', '${CHAVE_LINK_PAINEL_TORRE}')
     `);
-    const row = result.recordset && result.recordset[0];
-    const valor = row && (row.VALOR != null ? row.VALOR : row.valor);
-    res.json({ linkAppMotorista: valor != null ? String(valor).trim() : '' });
+    const rows = (result.recordset || result.rows || []);
+    let linkAppMotorista = '';
+    let linkPainelTorre = '';
+    for (const row of rows) {
+      const k = row.CHAVE != null ? row.CHAVE : row.chave;
+      const valor = row.VALOR != null ? row.VALOR : row.valor;
+      const v = valor != null ? String(valor).trim() : '';
+      if (k === CHAVE_LINK_APP_MOTORISTA) linkAppMotorista = v;
+      if (k === CHAVE_LINK_PAINEL_TORRE) linkPainelTorre = v;
+    }
+    const raizSugerida = origemDeUrl(linkAppMotorista);
+    res.json({
+      linkAppMotorista,
+      linkPainelTorre,
+      raizSugerida,
+    });
   } catch (err) {
     console.error('Erro ao buscar link app motorista:', err);
-    res.json({ linkAppMotorista: '' });
+    res.json({ linkAppMotorista: '', linkPainelTorre: '', raizSugerida: '' });
   }
 });
 
 // PUT /api/configuracoes/app-motorista
 router.put('/configuracoes/app-motorista', towerAuthAndTenant, async (req, res) => {
   try {
-    const { linkAppMotorista } = req.body || {};
+    const { linkAppMotorista, linkPainelTorre } = req.body || {};
     const pool = await poolPromise;
     const tid = tenantIdForRequest(req);
-    const v = linkAppMotorista != null ? String(linkAppMotorista).trim() : '';
+    const vApp = linkAppMotorista != null ? String(linkAppMotorista).trim() : '';
     await pool
       .request()
       .input('tenantId', sqlCfg.NVarChar(64), tid)
       .input('chave', CHAVE_LINK_APP_MOTORISTA)
-      .input('valor', v)
+      .input('valor', vApp)
       .input('desc', 'URL do aplicativo do motorista (exibida na mensagem de confirmação da convocação)')
       .query(UPSERT_CONFIG_SQL);
-    res.json({ success: true, message: 'Link do app motorista salvo com sucesso!' });
+
+    // Se o cliente não enviou painel, deriva a raiz do link do app (quando existir).
+    let vPainel =
+      linkPainelTorre !== undefined ? String(linkPainelTorre || '').trim() : undefined;
+    if (vPainel === undefined) {
+      vPainel = origemDeUrl(vApp) || '';
+    } else if (!vPainel && vApp) {
+      vPainel = origemDeUrl(vApp) || '';
+    }
+    await pool
+      .request()
+      .input('tenantId', sqlCfg.NVarChar(64), tid)
+      .input('chave', CHAVE_LINK_PAINEL_TORRE)
+      .input('valor', vPainel || '')
+      .input(
+        'desc',
+        'URL pública do painel/torre (WhatsApp liberação de acesso e links sem /motorista)'
+      )
+      .query(UPSERT_CONFIG_SQL);
+
+    res.json({
+      success: true,
+      message: 'Links públicos salvos com sucesso!',
+      linkAppMotorista: vApp,
+      linkPainelTorre: vPainel || '',
+      raizSugerida: origemDeUrl(vApp),
+    });
   } catch (err) {
     console.error('Erro ao salvar link app motorista:', err);
     res.status(500).json({ error: 'Erro ao salvar configuração.' });
+  }
+});
+
+const CHAVES_FIN_PIX = {
+  chave: 'fin_pix_chave',
+  tipo: 'fin_pix_tipo',
+  titular: 'fin_pix_titular',
+  cidade: 'fin_pix_cidade',
+};
+const TIPOS_PIX_OK = new Set(['EVP', 'CPF', 'CNPJ', 'EMAIL', 'TELEFONE']);
+
+// GET /api/configuracoes/fin-pix — chave PIX estática (Atlas Pay → WhatsApp)
+// Sempre no tenant default (quem recebe / envia a chave nas cobranças pré-gateway).
+router.get('/configuracoes/fin-pix', towerAuthAndTenant, async (req, res) => {
+  try {
+    const pool = await poolPromise;
+    const tid = getDefaultTenantId();
+    const result = await pool
+      .request()
+      .input('tenantId', sqlCfg.NVarChar(64), tid)
+      .query(`
+      SELECT "CHAVE", "VALOR" FROM "CONFIGURACAO"
+      WHERE "TENANT_ID" = @tenantId
+        AND "CHAVE" IN ('fin_pix_chave','fin_pix_tipo','fin_pix_titular','fin_pix_cidade')
+    `);
+    const map = {};
+    for (const row of result.recordset || result.rows || []) {
+      const k = row.CHAVE != null ? row.CHAVE : row.chave;
+      const v = row.VALOR != null ? row.VALOR : row.valor;
+      map[k] = v == null ? '' : String(v).trim();
+    }
+    res.json({
+      tenantId: tid,
+      chave: map[CHAVES_FIN_PIX.chave] || '',
+      tipo: (map[CHAVES_FIN_PIX.tipo] || 'EVP').toUpperCase(),
+      titular: map[CHAVES_FIN_PIX.titular] || '',
+      cidade: map[CHAVES_FIN_PIX.cidade] || '',
+    });
+  } catch (err) {
+    console.error('Erro ao buscar fin-pix:', err);
+    res.status(500).json({ error: 'Erro ao carregar chave PIX.' });
+  }
+});
+
+// PUT /api/configuracoes/fin-pix
+router.put('/configuracoes/fin-pix', towerAuthAndTenant, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const chave = body.chave != null ? String(body.chave).trim() : '';
+    let tipo = String(body.tipo || 'EVP').trim().toUpperCase();
+    if (!TIPOS_PIX_OK.has(tipo)) tipo = 'EVP';
+    const titular = body.titular != null ? String(body.titular).trim() : '';
+    const cidade = body.cidade != null ? String(body.cidade).trim() : '';
+    const pool = await poolPromise;
+    const tid = getDefaultTenantId();
+    const pares = [
+      [CHAVES_FIN_PIX.chave, chave, 'Atlas Pay — chave PIX estática (pré-gateway)'],
+      [CHAVES_FIN_PIX.tipo, tipo, 'Atlas Pay — tipo da chave (EVP|CPF|CNPJ|EMAIL|TELEFONE)'],
+      [CHAVES_FIN_PIX.titular, titular, 'Atlas Pay — titular exibido no WhatsApp PIX'],
+      [CHAVES_FIN_PIX.cidade, cidade, 'Atlas Pay — cidade (texto opcional na mensagem PIX)'],
+    ];
+    for (const [k, v, desc] of pares) {
+      await pool
+        .request()
+        .input('tenantId', sqlCfg.NVarChar(64), tid)
+        .input('chave', k)
+        .input('valor', v)
+        .input('desc', desc)
+        .query(UPSERT_CONFIG_SQL);
+    }
+    res.json({
+      success: true,
+      message: 'Chave PIX salva (tenant default).',
+      tenantId: tid,
+      chave,
+      tipo,
+      titular,
+      cidade,
+    });
+  } catch (err) {
+    console.error('Erro ao salvar fin-pix:', err);
+    res.status(500).json({ error: 'Erro ao salvar chave PIX.' });
+  }
+});
+
+const finWa = require('../services/financeiro-whatsapp.service');
+const finCob = require('../services/financeiro-cobranca.service');
+
+// GET /api/configuracoes/fin-conexao-vencimento — dias após criação (por tenant)
+router.get('/configuracoes/fin-conexao-vencimento', towerAuthAndTenant, async (req, res) => {
+  try {
+    const tid = tenantIdForRequest(req);
+    const dias = await finCob.lerDiasVencimentoConexao(pgPool, tid);
+    res.json({
+      tenantId: tid,
+      dias,
+      chave: finCob.CHAVE_DIAS_VENC_CONEXAO,
+      hint:
+        '0 = vence no dia da criação da cobrança. N = criação + N dias corridos (America/Sao_Paulo).',
+    });
+  } catch (err) {
+    console.error('Erro ao buscar fin-conexao-vencimento:', err);
+    res.status(500).json({ error: 'Erro ao carregar dias de vencimento.' });
+  }
+});
+
+// PUT /api/configuracoes/fin-conexao-vencimento
+router.put('/configuracoes/fin-conexao-vencimento', towerAuthAndTenant, async (req, res) => {
+  try {
+    const tid = tenantIdForRequest(req);
+    const dias = finCob.normalizarDiasVencimentoConexao(
+      req.body && req.body.dias != null ? req.body.dias : 0
+    );
+    const pool = await poolPromise;
+    await pool
+      .request()
+      .input('tenantId', sqlCfg.NVarChar(64), tid)
+      .input('chave', finCob.CHAVE_DIAS_VENC_CONEXAO)
+      .input('valor', String(dias))
+      .input(
+        'desc',
+        'Atlas Pay — dias após criação para vencimento da cobrança de conexão (0 = mesmo dia)'
+      )
+      .query(UPSERT_CONFIG_SQL);
+    res.json({
+      success: true,
+      message:
+        dias === 0
+          ? 'Vencimento da conexão: data da criação (0 dias).'
+          : `Vencimento da conexão: criação + ${dias} dia(s).`,
+      tenantId: tid,
+      dias,
+    });
+  } catch (err) {
+    console.error('Erro ao salvar fin-conexao-vencimento:', err);
+    res.status(500).json({ error: 'Erro ao salvar dias de vencimento.' });
+  }
+});
+
+// GET /api/configuracoes/fin-wa-automacao — switches de envio WhatsApp Atlas Pay (por tenant)
+router.get('/configuracoes/fin-wa-automacao', towerAuthAndTenant, async (req, res) => {
+  try {
+    const tid = tenantIdForRequest(req);
+    const auto = await finWa.lerAutomacaoWa(tid);
+    res.json({
+      success: true,
+      ...auto,
+      defaults: {
+        pixNaConfirmacao: 'N',
+        pixNoGerarUso: 'N',
+        naBaixaPagador: 'N',
+        naBaixaTenant: 'N',
+      },
+      hint:
+        'Marque S só o que deve disparar. No tenant default há também o PIX da mensalidade (gerar uso). Sem Switch (token) o sistema não envia e avisa o gestor. Baixa financeira sempre grava mesmo sem WhatsApp.',
+    });
+  } catch (err) {
+    console.error('Erro ao buscar fin-wa-automacao:', err);
+    res.status(500).json({ error: 'Erro ao carregar automação WhatsApp financeira.' });
+  }
+});
+
+// PUT /api/configuracoes/fin-wa-automacao
+router.put('/configuracoes/fin-wa-automacao', towerAuthAndTenant, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const tid = tenantIdForRequest(req);
+    const isDefault = String(tid).trim() === String(getDefaultTenantId()).trim();
+    const pixNaConfirmacao = finWa.sn(body.pixNaConfirmacao != null ? body.pixNaConfirmacao : body.pix_na_confirmacao, 'N');
+    const pixNoGerarUsoRaw = body.pixNoGerarUso != null ? body.pixNoGerarUso : body.pix_no_gerar_uso;
+    const pixNoGerarUso = isDefault ? finWa.sn(pixNoGerarUsoRaw, 'N') : 'N';
+    const naBaixaPagador = finWa.sn(body.naBaixaPagador != null ? body.naBaixaPagador : body.na_baixa_pagador, 'N');
+    const naBaixaTenant = finWa.sn(body.naBaixaTenant != null ? body.naBaixaTenant : body.na_baixa_tenant, 'N');
+    const pool = await poolPromise;
+    const pares = [
+      [
+        finWa.CHAVE_PIX_NA_CONFIRMACAO,
+        pixNaConfirmacao,
+        'Atlas Pay — S=enviar PIX WhatsApp na confirmação da carga (conexão)',
+      ],
+      [
+        finWa.CHAVE_BAIXA_PAGADOR,
+        naBaixaPagador,
+        'Atlas Pay — S=enviar WhatsApp ao pagador (motorista/agenciador) na baixa',
+      ],
+      [
+        finWa.CHAVE_BAIXA_TENANT,
+        naBaixaTenant,
+        'Atlas Pay — S=avisar tenant beneficiário por WhatsApp na baixa',
+      ],
+    ];
+    if (isDefault) {
+      pares.push([
+        finWa.CHAVE_PIX_NO_GERAR_USO,
+        pixNoGerarUso,
+        'Atlas Pay — S=enviar PIX WhatsApp ao agenciador ao gerar cobrança de uso/mensalidade (só default)',
+      ]);
+    }
+    for (const [k, v, desc] of pares) {
+      await pool
+        .request()
+        .input('tenantId', sqlCfg.NVarChar(64), tid)
+        .input('chave', k)
+        .input('valor', v)
+        .input('desc', desc)
+        .query(UPSERT_CONFIG_SQL);
+    }
+    const auto = await finWa.lerAutomacaoWa(tid);
+    res.json({
+      success: true,
+      message: 'Automação WhatsApp Atlas Pay salva neste tenant.',
+      ...auto,
+    });
+  } catch (err) {
+    console.error('Erro ao salvar fin-wa-automacao:', err);
+    res.status(500).json({ error: 'Erro ao salvar automação WhatsApp financeira.' });
+  }
+});
+
+// GET /api/configuracoes/fin-wa-templates — textos WhatsApp Atlas Pay (por tenant da sessão)
+router.get('/configuracoes/fin-wa-templates', towerAuthAndTenant, async (req, res) => {
+  try {
+    const tid = tenantIdForRequest(req);
+    const t = await finWa.lerTemplatesWa(tid);
+    // UI sempre mostra texto efetivo (salvo ou padrão do sistema).
+    const aviso = t.aviso && String(t.aviso).trim() ? t.aviso : finWa.TPL_AVISO_PADRAO;
+    const pix = t.pix && String(t.pix).trim() ? t.pix : finWa.TPL_PIX_PADRAO;
+    const baixaPagador =
+      t.baixaPagador && String(t.baixaPagador).trim()
+        ? t.baixaPagador
+        : finWa.TPL_BAIXA_PAGADOR_PADRAO;
+    const baixaTenant =
+      t.baixaTenant && String(t.baixaTenant).trim()
+        ? t.baixaTenant
+        : finWa.TPL_BAIXA_TENANT_PADRAO;
+    res.json({
+      tenantId: tid,
+      aviso,
+      pix,
+      baixaPagador,
+      baixaTenant,
+      avisoPadrao: finWa.TPL_AVISO_PADRAO,
+      pixPadrao: finWa.TPL_PIX_PADRAO,
+      baixaPagadorPadrao: finWa.TPL_BAIXA_PAGADOR_PADRAO,
+      baixaTenantPadrao: finWa.TPL_BAIXA_TENANT_PADRAO,
+      contatoCentral: (await finWa.lerContatoCentral(tid)).exibicao || '',
+      placeholders:
+        '{{saudacao_nome}} {{primeiro_nome}} {{nome}} {{id}} {{valor}} {{vencimento}} {{modalidade}} ' +
+        '{{id_viagem}} {{id_convocacao}} {{origem}} {{destino}} {{rota}} {{roteiro}} ' +
+        '{{data_carregamento}} {{data_descarga}} {{data_hoje}} {{frete}} ' +
+        '{{contratador_nome}} {{contratador_contato}} {{central_contato}} ' +
+        '{{linha_viagem}} {{linha_rota}} {{linha_central}} {{bloco_contratador}} ' +
+        '{{titular}} {{tipo_pix}} {{chave_pix}} {{cidade}} {{bloco_pix}}',
+    });
+  } catch (err) {
+    console.error('Erro ao buscar fin-wa-templates:', err);
+    res.status(500).json({ error: 'Erro ao carregar templates WhatsApp financeiros.' });
+  }
+});
+
+// PUT /api/configuracoes/fin-wa-templates
+router.put('/configuracoes/fin-wa-templates', towerAuthAndTenant, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const avisoRaw = body.aviso != null ? String(body.aviso) : '';
+    const pixRaw = body.pix != null ? String(body.pix) : '';
+    const baixaPagadorRaw =
+      body.baixaPagador != null
+        ? String(body.baixaPagador)
+        : body.baixa_pagador != null
+          ? String(body.baixa_pagador)
+          : '';
+    const baixaTenantRaw =
+      body.baixaTenant != null
+        ? String(body.baixaTenant)
+        : body.baixa_tenant != null
+          ? String(body.baixa_tenant)
+          : '';
+    // Campo vazio na UI = grava o modelo padrão (nunca deixa sem texto).
+    const aviso = avisoRaw.trim() ? avisoRaw : finWa.TPL_AVISO_PADRAO;
+    const pix = pixRaw.trim() ? pixRaw : finWa.TPL_PIX_PADRAO;
+    const baixaPagador = baixaPagadorRaw.trim()
+      ? baixaPagadorRaw
+      : finWa.TPL_BAIXA_PAGADOR_PADRAO;
+    const baixaTenant = baixaTenantRaw.trim()
+      ? baixaTenantRaw
+      : finWa.TPL_BAIXA_TENANT_PADRAO;
+    const contatoCentral =
+      body.contatoCentral != null
+        ? String(body.contatoCentral).trim()
+        : body.contato_central != null
+          ? String(body.contato_central).trim()
+          : undefined;
+    const pool = await poolPromise;
+    const tid = tenantIdForRequest(req);
+    const pares = [
+      [
+        finWa.CHAVE_TPL_AVISO,
+        aviso,
+        'Atlas Pay — modelo WhatsApp aviso fatura aberta',
+      ],
+      [
+        finWa.CHAVE_TPL_PIX,
+        pix,
+        'Atlas Pay — modelo WhatsApp envio chave PIX',
+      ],
+      [
+        finWa.CHAVE_TPL_BAIXA_PAGADOR,
+        baixaPagador,
+        'Atlas Pay — modelo WhatsApp recibo baixa ao pagador',
+      ],
+      [
+        finWa.CHAVE_TPL_BAIXA_TENANT,
+        baixaTenant,
+        'Atlas Pay — modelo WhatsApp aviso baixa ao tenant',
+      ],
+    ];
+    if (contatoCentral !== undefined) {
+      pares.push([
+        finWa.CHAVE_CONTATO_CENTRAL,
+        contatoCentral,
+        'Atlas Pay — telefone/WhatsApp da central exibido nas mensagens ({{central_contato}})',
+      ]);
+    }
+    for (const [k, v, desc] of pares) {
+      await pool
+        .request()
+        .input('tenantId', sqlCfg.NVarChar(64), tid)
+        .input('chave', k)
+        .input('valor', v)
+        .input('desc', desc)
+        .query(UPSERT_CONFIG_SQL);
+    }
+    res.json({
+      success: true,
+      message: 'Modelos WhatsApp Atlas Pay salvos neste tenant.',
+      tenantId: tid,
+      aviso,
+      pix,
+      baixaPagador,
+      baixaTenant,
+      contatoCentral: contatoCentral !== undefined ? contatoCentral : undefined,
+    });
+  } catch (err) {
+    console.error('Erro ao salvar fin-wa-templates:', err);
+    res.status(500).json({ error: 'Erro ao salvar templates WhatsApp financeiros.' });
   }
 });
 

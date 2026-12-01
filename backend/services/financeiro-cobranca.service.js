@@ -208,9 +208,13 @@ async function listarContratos(tenantId) {
 }
 
 /** Assinatura estável: só publica se algo mudou vs. vigente. */
-function fingerprintContrato(fgRegraAtiva, politica, comps) {
+function fingerprintContrato(fgRegraAtiva, politica, comps, diasBloqueio) {
   const fg = String(fgRegraAtiva || 'N').toUpperCase() === 'S' ? 'S' : 'N';
   const pol = String(politica || 'ALERTA').toUpperCase() === 'BLOQUEIO' ? 'BLOQUEIO' : 'ALERTA';
+  const dias =
+    diasBloqueio != null && Number.isFinite(Number(diasBloqueio))
+      ? Math.max(0, Math.floor(Number(diasBloqueio)))
+      : 3;
   const norm = (Array.isArray(comps) ? comps : [])
     .map((c) => {
       const grupo = String(c.grupo || c.GRUPO || '').toUpperCase();
@@ -238,7 +242,7 @@ function fingerprintContrato(fgRegraAtiva, politica, comps) {
       const kb = b.grupo + '|' + b.tipo;
       return ka < kb ? -1 : ka > kb ? 1 : 0;
     });
-  return JSON.stringify({ fg, pol, comps: norm });
+  return JSON.stringify({ fg, pol, dias, comps: norm });
 }
 
 async function obterContrato(tenantId, id) {
@@ -284,6 +288,8 @@ async function publicarContrato(tenantId, body, usuario, opts) {
 
     let fgRegra;
     let politica;
+    let diasBloqueio;
+    const finInad = require('./financeiro-inadimplencia.service');
     if (podeEditarUsoPlataforma) {
       fgRegra =
         body.fgRegraAtiva != null
@@ -299,13 +305,25 @@ async function publicarContrato(tenantId, body, usuario, opts) {
         .trim()
         .toUpperCase();
       politica = polRaw === 'BLOQUEIO' ? 'BLOQUEIO' : 'ALERTA';
+      diasBloqueio = finInad.normalizarDiasBloqueio(
+        body.diasBloqueioAposVencimento != null
+          ? body.diasBloqueioAposVencimento
+          : body.dias_bloqueio_apos_vencimento != null
+            ? body.dias_bloqueio_apos_vencimento
+            : vigente && vigente.DIAS_BLOQUEIO_APOS_VENCIMENTO != null
+              ? vigente.DIAS_BLOQUEIO_APOS_VENCIMENTO
+              : 3
+      );
     } else {
-      // Agenciador não desliga a regra SaaS nem muda política de inadimplência.
+      // Agenciador não desliga a regra SaaS nem muda política / carência de inadimplência.
       fgRegra = String(vigente.FG_REGRA_ATIVA || 'N').toUpperCase() === 'S' ? 'S' : 'N';
       politica =
         String(vigente.POLITICA_INADIMPLENCIA || 'ALERTA').trim().toUpperCase() === 'BLOQUEIO'
           ? 'BLOQUEIO'
           : 'ALERTA';
+      diasBloqueio = finInad.normalizarDiasBloqueio(
+        vigente.DIAS_BLOQUEIO_APOS_VENCIMENTO != null ? vigente.DIAS_BLOQUEIO_APOS_VENCIMENTO : 3
+      );
     }
 
     const compsIn = Array.isArray(body.componentes) ? body.componentes : null;
@@ -323,8 +341,8 @@ async function publicarContrato(tenantId, body, usuario, opts) {
       const conexaoBody = (comps || []).filter((c) => grupoComp(c) === 'CONEXAO');
       const usoTentado = (comps || []).filter((c) => grupoComp(c) === 'USO_PLATAFORMA');
       if (usoTentado.length) {
-        const fpBodyUso = fingerprintContrato('S', 'ALERTA', usoTentado);
-        const fpVigUso = fingerprintContrato('S', 'ALERTA', compsVigUso);
+        const fpBodyUso = fingerprintContrato('S', 'ALERTA', usoTentado, diasBloqueio);
+        const fpVigUso = fingerprintContrato('S', 'ALERTA', compsVigUso, diasBloqueio);
         if (fpBodyUso !== fpVigUso) {
           throw new ErroFinanceiro(
             'Uso da plataforma (cobrança SaaS Atlas) só pode ser alterado pela Atlas. Você pode publicar apenas mudanças na Conexão (A).',
@@ -402,11 +420,12 @@ async function publicarContrato(tenantId, body, usuario, opts) {
 
     if (vigente) {
       const compsVig = await listarComponentes((s, p) => client.query(s, p), vigente.ID);
-      const fpNovo = fingerprintContrato(fgRegra, politica, comps);
+      const fpNovo = fingerprintContrato(fgRegra, politica, comps, diasBloqueio);
       const fpVig = fingerprintContrato(
         vigente.FG_REGRA_ATIVA,
         vigente.POLITICA_INADIMPLENCIA,
-        compsVig
+        compsVig,
+        vigente.DIAS_BLOQUEIO_APOS_VENCIMENTO
       );
       if (fpNovo === fpVig) {
         // Mesma configuração: só permite antecipar DH_INICIO da vigente (cobrir lacuna do mês).
@@ -479,10 +498,11 @@ async function publicarContrato(tenantId, body, usuario, opts) {
     const ins = await client.query(
       `INSERT INTO "FIN_CONTRATO"
         ("TENANT_ID", "VERSAO", "DH_INICIO", "DH_FIM", "FG_REGRA_ATIVA", "POLITICA_INADIMPLENCIA",
+         "DIAS_BLOQUEIO_APOS_VENCIMENTO",
          "FGACTIVE", "SGUSERINCLUSAO", "SGUSER", "DHMAINTENANCE")
-       VALUES ($1, $2, COALESCE($6::timestamp, CURRENT_TIMESTAMP), NULL, $3, $4, 'S', $5, $5, CURRENT_TIMESTAMP)
+       VALUES ($1, $2, COALESCE($6::timestamp, CURRENT_TIMESTAMP), NULL, $3, $4, $7, 'S', $5, $5, CURRENT_TIMESTAMP)
        RETURNING *`,
-      [tenantId, novaVersao, fgRegra, politica, usuario || null, dhInicioInsert]
+      [tenantId, novaVersao, fgRegra, politica, usuario || null, dhInicioInsert, diasBloqueio]
     );
     const novo = ins.rows[0];
 
@@ -522,9 +542,118 @@ async function publicarContrato(tenantId, body, usuario, opts) {
   }
 }
 
+/** CONFIGURACAO por tenant: dias após a criação para DH_VENCIMENTO da conexão (0 = mesmo dia). */
+const CHAVE_DIAS_VENC_CONEXAO = 'fin_conexao_dias_vencimento';
+
+function normalizarDiasVencimentoConexao(raw) {
+  if (raw == null || String(raw).trim() === '') return 0;
+  const n = parseInt(String(raw).trim(), 10);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  if (n > 3650) return 3650;
+  return n;
+}
+
+async function lerDiasVencimentoConexao(qOrPool, tenantId) {
+  const tid = String(tenantId || '').trim();
+  if (!tid) return 0;
+  const run =
+    typeof qOrPool === 'function'
+      ? qOrPool
+      : (sql, params) => qOrPool.query(sql, params);
+  const r = await run(
+    `SELECT "VALOR" FROM "CONFIGURACAO"
+      WHERE "TENANT_ID" = $1 AND "CHAVE" = $2
+      LIMIT 1`,
+    [tid, CHAVE_DIAS_VENC_CONEXAO]
+  );
+  const row = (r.rows || r.recordset || [])[0];
+  const v = row ? row.VALOR != null ? row.VALOR : row.valor : null;
+  return normalizarDiasVencimentoConexao(v);
+}
+
+/** Parede SP `YYYY-MM-DD HH:MM:SS` — criação + N dias corridos (N=0 → agora). */
+function calcularDhVencimentoConexao(dias, nowMs) {
+  const n = normalizarDiasVencimentoConexao(dias);
+  const agora = fusoSp.nowSpWall(nowMs);
+  if (n === 0) return agora;
+  return fusoSp.addDiasCorridos(agora, n) || agora;
+}
+
+/**
+ * Log append-only: cobrou / não cobrou / erro na tentativa de gerar conexão.
+ * `q` = mesma transação da confirmação (GEROU/NAO_GEROU).
+ * ERRO usa pool fora da TX para sobreviver a rollback.
+ */
+async function registrarDecisaoCobranca(qOrNull, row) {
+  const sql = `
+    INSERT INTO "FIN_COBRANCA_DECISAO"
+      ("TENANT_ID", "MODALIDADE", "RESULTADO", "MOTIVO", "ID_COBRANCA",
+       "IDCONVOCACAO", "IDVIAGEM", "PAGADOR_CDCADASTRO", "VALOR_CENTAVOS",
+       "ID_CONTRATO", "VERSAO_CONTRATO", "ID_CICLO", "SGUSUARIO", "DETALHE", "IP")
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`;
+  const params = [
+    String(row.tenantId || '').trim() || getDefaultTenantId(),
+    String(row.modalidade || 'CONEXAO').toUpperCase(),
+    String(row.resultado || '').toUpperCase(),
+    row.motivo ? String(row.motivo).slice(0, 60) : null,
+    row.idCobranca != null ? row.idCobranca : null,
+    row.idConvocacao != null && Number.isFinite(Number(row.idConvocacao))
+      ? parseInt(row.idConvocacao, 10)
+      : null,
+    row.idViagem != null ? row.idViagem : null,
+    row.pagadorCd != null && row.pagadorCd !== '' ? String(row.pagadorCd).slice(0, 40) : null,
+    row.valorCentavos != null && Number.isFinite(Number(row.valorCentavos))
+      ? Math.round(Number(row.valorCentavos))
+      : null,
+    row.idContrato != null ? row.idContrato : null,
+    row.versaoContrato != null ? row.versaoContrato : null,
+    row.idCiclo ? String(row.idCiclo).slice(0, 64) : null,
+    row.usuario ? String(row.usuario).slice(0, 80) : null,
+    row.detalhe ? String(row.detalhe).slice(0, 500) : null,
+    row.ip ? String(row.ip).slice(0, 64) : null,
+  ];
+  if (typeof qOrNull === 'function') {
+    await qOrNull(sql, params);
+    return;
+  }
+  await pool.query(sql, params);
+}
+
+async function listarDecisoesCobranca(tenantId, filtros = {}) {
+  const tid = String(tenantId || '').trim();
+  const lim = Math.min(Math.max(parseInt(filtros.limit, 10) || 100, 1), 500);
+  const params = [];
+  const where = [];
+  if (tid && tid !== '__all__') {
+    params.push(tid);
+    where.push(`"TENANT_ID" = $${params.length}`);
+  }
+  if (filtros.resultado) {
+    params.push(String(filtros.resultado).toUpperCase());
+    where.push(`"RESULTADO" = $${params.length}`);
+  }
+  if (filtros.idConvocacao != null && String(filtros.idConvocacao).trim() !== '') {
+    params.push(parseInt(filtros.idConvocacao, 10));
+    where.push(`"IDCONVOCACAO" = $${params.length}`);
+  }
+  if (filtros.idViagem != null && String(filtros.idViagem).trim() !== '') {
+    params.push(filtros.idViagem);
+    where.push(`"IDVIAGEM" = $${params.length}`);
+  }
+  params.push(lim);
+  const sql = `
+    SELECT * FROM "FIN_COBRANCA_DECISAO"
+     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+     ORDER BY "DH" DESC, "ID" DESC
+     LIMIT $${params.length}`;
+  const r = await pool.query(sql, params);
+  return r.rows || [];
+}
+
 /**
  * Cria cobrança de conexão dentro da transação da confirmação.
  * transaction deve expor queryPg(sql, params).
+ * Sempre registra FIN_COBRANCA_DECISAO (GEROU / NAO_GEROU / ERRO).
  */
 async function criarCobrancaConexaoNaConfirmacao(transaction, args) {
   const q = (sql, params) => transaction.queryPg(sql, params);
@@ -534,33 +663,87 @@ async function criarCobrancaConexaoNaConfirmacao(transaction, args) {
   const cdMotorista = args.cdMotorista;
   const vlFrete = args.vlFrete;
   const usuario = args.usuario || null;
+  const ip = args.ip || null;
   const idCiclo = String(args.idCicloConfirmacao || `${idConvocacao}:${Date.now()}`).slice(0, 64);
+  const baseLog = {
+    tenantId,
+    modalidade: 'CONEXAO',
+    idConvocacao,
+    idViagem,
+    pagadorCd: cdMotorista,
+    idCiclo,
+    usuario,
+    ip,
+  };
+
+  const logErroForaTx = async (motivo, detalhe, extra) => {
+    try {
+      await registrarDecisaoCobranca(null, {
+        ...baseLog,
+        ...extra,
+        resultado: 'ERRO',
+        motivo,
+        detalhe: detalhe || motivo,
+      });
+    } catch (logErr) {
+      console.error('[atlas-pay] falha ao gravar FIN_COBRANCA_DECISAO (ERRO):', logErr);
+    }
+  };
 
   if (!tenantId || !Number.isFinite(idConvocacao)) {
+    await logErroForaTx('DADOS', 'Dados insuficientes para cobrança.');
     throw new ErroFinanceiro('Dados insuficientes para cobrança.', 400, 'DADOS');
   }
 
   const contrato = await buscarContratoVigente(q, tenantId);
   if (!contrato || String(contrato.FG_REGRA_ATIVA || 'N').toUpperCase() !== 'S') {
+    await registrarDecisaoCobranca(q, {
+      ...baseLog,
+      resultado: 'NAO_GEROU',
+      motivo: 'REGRA_DESLIGADA',
+      idContrato: contrato && contrato.ID,
+      versaoContrato: contrato && contrato.VERSAO,
+      detalhe: 'Contrato ausente ou FG_REGRA_ATIVA=N',
+    });
     return { gerou: false, motivo: 'REGRA_DESLIGADA' };
   }
 
   const comps = await listarComponentes(q, contrato.ID, 'CONEXAO');
   const ativos = comps.filter((c) => String(c.FG_ATIVO || 'S').toUpperCase() === 'S');
   if (!ativos.length) {
+    await registrarDecisaoCobranca(q, {
+      ...baseLog,
+      resultado: 'NAO_GEROU',
+      motivo: 'SEM_COMPONENTE_CONEXAO',
+      idContrato: contrato.ID,
+      versaoContrato: contrato.VERSAO,
+      detalhe: 'Contrato vigente sem componente CONEXAO ativo',
+    });
     return { gerou: false, motivo: 'SEM_COMPONENTE_CONEXAO' };
   }
 
   const calc = calcularConexaoCentavos(vlFrete, ativos);
   if (!calc.ok) {
+    await logErroForaTx(calc.code || 'CALCULO', calc.error, {
+      idContrato: contrato.ID,
+      versaoContrato: contrato.VERSAO,
+    });
     throw new ErroFinanceiro(calc.error, 400, calc.code);
   }
 
   if (cdMotorista == null || cdMotorista === '') {
+    await logErroForaTx('SEM_MOTORISTA', 'Convocação sem motorista', {
+      idContrato: contrato.ID,
+      versaoContrato: contrato.VERSAO,
+      valorCentavos: calc.valorCentavos,
+    });
     throw new ErroFinanceiro('Convocação sem motorista para gerar cobrança de conexão.', 400, 'SEM_MOTORISTA');
   }
 
   const memoria = JSON.stringify(calc.memoriaCalculo);
+  // Vencimento por tenant: fin_conexao_dias_vencimento (0 = data da criação). America/Sao_Paulo.
+  const diasVenc = await lerDiasVencimentoConexao(q, tenantId);
+  const dhVencimento = calcularDhVencimentoConexao(diasVenc);
 
   let ins;
   try {
@@ -568,11 +751,11 @@ async function criarCobrancaConexaoNaConfirmacao(transaction, args) {
       `INSERT INTO "FIN_COBRANCA"
         ("MODALIDADE", "TENANT_ID", "PAGADOR_TIPO", "PAGADOR_CDCADASTRO", "BENEFICIARIO_TENANT_ID",
          "IDVIAGEM", "IDCONVOCACAO", "ID_CICLO_CONFIRMACAO", "ID_CONTRATO", "VERSAO_CONTRATO",
-         "VALOR_CENTAVOS", "MOEDA", "MEMORIA_CALCULO", "STATUS", "SGUSER_CRIACAO")
+         "VALOR_CENTAVOS", "MOEDA", "MEMORIA_CALCULO", "STATUS", "SGUSER_CRIACAO", "DH_VENCIMENTO")
        VALUES
         ('CONEXAO', $1, 'MOTORISTA', $2, $1,
          $3, $4, $5, $6, $7,
-         $8, 'BRL', $9, 'ABERTA', $10)
+         $8, 'BRL', $9, 'ABERTA', $10, $11::timestamp)
        RETURNING *`,
       [
         tenantId,
@@ -585,16 +768,27 @@ async function criarCobrancaConexaoNaConfirmacao(transaction, args) {
         calc.valorCentavos,
         memoria,
         usuario,
+        dhVencimento,
       ]
     );
   } catch (e) {
     if (e && (e.code === '23505' || /unique|duplicad/i.test(String(e.message || '')))) {
+      await logErroForaTx('COBRANCA_DUPLICADA', e.message, {
+        idContrato: contrato.ID,
+        versaoContrato: contrato.VERSAO,
+        valorCentavos: calc.valorCentavos,
+      });
       throw new ErroFinanceiro(
         'Já existe cobrança aberta para esta convocação/ciclo.',
         409,
         'COBRANCA_DUPLICADA'
       );
     }
+    await logErroForaTx('INSERT_FALHOU', e && e.message, {
+      idContrato: contrato.ID,
+      versaoContrato: contrato.VERSAO,
+      valorCentavos: calc.valorCentavos,
+    });
     throw e;
   }
 
@@ -605,6 +799,17 @@ async function criarCobrancaConexaoNaConfirmacao(transaction, args) {
      VALUES ($1, 'CRIADA', NULL, 'ABERTA', $2, $3)`,
     [cob.ID, usuario, `Ciclo ${idCiclo}`]
   );
+
+  await registrarDecisaoCobranca(q, {
+    ...baseLog,
+    resultado: 'GEROU',
+    motivo: 'OK',
+    idCobranca: cob.ID,
+    idContrato: contrato.ID,
+    versaoContrato: contrato.VERSAO,
+    valorCentavos: calc.valorCentavos,
+    detalhe: `Cobrança #${cob.ID} · venc. ${dhVencimento} · ${diasVenc}d`,
+  });
 
   return { gerou: true, cobranca: cob, idCicloConfirmacao: idCiclo };
 }
@@ -757,12 +962,32 @@ async function listarCobrancas(tenantId, filtros = {}) {
     where += ` AND c."IDCONVOCACAO" = $${i++}`;
     params.push(parseInt(filtros.idConvocacao, 10));
   }
+  if (filtros.idViagem != null && String(filtros.idViagem).trim() !== '') {
+    where += ` AND c."IDVIAGEM" = $${i++}`;
+    params.push(parseInt(filtros.idViagem, 10));
+  }
   if (filtros.q) {
+    const qParam = `$${i}`;
     where += ` AND (
-      CAST(c."ID" AS text) ILIKE $${i}
-      OR CAST(c."IDVIAGEM" AS text) ILIKE $${i}
-      OR CAST(c."IDCONVOCACAO" AS text) ILIKE $${i}
-      OR CAST(c."PAGADOR_CDCADASTRO" AS text) ILIKE $${i}
+      CAST(c."ID" AS text) ILIKE ${qParam}
+      OR CAST(c."IDVIAGEM" AS text) ILIKE ${qParam}
+      OR CAST(c."IDCONVOCACAO" AS text) ILIKE ${qParam}
+      OR CAST(c."PAGADOR_CDCADASTRO" AS text) ILIKE ${qParam}
+      OR CAST(c."PAGADOR_TENANT_ID" AS text) ILIKE ${qParam}
+      OR CAST(c."BENEFICIARIO_TENANT_ID" AS text) ILIKE ${qParam}
+      OR EXISTS (
+        SELECT 1 FROM "CADASTROGERAL" cg
+         WHERE cg."CDCADASTRO" = c."PAGADOR_CDCADASTRO"
+           AND (
+             COALESCE(cg."RZSOCIAL", '') ILIKE ${qParam}
+             OR COALESCE(cg."NMFANTASIA", '') ILIKE ${qParam}
+           )
+      )
+      OR EXISTS (
+        SELECT 1 FROM "SAAS_CLIENTE_CONTRATANTE" s
+         WHERE TRIM(s."TENANT_ID") = TRIM(COALESCE(NULLIF(c."PAGADOR_TENANT_ID", ''), c."TENANT_ID"))
+           AND COALESCE(s."NM_CLIENTE", '') ILIKE ${qParam}
+      )
     )`;
     params.push(`%${String(filtros.q).trim()}%`);
     i += 1;
@@ -778,7 +1003,19 @@ async function listarCobrancas(tenantId, filtros = {}) {
                              WHEN cg."TENANT_ID" = 'default' THEN 1
                              ELSE 2 END
                LIMIT 1
-            ) AS PAGADOR_NOME
+            ) AS "PAGADOR_NOME",
+            (
+              SELECT NULLIF(TRIM(s."NM_CLIENTE"), '')
+                FROM "SAAS_CLIENTE_CONTRATANTE" s
+               WHERE TRIM(s."TENANT_ID") = TRIM(COALESCE(NULLIF(c."PAGADOR_TENANT_ID", ''), c."TENANT_ID"))
+               LIMIT 1
+            ) AS "PAGADOR_TENANT_NOME",
+            (
+              SELECT NULLIF(TRIM(s2."NM_CLIENTE"), '')
+                FROM "SAAS_CLIENTE_CONTRATANTE" s2
+               WHERE TRIM(s2."TENANT_ID") = TRIM(COALESCE(NULLIF(c."BENEFICIARIO_TENANT_ID", ''), ''))
+               LIMIT 1
+            ) AS "BENEFICIARIO_TENANT_NOME"
        FROM "FIN_COBRANCA" c
       ${where}
       ORDER BY c."DH_CRIACAO" DESC
@@ -799,7 +1036,19 @@ async function obterCobranca(tenantId, id) {
                              WHEN cg."TENANT_ID" = 'default' THEN 1
                              ELSE 2 END
                LIMIT 1
-            ) AS PAGADOR_NOME
+            ) AS "PAGADOR_NOME",
+            (
+              SELECT NULLIF(TRIM(s."NM_CLIENTE"), '')
+                FROM "SAAS_CLIENTE_CONTRATANTE" s
+               WHERE TRIM(s."TENANT_ID") = TRIM(COALESCE(NULLIF(c."PAGADOR_TENANT_ID", ''), c."TENANT_ID"))
+               LIMIT 1
+            ) AS "PAGADOR_TENANT_NOME",
+            (
+              SELECT NULLIF(TRIM(s2."NM_CLIENTE"), '')
+                FROM "SAAS_CLIENTE_CONTRATANTE" s2
+               WHERE TRIM(s2."TENANT_ID") = TRIM(COALESCE(NULLIF(c."BENEFICIARIO_TENANT_ID", ''), ''))
+               LIMIT 1
+            ) AS "BENEFICIARIO_TENANT_NOME"
        FROM "FIN_COBRANCA" c
       WHERE c."ID" = $1 AND c."TENANT_ID" = $2`,
     [id, tenantId]
@@ -1380,6 +1629,12 @@ module.exports = {
   obterContrato,
   publicarContrato,
   criarCobrancaConexaoNaConfirmacao,
+  CHAVE_DIAS_VENC_CONEXAO,
+  lerDiasVencimentoConexao,
+  normalizarDiasVencimentoConexao,
+  calcularDhVencimentoConexao,
+  registrarDecisaoCobranca,
+  listarDecisoesCobranca,
   cancelarCobrancaConexaoNaTransacao,
   cancelarCobrancasConexaoAoRemoverMotorista,
   normalizarOrigemCancelamento,

@@ -388,6 +388,8 @@
       
       // Marcar como lidas
       await marcarComoLidas(idConversa);
+
+      carregarAtlasPayBar(conversa.ID_VIAGEM);
       
     } catch (err) {
       console.error('Erro ao selecionar conversa:', err);
@@ -421,7 +423,115 @@
       socket.emit('join-viagem', idViagem);
     }
     await carregarMensagensPorViagem(idViagem);
+    carregarAtlasPayBar(idViagem);
   };
+
+  function ocultarAtlasPayBar() {
+    const bar = document.getElementById('chatAtlasPayBar');
+    if (!bar) return;
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+  }
+
+  function fmtAtlasPayValor(centavos) {
+    const n = Number(centavos) || 0;
+    return (n / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  /**
+   * Banner opcional: faturas CONEXAO abertas da viagem.
+   * Sem permissão Atlas Pay / sem fatura → some (chat segue normal).
+   */
+  async function carregarAtlasPayBar(idViagem) {
+    ocultarAtlasPayBar();
+    if (idViagem == null || idViagem === '') return;
+    const bar = document.getElementById('chatAtlasPayBar');
+    if (!bar) return;
+    try {
+      const qs = new URLSearchParams({
+        status: 'ABERTA',
+        modalidade: 'CONEXAO',
+        idViagem: String(idViagem),
+        limit: '10',
+      });
+      const r = await fetch('/api/financeiro/cobrancas?' + qs.toString(), {
+        headers: getAuthHeaders(),
+      });
+      if (r.status === 401 || r.status === 403 || r.status === 404) return;
+      const data = await r.json().catch(function () { return {}; });
+      if (!r.ok) return;
+      const lista = (data.cobrancas || []).filter(function (c) {
+        return String(c.STATUS || '').toUpperCase() === 'ABERTA';
+      });
+      if (!lista.length) return;
+
+      const rowsHtml = lista.map(function (c) {
+        const id = c.ID || c.id;
+        const valor = fmtAtlasPayValor(c.VALOR_CENTAVOS != null ? c.VALOR_CENTAVOS : c.valor_centavos);
+        const pag = c.PAGADOR_NOME || c.pagador_nome || (c.PAGADOR_CDCADASTRO != null ? 'cad. ' + c.PAGADOR_CDCADASTRO : 'Motorista');
+        return (
+          '<div class="chat-ap-row" data-cob-id="' + id + '">' +
+            '<div class="chat-ap-meta"><strong>#' + id + '</strong> · ' + valor +
+              ' · ' + String(pag).replace(/</g, '&lt;') +
+            '</div>' +
+            '<button type="button" class="btn-ap-baixar" data-baixa-id="' + id + '">' +
+              '<i class="bx bx-check-circle"></i> Baixar' +
+            '</button>' +
+          '</div>'
+        );
+      }).join('');
+
+      bar.innerHTML =
+        '<p class="chat-ap-title"><i class="bx bx-wallet"></i> Atlas Pay — fatura aberta nesta viagem</p>' +
+        '<p style="margin:0 0 4px;font-size:12px;opacity:0.9">Opcional: confira o comprovante no chat e baixe aqui. Sem fatura/permissão, este aviso não aparece.</p>' +
+        rowsHtml;
+      bar.style.display = 'block';
+
+      bar.querySelectorAll('.btn-ap-baixar').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const id = btn.getAttribute('data-baixa-id');
+          baixarCobrancaPeloChat(id, btn);
+        });
+      });
+    } catch (e) {
+      /* silencioso: chat não depende do Pay */
+    }
+  }
+
+  async function baixarCobrancaPeloChat(idCobranca, btnEl) {
+    if (!idCobranca) return;
+    const ok = window.confirm(
+      'Confirmar baixa da fatura Atlas Pay #' + idCobranca + '?\n\n' +
+      'Use só depois de conferir o comprovante. A baixa é a mesma do módulo 9.7.'
+    );
+    if (!ok) return;
+    if (btnEl) btnEl.disabled = true;
+    try {
+      const r = await fetch('/api/financeiro/cobrancas/' + encodeURIComponent(idCobranca) + '/baixa', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          confirmacao: 'BAIXAR',
+          motivo: 'Baixa pelo chat da viagem',
+        }),
+      });
+      const data = await r.json().catch(function () { return {}; });
+      if (!r.ok) {
+        mostrarMensagem(data.error || ('Não foi possível baixar (#' + idCobranca + ').'), 'error');
+        if (btnEl) btnEl.disabled = false;
+        return;
+      }
+      mostrarMensagem('Fatura #' + idCobranca + ' baixada.', 'success');
+      if (data.whatsappControle && data.whatsappControle.avisoGestor) {
+        mostrarMensagem(data.whatsappControle.avisoGestor, 'warning');
+      }
+      const idViagem = conversaAtual && (conversaAtual.ID_VIAGEM ?? conversaAtual.id_viagem);
+      carregarAtlasPayBar(idViagem);
+    } catch (err) {
+      mostrarMensagem(err.message || 'Erro ao baixar fatura.', 'error');
+      if (btnEl) btnEl.disabled = false;
+    }
+  }
 
   /**
    * Carregar mensagens por viagem (usado quando ainda não existe conversa)

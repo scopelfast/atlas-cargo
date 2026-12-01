@@ -1342,6 +1342,7 @@ CREATE TABLE IF NOT EXISTS "FIN_CONTRATO" (
   "DH_FIM" timestamp NULL,
   "FG_REGRA_ATIVA" char(1) NOT NULL DEFAULT 'N',
   "POLITICA_INADIMPLENCIA" varchar(20) NOT NULL DEFAULT 'ALERTA',
+  "DIAS_BLOQUEIO_APOS_VENCIMENTO" integer NOT NULL DEFAULT 3,
   "FGACTIVE" char(1) NOT NULL DEFAULT 'S',
   "DHINCLUSAO" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "SGUSERINCLUSAO" varchar(50) NULL,
@@ -1498,6 +1499,30 @@ CREATE TABLE IF NOT EXISTS "FIN_WHATSAPP_LOG" (
   "DESTINO_MASCARA" varchar(20) NULL,
   "IP" varchar(64) NULL
 );
+
+-- Log decisão cobrança (confirmação). Script: financeiro_atlas_pay_decisao_cobranca_postgres.sql
+CREATE TABLE IF NOT EXISTS "FIN_COBRANCA_DECISAO" (
+  "ID" bigserial PRIMARY KEY,
+  "DH" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "TENANT_ID" varchar(64) NOT NULL,
+  "MODALIDADE" varchar(30) NOT NULL DEFAULT 'CONEXAO',
+  "RESULTADO" varchar(20) NOT NULL,
+  "MOTIVO" varchar(60) NULL,
+  "ID_COBRANCA" bigint NULL,
+  "IDCONVOCACAO" integer NULL,
+  "IDVIAGEM" numeric(15,0) NULL,
+  "PAGADOR_CDCADASTRO" varchar(40) NULL,
+  "VALOR_CENTAVOS" bigint NULL,
+  "ID_CONTRATO" bigint NULL,
+  "VERSAO_CONTRATO" integer NULL,
+  "ID_CICLO" varchar(64) NULL,
+  "SGUSUARIO" varchar(80) NULL,
+  "DETALHE" varchar(500) NULL,
+  "IP" varchar(64) NULL
+);
+
+-- Evoluções Atlas Pay (WA automação, carência, PIX gerar uso): ver
+-- docs/ATLAS_PAY_ATUALIZACAO_PRODUCAO_MARIN.md e backend/scripts/financeiro_atlas_pay_*.sql
 
 -- -----------------------------------------------------------------------------
 -- Fim do script - ATLAS_CARGO_PRD (PostgreSQL)

@@ -674,8 +674,11 @@ router.post('/clientes', requireSaaSAdmin, async (req, res) => {
     const pool = await poolPromise;
     await ensureClientePerfil(pool);
     const emailNovo = textoCurto(req.body && req.body.email, 200);
-    if (emailNovo && !emailNovo.includes('@')) {
-      return res.status(400).json({ error: 'E-mail inválido.' });
+    if (emailNovo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNovo)) {
+      return res.status(400).json({
+        error: 'E-mail inválido. Informe um e-mail com @ (ou deixe em branco).',
+        code: 'EMAIL_INVALIDO',
+      });
     }
     const p = await pool.query(`SELECT 1 FROM "SAAS_PLANO" WHERE "CD_PLANO" = $1`, [cp]);
     if (!p.rows.length) {
@@ -782,8 +785,11 @@ router.put('/clientes/:tenantId', requireSaaSAdmin, async (req, res) => {
     const pool = await poolPromise;
     await ensureClientePerfil(pool);
     const emailEdit = req.body && req.body.email !== undefined ? textoCurto(req.body.email, 200) : null;
-    if (emailEdit && !emailEdit.includes('@')) {
-      return res.status(400).json({ error: 'E-mail inválido.' });
+    if (emailEdit && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailEdit)) {
+      return res.status(400).json({
+        error: 'E-mail inválido. Informe um e-mail com @ (ou deixe em branco).',
+        code: 'EMAIL_INVALIDO',
+      });
     }
     const ex = await pool.query(`SELECT 1 FROM "SAAS_CLIENTE_CONTRATANTE" WHERE "TENANT_ID" = $1`, [tenantId]);
     if (!ex.rows.length) {
@@ -809,19 +815,24 @@ router.put('/clientes/:tenantId', requireSaaSAdmin, async (req, res) => {
       vals.push(cp);
     }
     if (cdempresa !== undefined) {
-      if (cdempresa === null || cdempresa === '') {
+      if (cdempresa === null || cdempresa === '' || cdempresa === false) {
         sets.push(`"CDEMPRESA" = NULL`);
       } else {
         const ce = parseInt(cdempresa, 10);
         if (!Number.isFinite(ce)) {
-          return res.status(400).json({ error: 'cdempresa inválido.' });
+          // Campo opcional: valor lixo / vazio do input number → limpa vínculo
+          sets.push(`"CDEMPRESA" = NULL`);
+        } else {
+          const e = await pool.query(`SELECT 1 FROM "EMPRESA" WHERE "CDEMPRESA" = $1`, [ce]);
+          if (!e.rows.length) {
+            return res.status(400).json({
+              error: 'CD empresa não encontrado em Gerenciar Empresas. Deixe em branco se não houver vínculo.',
+              code: 'CDEMPRESA_INEXISTENTE',
+            });
+          }
+          sets.push(`"CDEMPRESA" = $${i++}`);
+          vals.push(ce);
         }
-        const e = await pool.query(`SELECT 1 FROM "EMPRESA" WHERE "CDEMPRESA" = $1`, [ce]);
-        if (!e.rows.length) {
-          return res.status(400).json({ error: 'Empresa não encontrada.' });
-        }
-        sets.push(`"CDEMPRESA" = $${i++}`);
-        vals.push(ce);
       }
     }
     if (fgactive === 'S' || fgactive === 'N') {

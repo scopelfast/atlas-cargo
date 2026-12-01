@@ -208,6 +208,69 @@
     gap: 5px;
   }
 
+  .chat-atlas-pay-bar {
+    flex-shrink: 0;
+    margin: 0 12px 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #fcd34d;
+    background: #fffbeb;
+    font-size: 13px;
+    color: #92400e;
+  }
+  .chat-atlas-pay-bar .chat-ap-title {
+    font-weight: 700;
+    margin: 0 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .chat-atlas-pay-bar .chat-ap-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 6px;
+  }
+  .chat-atlas-pay-bar .chat-ap-meta {
+    flex: 1;
+    min-width: 140px;
+    color: #78350f;
+  }
+  .chat-atlas-pay-bar .btn-ap-baixar {
+    margin: 0;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 8px;
+    border: none;
+    background: #16a34a;
+    color: #fff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .chat-atlas-pay-bar .btn-ap-baixar:hover { background: #15803d; }
+  .chat-atlas-pay-bar .btn-ap-baixar:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .chat-atlas-pay-bar .btn-ap-link {
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 8px;
+    border: 1px solid #f59e0b;
+    background: #fff;
+    color: #92400e;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
   .chat-messages {
     flex: 1;
     overflow-y: auto;
@@ -715,6 +778,9 @@
           </div>
         </div>
 
+        <!-- Atlas Pay: fatura aberta da viagem (opcional — some se sem permissão / sem fatura) -->
+        <div id="chatAtlasPayBar" class="chat-atlas-pay-bar" style="display:none" aria-live="polite"></div>
+
         <!-- Mensagens -->
         <div class="chat-messages" id="chatMessages">
           <!-- Será preenchido dinamicamente -->
@@ -767,4 +833,4 @@
   </div>
 </div>
 
-<script src="/modulos/chat/js/script.js?v=202609151955"></script>
+<script src="/modulos/chat/js/script.js?v=202611302330"></script>

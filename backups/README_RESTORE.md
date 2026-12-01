@@ -21,6 +21,16 @@ Banco que **já existe** não restaura este dump por cima. Rode, nesta ordem:
 11. `backend/scripts/financeiro_atlas_pay_fase3_fechamento_uso_postgres.sql` (Atlas Pay Fase 3)
 12. `backend/scripts/financeiro_atlas_pay_uk_comp_grupo_tipo_postgres.sql` (1 linha por tipo em Conexão/Uso)
 13. `backend/scripts/financeiro_atlas_pay_pre_pix_operacao_postgres.sql` (baixa com ajuste + WhatsApp PIX/aviso)
+14. `backend/scripts/financeiro_atlas_pay_conexao_dias_vencimento_postgres.sql`
+15. `backend/scripts/financeiro_atlas_pay_decisao_cobranca_postgres.sql`
+16. `backend/scripts/financeiro_atlas_pay_decisao_backfill_postgres.sql`
+17. `backend/scripts/financeiro_atlas_pay_wa_templates_postgres.sql`
+18. `backend/scripts/financeiro_atlas_pay_wa_automacao_controle_postgres.sql`
+19. `backend/scripts/financeiro_atlas_pay_wa_tpl_padroes_seed_postgres.sql`
+20. `backend/scripts/financeiro_atlas_pay_wa_pix_gerar_uso_postgres.sql`
+21. `backend/scripts/financeiro_atlas_pay_inad_carencia_postgres.sql`
+
+**Produção já no ar (só atualizar):** seguir `docs/ATLAS_PAY_ATUALIZACAO_PRODUCAO_MARIN.md` (git pull + scripts 14–21 + restart).
 
 ## Pré-requisitos no servidor novo
 

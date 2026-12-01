@@ -1,150 +1,172 @@
-# Atlas Pay — operação pré-PIX (manual + WhatsApp)
+# Atlas Pay — operação pré-PIX (manual + WhatsApp + automação)
 
-Atualizado em 28/11/2026.
+Atualizado em 30/11/2026.
 
-Escopo **antes** da Fase 5 (gateway / Pix automático / webhook).  
+Escopo **antes** da Fase 5 (gateway / Pix dinâmico / webhook).  
 Base: `docs/ATLAS_PAY.md`, `docs/ATLAS_PAY_EVOLUCAO_AGENTES.md`, `docs/PLANO_MODULO_FINANCEIRO.md`.
 
-## Objetivo
+## Princípio ($$$$)
 
-Fechar o ciclo operacional sem banco automático:
+Sem trilha não opera dinheiro. Toda tentativa de gerar cobrança e todo WhatsApp financeiro
+ficam em log append-only. Parâmetros são **por tenant** — **sem misturar** quem cobra quem.
 
-1. Ajustar valor na **baixa manual** (desconto / acréscimo).
-2. Enviar **chave PIX estática** da Atlas (ou do beneficiário) via **Switch WhatsApp**.
-3. **Avisar** fatura em aberto pelo mesmo canal.
-4. Dashboards (**Dash Atlas** / **Meu faturamento**) encontráveis e usáveis.
+### Quem cobra quem (não misturar)
 
-Pix dinâmico, QR gerado por gateway, webhook e conciliação automática ficam na Fase 5.
+| Modalidade | Quem cobra | Quem paga | Quem configura PIX / régua / vencimento |
+| --- | --- | --- | --- |
+| **A · Conexão** | **Qualquer tenant** cadastrado (agenciador da viagem), **incluindo** `default` se ele operar a oferta | Motorista | O **tenant beneficiário** (quem recebe) |
+| **B · Uso** | **Somente `default` (Atlas)** | Agenciador (tenant cliente) | **Somente `default`** |
 
----
+- Conexão: cada agenciador cobra o motorista dele.  
+- Uso: só a Atlas fatura o agenciador. Tenant cliente **não** gera cobrança de uso.  
+- WhatsApp de conexão usa textos/chave/régua do **tenant que cobrou**.  
+- WhatsApp de uso usa textos/chave/régua do **`default`**.
 
-## 1. Desconto / acréscimo na baixa
-
-### Regra
-
-- `VALOR_CENTAVOS` da cobrança **permanece imutável** (P0).
-- Na baixa, o operador informa **desconto** ou **acréscimo** (mutuamente exclusivos; um dos dois > 0, ou ambos 0 = baixa integral).
-- `AJUSTE_CENTAVOS` = acréscimo − desconto (sinal: negativo = desconto).
-- `VL_LIQUIDADO_CENTAVOS` = `VALOR_CENTAVOS` + `AJUSTE_CENTAVOS` (≥ 0).
-- Status continua `PAGA` (quitação completa com ajuste). **Baixa parcial** (deixar saldo aberto) fica fora desta entrega.
-- Motivo obrigatório (mín. 3 caracteres); evento `BAIXA_MANUAL` com detalhe contendo original / ajuste / liquidado.
-- Reversão / cancelamento após paga zera `AJUSTE_CENTAVOS` e `VL_LIQUIDADO_CENTAVOS`.
-
-### API
-
-`POST /api/financeiro/cobrancas/:id/baixa`
-
-```json
-{
-  "confirmacao": "BAIXAR",
-  "motivo": "Negociação comercial nov/2026",
-  "descontoCentavos": 500,
-  "acrescimoCentavos": 0
-}
-```
-
-Ou em reais na UI (`descontoReais` / `acrescimoReais`), convertidos no servidor.
-
-Permissão: `FIN_COBRANCA_BAIXAR` (mesmo da baixa).
-
-### UI
-
-Modal da cobrança: campos Desconto (R$) e Acréscimo (R$), preview do valor liquidado, motivo, botão Baixa.
-
----
-
-## 2. WhatsApp — chave PIX (manual)
-
-### Configuração (tenant `default`)
-
-Chaves em `CONFIGURACAO`:
-
-| Chave | Uso |
-| --- | --- |
-| `fin_pix_chave` | Chave PIX (EVP/CPF/CNPJ/e-mail/telefone) |
-| `fin_pix_tipo` | `EVP` \| `CPF` \| `CNPJ` \| `EMAIL` \| `TELEFONE` |
-| `fin_pix_titular` | Nome exibido na mensagem |
-| `fin_pix_cidade` | Opcional (texto) |
-
-Canal: Switch Digital do `default` (mesmo padrão Apoio / recuperação de senha).
-
-### Destino
-
-| Modalidade | Destino |
-| --- | --- |
-| `USO_PLATAFORMA` | `SAAS_CLIENTE_CONTRATANTE.TELEFONE` (+ DDI) do **pagador** (agenciador) |
-| `CONEXAO` | `CADASTROGERAL.NRCELULAR` do motorista (`PAGADOR_CDCADASTRO`) |
-
-Sem telefone válido no cadastro → 422 com código claro; não inventar número.
-
-### Ação
-
-`POST /api/financeiro/cobrancas/:id/whatsapp-pix`  
-`confirmacao: "ENVIAR_PIX"`  
-Permissão: `FIN_COBRANCA_WHATSAPP` (Operador+).
-
-Texto típico: identificação da fatura, valor (ou liquidado se já pago — só abertas), vencimento, titular, tipo, chave, pedido de comprovante.
-
-Log: `FIN_WHATSAPP_LOG` (append-only; destino mascarado).
-
----
-
-## 3. WhatsApp — aviso de fatura em aberto
-
-`POST /api/financeiro/cobrancas/:id/whatsapp-aviso`  
-`confirmacao: "AVISAR_ABERTA"`  
-Mesmo destino e permissão do item 2.
-
-Mensagem sem chave PIX (pode combinar: botão “Avisar” vs “Enviar PIX”).
-
-Régua automática (D+1 / vencido) fica **opcional** numa segunda onda; nesta entrega o disparo é **manual** no detalhe da cobrança.
-
----
-
-## 4. Dashboards (onde achar)
-
-| Aba | Quem vê | Conteúdo |
+| Trilha | Tabela / tela | O quê |
 | --- | --- | --- |
-| **Dash Atlas** | Sessão `default` (Atlas) | KPIs conexão Atlas × clientes, uso SaaS, ranking por agenciador, top motoristas |
-| **Meu faturamento** | Todos os tenants | Conexão que o tenant recebe + uso que paga à Atlas + top motoristas |
-
-API: `GET /api/financeiro/dash/atlas`, `GET /api/financeiro/dash/meu`.
-
-Na Visão geral há atalhos para abrir essas abas. Dash Atlas fica logo após Visão geral na barra de abas (só Atlas).
+| Decisão | `FIN_COBRANCA_DECISAO` · aba **Log cobrança** | GEROU / NAO_GEROU / ERRO |
+| Fatura | `FIN_COBRANCA` + `FIN_COBRANCA_EVENTO` | Criada, baixa, cancelamento |
+| WhatsApp | `FIN_WHATSAPP_LOG` | PIX, aviso, régua (destino mascarado) |
 
 ---
 
-## 5. Backlog próximo (ainda pré-gateway)
+## Objetivo deste pacote
 
-| Item | Prioridade | Nota |
+1. Baixa manual com desconto/acréscimo (`VALOR_CENTAVOS` imutável).
+2. PIX estático + aviso via Switch (manual **e** automático parametrizado).
+3. Vencimento configurável (conexão já; uso a espelhar).
+4. Régua de lembrete enquanto fatura `ABERTA`.
+5. Dashboards e logs para acompanhar $$$.
+
+Pix dinâmico / gateway / conciliação automática = **Fase 5** (contrato interno registrado em `docs/ATLAS_PAY_FASE5_GATEWAY_PIX_CONTRATO.md` — **não implementar** até ter PSP).
+
+---
+
+## Dois mundos
+
+### A · Conexão — motorista → agenciador
+
+**Quem cobra:** qualquer tenant da viagem (não só Atlas).
+
+| Momento | Fato |
+| --- | --- |
+| **Nascimento da fatura** | Confirmação do motorista na carga (torre) |
+| **Vencimento** | `DH_CRIACAO` + `fin_conexao_dias_vencimento` do **tenant beneficiário**. **0 = mesmo dia.** |
+| **WhatsApp confirmação** | Já existe (“você foi selecionado”) |
+| **WhatsApp PIX** | Manual na fatura. Automático na confirmação se `fin_wa_pix_na_confirmacao=S` **nesse tenant** **e** decisão GEROU (**feito**) |
+| **WhatsApp na baixa** | Se `fin_wa_na_baixa_pagador` / `fin_wa_na_baixa_tenant` = `S` → envia + log. Se `N` → baixa OK + aviso ao gestor + `SKIP_CONFIG` (**feito**) |
+| **Régua** | Enquanto `ABERTA`, job + params do **mesmo tenant** (a implementar) |
+| **Chave / textos** | Do tenant que cobra. Hoje chave ainda centrada no `default` — **obrigatório** evoluir para por tenant (senão mistura $$$) |
+
+### B · Uso — agenciador → Atlas
+
+**Quem cobra:** **somente `default`**. Cliente nunca gera/aprova/gera cobrança de uso.
+
+| Momento | Fato |
+| --- | --- |
+| **Nascimento da fatura** | Fechamento: Calcular → Aprovar → **Gerar** (só sessão Atlas / `default`) |
+| **Vencimento** | Hoje: aprovação + 10 dias (D5 fixo). Alvo: geração + `fin_uso_dias_vencimento` **só no `default`** |
+| **WhatsApp PIX** | Manual na fatura. Automático no Gerar se `fin_wa_pix_no_gerar_uso=S` **no `default`** (**feito**) |
+| **Régua** | Mesma máquina, escopo `USO`, params **só do `default`** |
+| **Chave / textos** | **Somente** tenant `default` |
+
+---
+
+## Sequência conexão (confirmação)
+
+1. Torre confirma motorista.  
+2. Sistema tenta gerar `FIN_COBRANCA` + `DH_VENCIMENTO` (criação + N).  
+3. Grava `FIN_COBRANCA_DECISAO` (GEROU / NAO_GEROU / ERRO).  
+4. WhatsApp “selecionado” (já).  
+5. **Se GEROU** e `fin_wa_pix_na_confirmacao=S` + Switch OK → WhatsApp PIX; senão `SKIP_CONFIG` + aviso gestor.  
+6. Régua periódica enquanto `ABERTA` (a implementar; para ao baixar/cancelar).  
+7. Baixa manual → `PAGA` + WhatsApp se marcado; se não marcado, **informa o gestor** que não há config ativa (controle).
+
+Se NAO_GEROU (regra off / sem componente): **não** manda PIX; o log explica.
+
+---
+
+## Parâmetros (`CONFIGURACAO`)
+
+Tela: **Configurações → aba Atlas Pay** (canal Switch fica na aba Switch / WhatsApp).  
+Checklist viagem nova: `docs/ATLAS_PAY_CONTROLE_E_TESTE_E2E.md`.
+
+| Chave | Escopo | Função | Default sugerido |
+| --- | --- | --- | --- |
+| `fin_conexao_dias_vencimento` | Cada tenant | Dias após **criação** da fatura de conexão | `0` ou `1` (**já**) |
+| `fin_uso_dias_vencimento` | Só `default` | Dias após **gerar** fatura de uso | `10` (hoje fixo no código) |
+| `fin_pix_chave` / `tipo` / `titular` / `cidade` | Hoje `default`; alvo por tenant | Chave PIX estática | UI já existe |
+| `fin_wa_tpl_aviso` / `fin_wa_tpl_pix` | Por tenant | Textos WhatsApp | UI já existe |
+| `fin_wa_pix_na_confirmacao` | Cada tenant | `S`/`N` — PIX na confirmação do motorista | `N` (**feito**) |
+| `fin_wa_na_baixa_pagador` | Cada tenant | `S`/`N` — recibo WA ao pagador na baixa | `N` (**feito**) |
+| `fin_wa_na_baixa_tenant` | Cada tenant | `S`/`N` — aviso WA ao beneficiário na baixa | `N` (**feito**) |
+| `fin_wa_pix_no_gerar_uso` | `default` | `S`/`N` — PIX ao gerar cobrança de uso/mensalidade | `N` (**feito**) |
+| `fin_wa_regua_ativa` | Por tenant | Liga job de lembrete | `N` |
+| `fin_wa_regua_tipo` | Por tenant | `AVISO` \| `PIX` \| `AMBOS` | `PIX` |
+| `fin_wa_regua_inicio_dias` | Por tenant | 1º lembrete após criar (D+N) | `1` |
+| `fin_wa_regua_intervalo_dias` | Por tenant | Espaçamento entre lembretes | `1` (= diário) |
+| `fin_wa_regua_max` | Por tenant | Teto de envios por fatura | `5` |
+| `fin_wa_regua_hora` | Por tenant | Horário `America/Sao_Paulo` | `09:00` |
+
+Régua: só `STATUS=ABERTA`; sem telefone válido → log ERRO, não inventa número; cada disparo em `FIN_WHATSAPP_LOG`.
+
+---
+
+## Já entregue (pré-PIX)
+
+1. Desconto/acréscimo na baixa + auditoria no evento.  
+2. WhatsApp PIX e aviso **manuais** na fatura.  
+3. Templates WhatsApp por tenant.  
+4. Chave PIX (UI no `default`).  
+5. Vencimento da **conexão** por tenant (`fin_conexao_dias_vencimento`).  
+6. `FIN_COBRANCA_DECISAO` + aba **Log cobrança**.  
+7. Dash Atlas / Meu faturamento.  
+8. Automação WA: PIX na confirmação + recibo/aviso na baixa + `SKIP_CONFIG` + aviso ao gestor.
+
+### Baixa (resumo)
+
+- `VALOR_CENTAVOS` imutável.  
+- `AJUSTE_CENTAVOS` / `VL_LIQUIDADO_CENTAVOS`.  
+- `POST /api/financeiro/cobrancas/:id/baixa` com `confirmacao: "BAIXAR"`.
+
+### WhatsApp manual
+
+- PIX: `POST .../whatsapp-pix` (`ENVIAR_PIX`).  
+- Aviso: `POST .../whatsapp-aviso` (`AVISAR_ABERTA`).  
+- Destino: motorista (`CADASTROGERAL`) ou agenciador (`SAAS_CLIENTE_CONTRATANTE`).
+
+---
+
+## Ordem de implementação (próximo)
+
+| # | Entrega | Por quê |
 | --- | --- | --- |
-| 2ª via / texto composição da fatura | Alta | Colar no WhatsApp/e-mail |
-| Comprovante / ref. PIX na baixa | Alta | Campo livre até webhook |
-| Régua automática WhatsApp | Média | Após piloto manual |
-| Baixa parcial | Média | Novo status / saldo |
-| Painel tenant só-leitura (etapa 3 evolução) | Alta | Contrato + abertas |
-| Tabela comercial pacotes (etapa 1) | Negócio | Preencher valores reais |
-
-Fora deste pacote: Asaas/gateway, QR dinâmico, Pix Automático, boleto, split.
+| **1** | ~~PIX na confirmação + WA na baixa + aviso gestor~~ | **Feito** (controle S/N + log) |
+| **2** | Régua (job + params) para conexão; depois uso | Não depende de lembrar |
+| **3** | `fin_uso_dias_vencimento` no default | Mesma lógica da conexão no SaaS |
+| **4** | Chave PIX **por tenant** (agenciador) | Cada um recebe no próprio PIX |
+| **5** | ~~PIX no gerar uso~~ + régua uso | PIX no Gerar **feito**; falta régua |
+| **6** | Gateway / QR dinâmico + baixa automática | Fase 5 — ver `ATLAS_PAY_FASE5_GATEWAY_PIX_CONTRATO.md` |
 
 ---
 
-## 6. Scripts de banco
+## Scripts de banco (relevantes)
 
 ```text
 backend/scripts/financeiro_atlas_pay_pre_pix_operacao_postgres.sql
+backend/scripts/financeiro_atlas_pay_wa_templates_postgres.sql
+backend/scripts/financeiro_atlas_pay_conexao_dias_vencimento_postgres.sql
+backend/scripts/financeiro_atlas_pay_decisao_cobranca_postgres.sql
+backend/scripts/financeiro_atlas_pay_wa_automacao_controle_postgres.sql
 ```
-
-Idempotente: colunas de ajuste/liquidado, catálogo `FIN_COBRANCA_WHATSAPP`, perfis Operador/Gestor/Admin, `FIN_WHATSAPP_LOG`, seeds opcionais de chaves CONFIG (vazias).
 
 Atualizar `script_db_postgres.sql` e dump em `backups/` no mesmo envio do código (regra do repositório).
 
 ---
 
-## 7. Ordem de implementação
+## Fora deste pacote
 
-1. Documentação (este arquivo + ponte no roteiro de agentes).
-2. Visibilidade dos dashes.
-3. Baixa com desconto/acréscimo (+ SQL).
-4. Config PIX + WhatsApp PIX + aviso.
-5. Testes smoke + dump.
+Asaas/gateway, QR dinâmico, Pix Automático, boleto, split, baixa parcial com saldo aberto.  
+Contrato Fase 5 (só desenho): `docs/ATLAS_PAY_FASE5_GATEWAY_PIX_CONTRATO.md`.  
+Canais chat/APP + oferta (política): `docs/ATLAS_PAY_ESTRATEGIA_CANAIS_E_OFERTA.md`.  
+Manual configurar / administrar / operar: `docs/ATLAS_PAY_MANUAL_CONFIG_ADMIN_OPERACAO.md`.

@@ -32,7 +32,7 @@ Fase 4: `docs/ATLAS_PAY_FASE4_INADIMPLENCIA.md`.
 - P1: catálogo/perfis FIN_*, bootstrap `FINANCEIRO_ADMIN`, overrides `EFEITO`, auditoria.
 - P2: cinco SKIPs das fases 1–2 fechados com execução real.
 
-Fora do escopo ainda: Pix/gateway automático. Inadimplência: **entregue** (`docs/ATLAS_PAY_FASE4_INADIMPLENCIA.md`).
+Fora do escopo ainda: Pix/gateway automático (Fase 5). Contrato interno registrado em `docs/ATLAS_PAY_FASE5_GATEWAY_PIX_CONTRATO.md` — implementar só com PSP/sandbox. Inadimplência: **entregue** (`docs/ATLAS_PAY_FASE4_INADIMPLENCIA.md`).
 
 **Pré-PIX (manual):** desconto/acréscimo na baixa, WhatsApp com chave PIX estática e aviso de fatura aberta — `docs/ATLAS_PAY_PRE_PIX_OPERACAO.md`.
 

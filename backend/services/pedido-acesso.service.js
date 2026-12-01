@@ -57,6 +57,34 @@ async function ensureClientePerfil(pool) {
 async function ensurePedidoAcessoSchema(pool) {
   if (schemaPronto) return;
   for (const sql of DDL) await pool.query(sql);
+  // URL do painel no WhatsApp de liberação (não usar localhost/túnel).
+  await pool.query(
+    `INSERT INTO "CONFIGURACAO" ("TENANT_ID", "CHAVE", "VALOR", "DESCRICAO")
+     SELECT 'default', 'link_painel_torre', 'https://atlascargo.log.br',
+            'URL pública do painel (WhatsApp liberação de pedido de acesso)'
+     WHERE NOT EXISTS (
+       SELECT 1 FROM "CONFIGURACAO" c
+        WHERE c."CHAVE" = 'link_painel_torre'
+          AND COALESCE(NULLIF(TRIM(c."TENANT_ID"::text), ''), 'default') = 'default'
+     )`
+  );
+  // Se já existir mas estiver localhost/túnel/vazio, corrige para o domínio de produção.
+  await pool.query(
+    `UPDATE "CONFIGURACAO"
+        SET "VALOR" = 'https://atlascargo.log.br',
+            "DESCRICAO" = COALESCE(NULLIF(TRIM("DESCRICAO"), ''),
+              'URL pública do painel (WhatsApp liberação de pedido de acesso)'),
+            "DHMAINTENANCE" = CURRENT_TIMESTAMP
+      WHERE "CHAVE" = 'link_painel_torre'
+        AND COALESCE(NULLIF(TRIM("TENANT_ID"::text), ''), 'default') = 'default'
+        AND (
+          TRIM(COALESCE("VALOR", '')) = ''
+          OR LOWER(TRIM("VALOR")) LIKE '%localhost%'
+          OR LOWER(TRIM("VALOR")) LIKE '%127.0.0.1%'
+          OR LOWER(TRIM("VALOR")) LIKE '%trycloudflare.com%'
+          OR LOWER(TRIM("VALOR")) LIKE '%ngrok%'
+        )`
+  );
   schemaPronto = true;
 }
 
@@ -202,9 +230,73 @@ function validarPedido(body) {
   return { nome, documento, contato, email, telefone, ddi, pais, idioma, login, senha };
 }
 
-function textoAviso(idioma, evento, { empresa, login, motivo }) {
+function hostLocalOuTunel(url) {
+  const s = String(url || '').trim();
+  if (!s) return true;
+  try {
+    const host = new URL(s.includes('://') ? s : `https://${s}`).hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
+    // Túnel efêmero — não serve como endereço permanente do painel
+    if (host.endsWith('.trycloudflare.com') || host.endsWith('.ngrok-free.app') || host.endsWith('.ngrok.io')) {
+      return true;
+    }
+    return false;
+  } catch (_) {
+    return /localhost|127\.0\.0\.1|trycloudflare\.com|ngrok/i.test(s);
+  }
+}
+
+/**
+ * URL do painel na mensagem de liberação (nunca localhost/túnel se houver alternativa).
+ * Ordem: link_painel_torre → PUBLIC_URL/APP_URL → origem de link_app_motorista.
+ */
+async function resolverUrlAcessoPainel(pool) {
+  const tid = process.env.DEFAULT_TENANT_ID || 'default';
+  const lerChave = async (chave) => {
+    try {
+      const r = await pool.query(
+        `SELECT "VALOR" FROM "CONFIGURACAO"
+          WHERE "CHAVE" = $2 AND TRIM(COALESCE("TENANT_ID"::text, '')) = $1
+          LIMIT 1`,
+        [tid, chave]
+      );
+      const row = r.rows && r.rows[0];
+      return String((row && (row.VALOR != null ? row.VALOR : row.valor)) || '').trim();
+    } catch (_) {
+      return '';
+    }
+  };
+
+  const painel = await lerChave('link_painel_torre');
+  if (painel && !hostLocalOuTunel(painel)) {
+    try {
+      return new URL(painel.includes('://') ? painel : `https://${painel}`).origin;
+    } catch (_) {
+      return painel.replace(/\/$/, '');
+    }
+  }
+
+  const fromEnv = String(process.env.PUBLIC_URL || process.env.APP_URL || '')
+    .trim()
+    .replace(/\/$/, '');
+  if (fromEnv && !hostLocalOuTunel(fromEnv)) return fromEnv;
+
+  const appMot = await lerChave('link_app_motorista');
+  if (appMot && !hostLocalOuTunel(appMot)) {
+    try {
+      return new URL(appMot.includes('://') ? appMot : `https://${appMot}`).origin;
+    } catch (_) {
+      /* segue */
+    }
+  }
+
+  // Sem URL pública confiável: não inventa localhost no WhatsApp
+  return '';
+}
+
+function textoAviso(idioma, evento, { empresa, login, motivo, urlPainel }) {
   const es = idioma === 'es-PY';
-  const url = process.env.PUBLIC_URL || 'http://localhost:8083';
+  const url = String(urlPainel || '').trim().replace(/\/$/, '');
   const nome = String(empresa || '').trim();
   const user = String(login || '').trim();
   if (evento === 'recebido') {
@@ -213,9 +305,14 @@ function textoAviso(idioma, evento, { empresa, login, motivo }) {
       : `Atlas Cargo: recebemos o pedido de acesso de ${nome}. Aguarde a liberação. O usuário escolhido é ${user}.`;
   }
   if (evento === 'liberado') {
+    if (url) {
+      return es
+        ? `Atlas Cargo: el acceso de ${nome} fue liberado. Entre en ${url} con el usuario ${user}.`
+        : `Atlas Cargo: o acesso de ${nome} foi liberado. Entre em ${url} com o usuário ${user}.`;
+    }
     return es
-      ? `Atlas Cargo: el acceso de ${nome} fue liberado. Entre en ${url} con el usuario ${user}.`
-      : `Atlas Cargo: o acesso de ${nome} foi liberado. Entre em ${url} com o usuário ${user}.`;
+      ? `Atlas Cargo: el acceso de ${nome} fue liberado. Entre en el panel Atlas Cargo con el usuario ${user}.`
+      : `Atlas Cargo: o acesso de ${nome} foi liberado. Entre no painel Atlas Cargo com o usuário ${user}.`;
   }
   const extra = motivo ? ` Motivo: ${String(motivo).trim()}` : '';
   return es
@@ -276,10 +373,12 @@ async function avisarPedido(pool, row, evento, motivo) {
     await registrarAviso(pool, id, 'SEM_NUMERO', 'Pedido sem celular.');
     return { status: 'SEM_NUMERO' };
   }
+  const urlPainel = evento === 'liberado' ? await resolverUrlAcessoPainel(pool) : '';
   const corpo = textoAviso(idioma, evento, {
     empresa: row.NM_EMPRESA || row.nm_empresa,
     login: row.SGUSUARIO || row.sgusuario,
     motivo,
+    urlPainel,
   });
   try {
     const r = await enviarUmaMensagemSwitchDigital(pool, null, {

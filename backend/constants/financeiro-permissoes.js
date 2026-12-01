@@ -59,6 +59,7 @@ const ROTA_PERMISSOES = Object.freeze({
   'GET /contratos/:id': ['FIN_CONSULTAR', 'FIN_CONTRATO_CONSULTAR'],
   'POST /contratos': ['FIN_CONTRATO_VERSIONAR', 'FIN_CONTRATO_CRIAR'],
   'GET /cobrancas': ['FIN_CONSULTAR', 'FIN_COBRANCA_CONSULTAR'],
+  'GET /cobrancas/decisoes': ['FIN_CONSULTAR', 'FIN_COBRANCA_CONSULTAR', 'FIN_CONSULTAR_RELATORIOS'],
   'GET /cobrancas/:id': ['FIN_CONSULTAR', 'FIN_COBRANCA_CONSULTAR'],
   'POST /cobrancas/:id/baixa': ['FIN_COBRANCA_BAIXAR'],
   'POST /cobrancas/:id/whatsapp-pix': ['FIN_COBRANCA_WHATSAPP'],

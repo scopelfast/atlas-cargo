@@ -257,10 +257,30 @@ router.get(
         status: req.query.status,
         modalidade: req.query.modalidade,
         idConvocacao: req.query.idConvocacao,
+        idViagem: req.query.idViagem,
         q: req.query.q,
         limit: req.query.limit,
       });
       res.json({ success: true, cobrancas: rows });
+    } catch (e) {
+      handleErr(res, e);
+    }
+  }
+);
+
+/** Log cobrou / não cobrou / erro (confirmação de conexão). Antes de /cobrancas/:id. */
+router.get(
+  '/cobrancas/decisoes',
+  requireFinPerm('FIN_CONSULTAR', 'FIN_COBRANCA_CONSULTAR', 'FIN_CONSULTAR_RELATORIOS'),
+  async (req, res) => {
+    try {
+      const rows = await fin.listarDecisoesCobranca(tid(req), {
+        resultado: req.query.resultado,
+        idConvocacao: req.query.idConvocacao,
+        idViagem: req.query.idViagem,
+        limit: req.query.limit,
+      });
+      res.json({ success: true, decisoes: rows });
     } catch (e) {
       handleErr(res, e);
     }
@@ -310,7 +330,24 @@ router.post(
           acrescimoReais: body.acrescimoReais != null ? body.acrescimoReais : body.acrescimo_reais,
         }
       );
-      res.json({ success: true, cobranca: cob });
+      let whatsappControle = null;
+      try {
+        const finWa = require('../services/financeiro-whatsapp.service');
+        whatsappControle = await finWa.processarWhatsappNaBaixa({
+          cobranca: cob,
+          usuario,
+          ip: fin.ipDe(req),
+          req,
+        });
+      } catch (waErr) {
+        console.warn('[atlas-pay] WhatsApp na baixa (controle):', waErr && waErr.message);
+        whatsappControle = {
+          status: 'ERRO',
+          avisoGestor:
+            'Baixa registrada. Falha ao avaliar/enviar WhatsApp — verifique Configurações → Switch / WhatsApp.',
+        };
+      }
+      res.json({ success: true, cobranca: cob, whatsappControle });
     } catch (e) {
       handleErr(res, e);
     }
@@ -534,7 +571,24 @@ router.post(
         ipReq(req),
         confirmacao
       );
-      res.status(out.idempotente ? 200 : 201).json({ success: true, ...out });
+      let whatsappControle = null;
+      if (!out.idempotente && out.cobranca) {
+        try {
+          const finWa = require('../services/financeiro-whatsapp.service');
+          whatsappControle = await finWa.processarPixNoGerarUso({
+            cobranca: out.cobranca,
+            usuario: loginReq(req),
+            ip: ipReq(req),
+            req,
+          });
+        } catch (waErr) {
+          whatsappControle = {
+            status: 'ERRO',
+            avisoGestor: (waErr && waErr.message) || 'Falha no WhatsApp pós-gerar uso',
+          };
+        }
+      }
+      res.status(out.idempotente ? 200 : 201).json({ success: true, ...out, whatsappControle });
     } catch (e) {
       handleErr(res, e);
     }

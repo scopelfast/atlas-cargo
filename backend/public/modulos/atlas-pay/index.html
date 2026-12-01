@@ -189,6 +189,304 @@
       flex: 1 1 280px;
       margin-bottom: 0;
       min-width: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px 14px;
+      align-items: end;
+    }
+    .atlas-pay-container .ap-help-fold {
+      margin: 10px 0 12px;
+      border: 1px solid var(--border, #e2e8f0);
+      border-radius: 8px;
+      background: #f8fafc;
+      overflow: hidden;
+    }
+    .atlas-pay-container .ap-help-fold > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+    }
+    .atlas-pay-container .ap-help-fold > summary::-webkit-details-marker { display: none; }
+    .atlas-pay-container .ap-help-fold > summary::after {
+      content: '';
+      margin-left: auto;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid #64748b;
+    }
+    .atlas-pay-container .ap-help-fold[open] > summary::after {
+      transform: rotate(180deg);
+    }
+    .atlas-pay-container .ap-help-fold .atlas-pay-info {
+      margin: 0;
+      padding: 0 12px 10px;
+      border-top: 1px solid var(--border, #e2e8f0);
+      padding-top: 8px;
+    }
+    #cobrancasGrid.grid-container,
+    #decisoesGrid.grid-container {
+      overflow-x: auto;
+      overflow-y: auto;
+      max-height: min(62vh, 560px);
+    }
+    #cobrancasGrid .grid-table {
+      min-width: 980px;
+      table-layout: fixed;
+      width: 100%;
+    }
+    #cobrancasGrid .grid-table th,
+    #cobrancasGrid .grid-table td {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      vertical-align: middle;
+    }
+    #decisoesGrid .ap-dec-table {
+      min-width: 900px;
+      table-layout: fixed;
+      width: 100%;
+    }
+    #decisoesGrid .ap-dec-table th,
+    #decisoesGrid .ap-dec-table td {
+      padding: 10px 12px;
+      font-size: 13px;
+      vertical-align: middle;
+    }
+    #decisoesGrid .ap-td-nowrap {
+      white-space: nowrap;
+    }
+    #decisoesGrid .ap-dec-table th:nth-child(1),
+    #decisoesGrid .ap-dec-table td:nth-child(1) { width: 138px; } /* Quando */
+    #decisoesGrid .ap-dec-table th:nth-child(2),
+    #decisoesGrid .ap-dec-table td:nth-child(2) { width: 110px; } /* Resultado */
+    #decisoesGrid .ap-dec-table th:nth-child(3),
+    #decisoesGrid .ap-dec-table td:nth-child(3) { width: 88px; } /* Cobrança */
+    #decisoesGrid .ap-dec-table th:nth-child(4),
+    #decisoesGrid .ap-dec-table td:nth-child(4) { width: 72px; } /* Viagem */
+    #decisoesGrid .ap-dec-table th:nth-child(5),
+    #decisoesGrid .ap-dec-table td:nth-child(5) { width: 72px; } /* Conv */
+    #decisoesGrid .ap-dec-table th:nth-child(6),
+    #decisoesGrid .ap-dec-table td:nth-child(6) { width: 100px; } /* Valor */
+    #decisoesGrid .ap-dec-table th:nth-child(7),
+    #decisoesGrid .ap-dec-table td:nth-child(7) { width: auto; } /* Motivo */
+    #decisoesGrid .ap-dec-table th:nth-child(8),
+    #decisoesGrid .ap-dec-table td:nth-child(8) { width: 88px; } /* Usuário */
+    .atlas-pay-container .ap-cell-clip {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+    .atlas-pay-container .ap-panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      margin: 0 0 10px;
+    }
+    .atlas-pay-container .ap-panel-head .form-panel-titulo {
+      margin: 0;
+    }
+    .atlas-pay-container .ap-grid-count {
+      display: flex;
+      align-items: center;
+      margin: 0;
+      padding: 0;
+      min-height: 0;
+    }
+    .atlas-pay-container .ap-grid-count > span {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: #475569;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+    }
+    html[data-theme="dark"] .atlas-pay-container .ap-grid-count > span {
+      color: #cbd5e1;
+      background: #1e293b;
+      border-color: #334155;
+    }
+    /* Dash / resumo: valores e Abrir no limite direito; resto bem distribuído */
+    .atlas-pay-container .ap-dash-table {
+      width: 100%;
+      table-layout: fixed;
+    }
+    .atlas-pay-container .ap-dash-table th.ap-col-nome,
+    .atlas-pay-container .ap-dash-table td.ap-col-nome {
+      width: auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .atlas-pay-container .ap-dash-table th.ap-col-val,
+    .atlas-pay-container .ap-dash-table td.ap-col-val {
+      width: 14%;
+      min-width: 110px;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .atlas-pay-container .ap-dash-table th.ap-col-qtd,
+    .atlas-pay-container .ap-dash-table td.ap-col-qtd {
+      width: 10%;
+      min-width: 72px;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .atlas-pay-container .ap-dash-table th.ap-col-rank,
+    .atlas-pay-container .ap-dash-table td.ap-col-rank {
+      width: 48px;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .atlas-pay-container .ap-dash-table th.ap-col-acao,
+    .atlas-pay-container .ap-dash-table td.ap-col-acao {
+      width: 96px;
+      min-width: 96px;
+      max-width: 96px;
+      text-align: right;
+      white-space: nowrap;
+      padding-left: 8px;
+      padding-right: 12px;
+    }
+    .atlas-pay-container .ap-dash-table td.ap-col-acao .btn-filtro {
+      margin: 0;
+      float: none;
+    }
+    /* Resumo conexão / quem deve: tenant ~38%, métricas espalhadas, Abrir na borda */
+    #apResumoConexao .ap-dash-table,
+    #apResumoDevedores .ap-dash-table {
+      table-layout: fixed;
+      width: 100%;
+    }
+    #apResumoConexao .ap-dash-table col.ap-col-nome,
+    #apResumoDevedores .ap-dash-table col.ap-col-nome { width: 38%; }
+    #apResumoConexao .ap-dash-table col.ap-col-qtd,
+    #apResumoDevedores .ap-dash-table col.ap-col-qtd { width: 12%; }
+    #apResumoConexao .ap-dash-table col.ap-col-val,
+    #apResumoDevedores .ap-dash-table col.ap-col-val { width: 18%; }
+    #apResumoConexao .ap-dash-table col.ap-col-acao,
+    #apResumoDevedores .ap-dash-table col.ap-col-acao { width: 96px; }
+    #apResumoConexao .ap-dash-table th.ap-col-nome,
+    #apResumoConexao .ap-dash-table td.ap-col-nome,
+    #apResumoDevedores .ap-dash-table th.ap-col-nome,
+    #apResumoDevedores .ap-dash-table td.ap-col-nome {
+      width: 38%;
+    }
+    #apResumoConexao .ap-dash-table th.ap-col-qtd,
+    #apResumoConexao .ap-dash-table td.ap-col-qtd,
+    #apResumoDevedores .ap-dash-table th.ap-col-qtd,
+    #apResumoDevedores .ap-dash-table td.ap-col-qtd {
+      width: 12%;
+      text-align: right;
+    }
+    #apResumoConexao .ap-dash-table th.ap-col-val,
+    #apResumoConexao .ap-dash-table td.ap-col-val,
+    #apResumoDevedores .ap-dash-table th.ap-col-val,
+    #apResumoDevedores .ap-dash-table td.ap-col-val {
+      width: 18%;
+      text-align: right;
+    }
+    #apResumoConexao .ap-dash-table th.ap-col-acao,
+    #apResumoConexao .ap-dash-table td.ap-col-acao,
+    #apResumoDevedores .ap-dash-table th.ap-col-acao,
+    #apResumoDevedores .ap-dash-table td.ap-col-acao {
+      width: 96px;
+      text-align: right;
+    }
+    /* Top motoristas: # | Motorista | Pago | Aberto | Qtd (Qtd na borda direita) */
+    #apDashAtlasTopMot .ap-dash-table--topmot,
+    #apDashMeuTopMot .ap-dash-table--topmot {
+      table-layout: fixed;
+      width: 100%;
+    }
+    #apDashAtlasTopMot .ap-dash-table--topmot col.ap-col-rank,
+    #apDashMeuTopMot .ap-dash-table--topmot col.ap-col-rank { width: 56px; }
+    #apDashAtlasTopMot .ap-dash-table--topmot col.ap-col-nome,
+    #apDashMeuTopMot .ap-dash-table--topmot col.ap-col-nome { width: 42%; }
+    #apDashAtlasTopMot .ap-dash-table--topmot col.ap-col-val,
+    #apDashMeuTopMot .ap-dash-table--topmot col.ap-col-val { width: 18%; }
+    #apDashAtlasTopMot .ap-dash-table--topmot col.ap-col-qtd,
+    #apDashMeuTopMot .ap-dash-table--topmot col.ap-col-qtd { width: 10%; }
+    #apDashAtlasTopMot .ap-dash-table--topmot th.ap-col-rank,
+    #apDashAtlasTopMot .ap-dash-table--topmot td.ap-col-rank,
+    #apDashMeuTopMot .ap-dash-table--topmot th.ap-col-rank,
+    #apDashMeuTopMot .ap-dash-table--topmot td.ap-col-rank {
+      width: 56px;
+      text-align: right;
+    }
+    #apDashAtlasTopMot .ap-dash-table--topmot th.ap-col-nome,
+    #apDashAtlasTopMot .ap-dash-table--topmot td.ap-col-nome,
+    #apDashMeuTopMot .ap-dash-table--topmot th.ap-col-nome,
+    #apDashMeuTopMot .ap-dash-table--topmot td.ap-col-nome {
+      width: 42%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #apDashAtlasTopMot .ap-dash-table--topmot th.ap-col-val,
+    #apDashAtlasTopMot .ap-dash-table--topmot td.ap-col-val,
+    #apDashMeuTopMot .ap-dash-table--topmot th.ap-col-val,
+    #apDashMeuTopMot .ap-dash-table--topmot td.ap-col-val {
+      width: 18%;
+      text-align: right;
+      white-space: nowrap;
+    }
+    #apDashAtlasTopMot .ap-dash-table--topmot th.ap-col-qtd,
+    #apDashAtlasTopMot .ap-dash-table--topmot td.ap-col-qtd,
+    #apDashMeuTopMot .ap-dash-table--topmot th.ap-col-qtd,
+    #apDashMeuTopMot .ap-dash-table--topmot td.ap-col-qtd {
+      width: 10%;
+      min-width: 64px;
+      text-align: right;
+      white-space: nowrap;
+      padding-right: 16px;
+    }
+    /* Histórico de versões (contratos) */
+    #contratosGrid.grid-container {
+      overflow-x: auto;
+      max-height: min(62vh, 560px);
+    }
+    #contratosGrid .grid-table {
+      table-layout: fixed;
+      width: 100%;
+      min-width: 860px;
+    }
+    #contratosGrid .grid-table th,
+    #contratosGrid .grid-table td {
+      vertical-align: middle;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #contratosGrid .ap-resumo-comp {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+      margin: 0;
+    }
+    #contratosGrid .grid-actions,
+    #contratosGrid .grid-actions-header {
+      width: 72px;
+      min-width: 72px;
+      max-width: 72px;
+      text-align: right;
+      padding-right: 12px;
     }
     .atlas-pay-container .ap-tenant-topo-grid--sem-tenant {
       grid-template-columns: 1fr;
@@ -592,7 +890,7 @@
       gap: 8px;
       margin: 12px 0;
     }
-    .ap-fech-kpi-mini .ap-cob-field span { font-size: 15px; }
+    .ap-fech-kpi-mini .ap-cob-field > span { font-size: 15px; }
     .ap-fech-sec { margin-top: 14px; }
     .ap-fech-sec h4 {
       margin: 0 0 8px;
@@ -769,7 +1067,7 @@
       color: #64748b;
       margin-bottom: 4px;
     }
-    .ap-cob-field span { font-weight: 600; color: #0f172a; word-break: break-word; }
+    .ap-cob-field > span { font-weight: 600; color: #0f172a; word-break: break-word; }
     .ap-modal-actions {
       display: flex;
       flex-wrap: wrap;
@@ -874,6 +1172,16 @@
       color: #e2e8f0;
     }
     html[data-theme="dark"] .ap-cob-chip .ap-cob-chip-val { color: #f8fafc; }
+    html[data-theme="dark"] .atlas-pay-container .ap-help-fold {
+      background: #0f172a;
+      border-color: #334155;
+    }
+    html[data-theme="dark"] .atlas-pay-container .ap-help-fold > summary {
+      color: #cbd5e1;
+    }
+    html[data-theme="dark"] .atlas-pay-container .ap-help-fold .atlas-pay-info {
+      border-top-color: #334155;
+    }
     html[data-theme="dark"] .ap-badge-mod-a { background: #0c4a6e; color: #bae6fd; }
     html[data-theme="dark"] .ap-badge-mod-b { background: #064e3b; color: #a7f3d0; }
     .ap-painel-b.ap-painel-readonly {
@@ -1251,7 +1559,7 @@
       border-color: #334155 !important;
     }
     html[data-theme="dark"] .atlas-pay-container .ap-fech-resumo-item strong { color: #94a3b8 !important; }
-    html[data-theme="dark"] .atlas-pay-container .ap-fech-resumo-item span { color: #e2e8f0 !important; }
+    html[data-theme="dark"] .atlas-pay-container .ap-fech-resumo-item > span { color: #e2e8f0 !important; }
     html[data-theme="dark"] .atlas-pay-container .ap-fech-breakdown {
       background: #0f172a !important;
       border-color: #334155 !important;
@@ -1427,8 +1735,12 @@
     html[data-theme="dark"] .ap-modal-panel {
       background: #1e293b !important;
       border: 1px solid #334155;
+      color: #e2e8f0;
     }
-    html[data-theme="dark"] .ap-modal-header { border-bottom-color: #334155 !important; }
+    html[data-theme="dark"] .ap-modal-header {
+      background: #1e293b !important;
+      border-bottom-color: #334155 !important;
+    }
     html[data-theme="dark"] .ap-modal-header h3 { color: #e2e8f0 !important; }
     html[data-theme="dark"] .ap-modal-close {
       background: #334155 !important;
@@ -1440,7 +1752,84 @@
       border-color: #334155 !important;
     }
     html[data-theme="dark"] .ap-cob-field strong { color: #94a3b8 !important; }
-    html[data-theme="dark"] .ap-cob-field span { color: #e2e8f0 !important; }
+    html[data-theme="dark"] .ap-cob-field > span { color: #e2e8f0 !important; }
+    /* Badges: NÃO herdar a cor clara do span pai (senão Ligada/Desligada some) */
+    html[data-theme="dark"] .ap-badge.aberta { background: #7c2d12 !important; color: #fed7aa !important; }
+    html[data-theme="dark"] .ap-badge.paga,
+    html[data-theme="dark"] .ap-badge.on,
+    html[data-theme="dark"] .ap-badge.aprovado,
+    html[data-theme="dark"] .ap-badge.cobrado,
+    html[data-theme="dark"] .ap-badge.perfil_conceder,
+    html[data-theme="dark"] .ap-badge.perm_conceder,
+    html[data-theme="dark"] .ap-badge.bootstrap_admin {
+      background: #064e3b !important;
+      color: #a7f3d0 !important;
+    }
+    html[data-theme="dark"] .ap-badge.cancelada,
+    html[data-theme="dark"] .ap-badge.off,
+    html[data-theme="dark"] .ap-badge.rascunho {
+      background: #334155 !important;
+      color: #e2e8f0 !important;
+    }
+    html[data-theme="dark"] .ap-badge.warn,
+    html[data-theme="dark"] .ap-badge.com_excecoes,
+    html[data-theme="dark"] .ap-badge.alerta {
+      background: #78350f !important;
+      color: #fde68a !important;
+    }
+    html[data-theme="dark"] .ap-badge.aguardando_aprovacao {
+      background: #0c4a6e !important;
+      color: #bae6fd !important;
+    }
+    html[data-theme="dark"] .ap-badge.negado,
+    html[data-theme="dark"] .ap-badge.perfil_revogar,
+    html[data-theme="dark"] .ap-badge.perm_revogar {
+      background: #7f1d1d !important;
+      color: #fecaca !important;
+    }
+    html[data-theme="dark"] .ap-cob-field .ap-badge.on,
+    html[data-theme="dark"] .ap-fech-resumo-item .ap-badge.on,
+    html[data-theme="dark"] .ap-modal .ap-badge.on,
+    html[data-theme="dark"] .ap-cob-field .ap-badge.paga,
+    html[data-theme="dark"] .ap-modal .ap-badge.paga {
+      background: #064e3b !important;
+      color: #a7f3d0 !important;
+    }
+    html[data-theme="dark"] .ap-cob-field .ap-badge.off,
+    html[data-theme="dark"] .ap-fech-resumo-item .ap-badge.off,
+    html[data-theme="dark"] .ap-modal .ap-badge.off,
+    html[data-theme="dark"] .ap-cob-field .ap-badge.rascunho,
+    html[data-theme="dark"] .ap-modal .ap-badge.rascunho {
+      background: #334155 !important;
+      color: #e2e8f0 !important;
+    }
+    html[data-theme="dark"] .ap-cob-field .ap-badge.aberta,
+    html[data-theme="dark"] .ap-modal .ap-badge.aberta {
+      background: #7c2d12 !important;
+      color: #fed7aa !important;
+    }
+    html[data-theme="dark"] .ap-cob-field .ap-badge.warn,
+    html[data-theme="dark"] .ap-modal .ap-badge.warn {
+      background: #78350f !important;
+      color: #fde68a !important;
+    }
+    html[data-theme="dark"] .ap-modal .ap-fech-bd-fixo,
+    html[data-theme="dark"] .atlas-pay-container .ap-fech-bd-fixo {
+      color: #cbd5e1 !important;
+    }
+    html[data-theme="dark"] .ap-modal .ap-fech-bd-fixo strong,
+    html[data-theme="dark"] .ap-modal .ap-fech-bd-muted,
+    html[data-theme="dark"] .ap-modal .ap-fech-micro-hint,
+    html[data-theme="dark"] .ap-modal .ap-fech-tabela-uso {
+      color: #94a3b8 !important;
+    }
+    html[data-theme="dark"] .ap-modal .ap-fech-breakdown {
+      background: #0f172a !important;
+      border-color: #334155 !important;
+    }
+    html[data-theme="dark"] .ap-modal .ap-fech-sec h4 {
+      color: #94a3b8 !important;
+    }
     html[data-theme="dark"] .ap-modal-actions { border-top-color: #334155 !important; }
     html[data-theme="dark"] tr.ap-row-sel td { background: #064e3b !important; }
     html[data-theme="dark"] .atlas-pay-container .ap-quem-card,
@@ -1490,6 +1879,7 @@
       <button type="button" class="tab-btn" data-tab="contrato"><i class="bx bx-file"></i> <span>Contratos</span></button>
       <button type="button" class="tab-btn" data-tab="fechamento"><i class="bx bx-calendar-check"></i> <span id="apTabFechLabel">Fatura de uso</span></button>
       <button type="button" class="tab-btn" data-tab="cobrancas"><i class="bx bx-receipt"></i> <span>Cobranças</span></button>
+      <button type="button" class="tab-btn" data-tab="decisoes"><i class="bx bx-list-check"></i> <span>Log cobrança</span></button>
       <button type="button" class="tab-btn" data-tab="permissoes" id="tabBtnPermissoes" style="display:none"><i class="bx bx-shield-quarter"></i> <span>Permissões</span></button>
     </div>
 
@@ -1605,6 +1995,11 @@
               <option value="BLOQUEIO">Bloquear operações novas</option>
             </select>
           </div>
+          <div id="cfgDiasBloqueioWrap">
+            <label for="cfgDiasBloqueio">Dias após vencimento para bloquear</label>
+            <input type="number" id="cfgDiasBloqueio" class="form-control" min="0" max="3650" step="1" value="3">
+            <div class="hint">Carência: atraso ≥ N dias → bloqueio. 0 = bloqueia ao vencer. Na carência: alerta + WhatsApp (motorista, tenant, suporte).</div>
+          </div>
           <div id="cfgDhInicioWrap" style="display:none">
             <label for="cfgDhInicio">Início da vigência (America/Sao_Paulo)</label>
             <input type="date" id="cfgDhInicio" class="form-control" />
@@ -1649,13 +2044,14 @@
 
       <div class="filtros-box">
         <h2 class="form-panel-titulo" style="margin:0"><i class="bx bx-grid-alt" aria-hidden="true"></i> Histórico de versões</h2>
-        <p class="atlas-pay-info" style="margin-top:10px;margin-bottom:12px">
-          Cada linha: <strong>A · Conexão</strong> = deste tenant; <strong>B · Uso</strong> = tabela Atlas (default).
-          Editar abre o detalhe completo.
-        </p>
-        <div id="contratosGridCount" style="padding: 10px 0; color: #666; font-size: 14px; font-weight: 500;">
-          <span id="contratosGridCountText">0 registro(s) encontrado(s)</span>
-        </div>
+        <details class="ap-help-fold">
+          <summary><i class="bx bx-info-circle"></i> Legenda (abrir se precisar)</summary>
+          <p class="atlas-pay-info">
+            <strong>A · Conexão</strong> = deste tenant; <strong>B · Uso</strong> = tabela Atlas (default).
+            Lápis à direita abre o detalhe. Hover nas células mostra o texto completo.
+          </p>
+        </details>
+        <div id="contratosGridCount" class="ap-grid-count"><span id="contratosGridCountText">0 registros</span></div>
         <div id="contratosGrid" class="grid-container"><p class="empty">Carregando…</p></div>
       </div>
     </div>
@@ -1690,9 +2086,7 @@
         <p class="atlas-pay-info" id="apFechGridHint" style="margin-top:10px;margin-bottom:12px">
           Abra o mês para ver o detalhe do que a Atlas cobrou (somente leitura).
         </p>
-        <div id="fechamentosGridCount" style="padding: 10px 0; color: #666; font-size: 14px; font-weight: 500;">
-          <span id="fechamentosGridCountText">0 registro(s) encontrado(s)</span>
-        </div>
+        <div id="fechamentosGridCount" class="ap-grid-count"><span id="fechamentosGridCountText">0 registros</span></div>
         <div id="fechamentosGrid" class="grid-container"><p class="empty">Carregando…</p></div>
       </div>
     </div>
@@ -1724,7 +2118,7 @@
                 </div>
                 <div>
                   <label for="filQ">Busca</label>
-                  <input id="filQ" class="form-control" placeholder="ID, viagem, convocação, cadastro" />
+                  <input id="filQ" class="form-control" placeholder="ID, viagem, motorista, tenant…" />
                 </div>
               </div>
               <div class="filtros-actions">
@@ -1736,17 +2130,72 @@
         </div>
       </div>
       <div class="filtros-box">
-        <h2 class="form-panel-titulo" style="margin:0"><i class="bx bx-grid-alt" aria-hidden="true"></i> Cobranças</h2>
-        <p class="atlas-pay-info" style="margin-top:10px;margin-bottom:10px">
-          <strong>A · Conexão</strong> = motorista paga o <em>tenant selecionado</em> (agenciador da viagem).
-          <strong>B · Uso</strong> = o tenant selecionado paga a Atlas (default).
-          Filtro inicial: <strong>Aberta</strong>. Não confundir com a instalação padrão do login.
-        </p>
-        <div id="cobResumoModalidade" class="ap-cob-resumo" aria-live="polite"></div>
-        <div id="cobrancasGridCount" style="padding: 10px 0; color: #666; font-size: 14px; font-weight: 500;">
-          <span id="cobrancasGridCountText">0 registro(s) encontrado(s)</span>
+        <div class="ap-panel-head">
+          <h2 class="form-panel-titulo" style="margin:0"><i class="bx bx-grid-alt" aria-hidden="true"></i> Cobranças</h2>
+          <div id="cobrancasGridCount" class="ap-grid-count"><span id="cobrancasGridCountText">0 registros</span></div>
         </div>
+        <details class="ap-help-fold">
+          <summary><i class="bx bx-info-circle"></i> Legenda e dicas (abrir se precisar)</summary>
+          <p class="atlas-pay-info">
+            <strong>A · Conexão</strong> = motorista → agenciador (tenant selecionado).
+            <strong>B · Uso</strong> = agenciador → Atlas (<code>default</code>).
+            Filtro inicial: <strong>Aberta</strong>.
+            PIX/avisos: <strong>Configurações → Atlas Pay</strong> (canal Switch na aba Switch).
+            Passe o mouse no pagador para ver o nome completo.
+          </p>
+        </details>
+        <div id="cobResumoModalidade" class="ap-cob-resumo" aria-live="polite"></div>
         <div id="cobrancasGrid" class="grid-container"><p class="empty">Carregando…</p></div>
+      </div>
+    </div>
+
+    <div id="tab-decisoes" class="tab-content">
+      <div class="filtros-box ap-tenant-topo">
+        <div class="ap-tenant-topo-grid">
+          <div id="apAgenteHostDecisoes" class="ap-tenant-slot"></div>
+          <div class="ap-tenant-topo-main">
+            <h3><i class="bx bx-filter-alt"></i> Filtros</h3>
+            <form id="formFiltrosDec" class="ap-cob-toolbar" onsubmit="return false;">
+              <div class="filtros-grid">
+                <div>
+                  <label for="filDecResultado">Resultado</label>
+                  <select id="filDecResultado" class="form-control">
+                    <option value="">Todos</option>
+                    <option value="GEROU">Cobrou (GEROU)</option>
+                    <option value="NAO_GEROU">Não cobrou</option>
+                    <option value="ERRO">Erro</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="filDecConv">Convocação</label>
+                  <input id="filDecConv" class="form-control" placeholder="ID convocação" />
+                </div>
+                <div>
+                  <label for="filDecViagem">Viagem</label>
+                  <input id="filDecViagem" class="form-control" placeholder="ID viagem" />
+                </div>
+              </div>
+              <div class="filtros-actions">
+                <button type="button" class="btn-filtro btn-filtro-limpar" id="btnLimparDec"><i class="bx bx-x"></i> Limpar</button>
+                <button type="submit" class="btn-filtro btn-filtro-aplicar" id="btnFiltrarDec"><i class="bx bx-search"></i> Filtrar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      <div class="filtros-box">
+        <div class="ap-panel-head">
+          <h2 class="form-panel-titulo" style="margin:0"><i class="bx bx-list-check" aria-hidden="true"></i> Log de decisão de cobrança</h2>
+          <div id="decisoesGridCount" class="ap-grid-count"><span id="decisoesGridCountText">0 registros</span></div>
+        </div>
+        <details class="ap-help-fold">
+          <summary><i class="bx bx-info-circle"></i> O que é este log (abrir se precisar)</summary>
+          <p class="atlas-pay-info">
+            Na confirmação da torre: <strong>cobrou</strong>, <strong>não cobrou</strong> ou <strong>erro</strong>.
+            Motivo/detalhe completo aparece ao passar o mouse na célula.
+          </p>
+        </details>
+        <div id="decisoesGrid" class="grid-container estatisticas-table-wrap"><p class="empty">Carregando…</p></div>
       </div>
     </div>
 
@@ -1850,16 +2299,12 @@
           <button type="button" class="btn-filtro btn-filtro-limpar" id="btnLimparPerm"><i class="bx bx-x"></i> Limpar</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnFiltrarPerm"><i class="bx bx-search"></i> Filtrar</button>
         </div>
-        <div id="permUsersGridCount" style="padding: 10px 0; color: #666; font-size: 14px; font-weight: 500;">
-          <span id="permUsersGridCountText">0 registro(s) encontrado(s)</span>
-        </div>
+        <div id="permUsersGridCount" class="ap-grid-count"><span id="permUsersGridCountText">0 registros</span></div>
         <div id="permUsersGrid" class="grid-container"><p class="empty">Carregando…</p></div>
       </div>
       <div class="filtros-box" id="apPermAuditBox">
         <h2 class="form-panel-titulo" style="margin:0"><i class="bx bx-grid-alt" aria-hidden="true"></i> Histórico recente</h2>
-        <div id="permAuditGridCount" style="padding: 10px 0; color: #666; font-size: 14px; font-weight: 500;">
-          <span id="permAuditGridCountText">0 registro(s) encontrado(s)</span>
-        </div>
+        <div id="permAuditGridCount" class="ap-grid-count"><span id="permAuditGridCountText">0 registros</span></div>
         <div id="permAuditGrid" class="grid-container"><p class="empty">Carregando…</p></div>
       </div>
     </div>
@@ -1976,6 +2421,6 @@
     </div>
   <script src="/js/utils.js"></script>
   <script src="/js/grid-editor.js"></script>
-  <script src="js/script.js?v=20261128prePix2"></script>
+  <script src="js/script.js?v=20261130gridCount2"></script>
 </body>
 </html>

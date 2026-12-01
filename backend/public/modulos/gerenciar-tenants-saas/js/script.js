@@ -933,16 +933,28 @@
     var mx = valorCampo('newClienteMaxAssentos');
     var mxs = valorCampo('newClienteMaxSessoes');
     var em = valorCampo('newClienteEmp');
+    var email = valorCampo('newClienteEmail');
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { error: 'E-mail inválido. Informe um e-mail com @ (ou deixe em branco).' };
+    }
+    var cdempresa = null;
+    if (em) {
+      var ce = parseInt(em, 10);
+      if (!Number.isFinite(ce)) {
+        return { error: 'CD empresa inválido. Deixe em branco se não houver vínculo.' };
+      }
+      cdempresa = ce;
+    }
     var payload = {
       nm_cliente: valorCampo('newClienteNm'),
       cd_plano: parseInt(valorCampo('newClientePlano') || '1', 10),
       documento: valorCampo('newClienteDoc').replace(/\D/g, ''),
       sgpais: valorCampo('newClientePais'),
       nm_contato: valorCampo('newClienteContato'),
-      email: valorCampo('newClienteEmail'),
+      email: email,
       ddi: valorCampo('newClienteDdi').replace(/\D/g, ''),
       telefone: valorCampo('newClienteFone').replace(/\D/g, ''),
-      cdempresa: em ? parseInt(em, 10) : null,
+      cdempresa: cdempresa,
     };
     if (mx === '') payload.max_assentos_usuarios_ovr = '';
     else {
