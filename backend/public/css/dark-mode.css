@@ -1891,6 +1891,20 @@ body[data-theme="dark"] .sidebar .menu-item[data-programa="gerenciar-cadastro-ge
   color: var(--dc-accent) !important;
 }
 
+/* Atlas Pay + Gerenciar Novidades: aba ativa clara (mesmo underline do Pay) */
+[data-theme="dark"] .atlas-pay-container .tabs.tabs-com-icones .tab-btn.active,
+[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active {
+  color: #e2e8f0 !important;
+  border-bottom-color: #e2e8f0 !important;
+  background: transparent !important;
+}
+[data-theme="dark"] .atlas-pay-container .tabs.tabs-com-icones .tab-btn.active i,
+[data-theme="dark"] .atlas-pay-container .tabs.tabs-com-icones .tab-btn.active span,
+[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active i,
+[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active span {
+  color: #e2e8f0 !important;
+}
+
 /* Gerenciar Equipamentos — form-box de todas as abas: mesmo tratamento do global (sem painel com borda só em Ficha/Documentos/Grid) */
 [data-theme="dark"] .equipamentos-container .tab-content .form-box {
   background: transparent !important;

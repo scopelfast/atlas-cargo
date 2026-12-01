@@ -75,7 +75,10 @@
       color: var(--ac-primary, #0d2137);
       border-bottom-color: var(--ac-primary, #0d2137);
     }
-    .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active i { color: var(--ac-primary, #0d2137); }
+    .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active i,
+    .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active span {
+      color: var(--ac-primary, #0d2137);
+    }
 
     .tab-content { display: none; }
     .tab-content.active { display: block; }
@@ -351,13 +354,23 @@
       color: #94a3b8;
     }
     html[data-theme="dark"] .novidades-admin-info strong { color: #e2e8f0; }
+    /* Abas dark — idêntico ao Atlas Pay */
     html[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones {
-      border-bottom-color: #334155;
+      border-bottom-color: #334155 !important;
+    }
+    html[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn {
+      color: #94a3b8 !important;
+    }
+    html[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn i,
+    html[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn span {
+      color: inherit !important;
     }
     html[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active,
-    html[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active i {
-      color: #e2e8f0;
-      border-bottom-color: #94a3b8;
+    html[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active i,
+    html[data-theme="dark"] .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active span {
+      color: #e2e8f0 !important;
+      border-bottom-color: #e2e8f0 !important;
+      background: transparent !important;
     }
     html[data-theme="dark"] .novidades-admin-container .filtros-box,
     html[data-theme="dark"] .dashboard-stat-card,
@@ -418,48 +431,13 @@
       </div>
     </div>
 
-    <div class="tabs tabs-com-icones">
-      <button type="button" class="tab-btn active" data-tab="filtros"><i class="bx bx-filter-alt"></i> Filtros</button>
-      <button type="button" class="tab-btn" data-tab="grid"><i class="bx bx-table"></i> Lista</button>
-      <button type="button" class="tab-btn" data-tab="dados"><i class="bx bx-edit"></i> Dados</button>
+    <div class="tabs tabs-com-icones" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="filtros"><i class="bx bx-filter-alt"></i> <span>Filtros</span></button>
+      <button type="button" class="tab-btn" data-tab="grid"><i class="bx bx-table"></i> <span>Lista</span></button>
+      <button type="button" class="tab-btn" data-tab="dados"><i class="bx bx-edit"></i> <span>Dados</span></button>
     </div>
 
     <div id="msgBox" class="msg-box"></div>
-
-    <div class="wms-stat-grid" id="novidadesStats">
-      <div class="dashboard-stat-card primary">
-        <div class="stat-card-icon"><i class="bx bx-news"></i></div>
-        <div class="stat-card-content">
-          <h4>Total</h4>
-          <p class="stat-value" id="statTotal">0</p>
-          <p class="stat-sub">Registros no filtro</p>
-        </div>
-      </div>
-      <div class="dashboard-stat-card success">
-        <div class="stat-card-icon"><i class="bx bx-check-circle"></i></div>
-        <div class="stat-card-content">
-          <h4>Publicadas</h4>
-          <p class="stat-value" id="statPub">0</p>
-          <p class="stat-sub">Visíveis na home / alerta</p>
-        </div>
-      </div>
-      <div class="dashboard-stat-card warning">
-        <div class="stat-card-icon"><i class="bx bx-edit-alt"></i></div>
-        <div class="stat-card-content">
-          <h4>Rascunhos</h4>
-          <p class="stat-value" id="statDraft">0</p>
-          <p class="stat-sub">Publicado = Não</p>
-        </div>
-      </div>
-      <div class="dashboard-stat-card info">
-        <div class="stat-card-icon"><i class="bx bx-error-circle"></i></div>
-        <div class="stat-card-content">
-          <h4>Correções</h4>
-          <p class="stat-value" id="statCor">0</p>
-          <p class="stat-sub">Tipo CORRECAO</p>
-        </div>
-      </div>
-    </div>
 
     <div id="tab-filtros" class="tab-content active">
       <div class="filtros-box">
@@ -498,6 +476,40 @@
     </div>
 
     <div id="tab-grid" class="tab-content">
+      <div class="wms-stat-grid" id="novidadesStats">
+        <div class="dashboard-stat-card primary">
+          <div class="stat-card-icon"><i class="bx bx-news"></i></div>
+          <div class="stat-card-content">
+            <h4>Total</h4>
+            <p class="stat-value" id="statTotal">0</p>
+            <p class="stat-sub">Registros no filtro</p>
+          </div>
+        </div>
+        <div class="dashboard-stat-card success">
+          <div class="stat-card-icon"><i class="bx bx-check-circle"></i></div>
+          <div class="stat-card-content">
+            <h4>Publicadas</h4>
+            <p class="stat-value" id="statPub">0</p>
+            <p class="stat-sub">Visíveis na home / alerta</p>
+          </div>
+        </div>
+        <div class="dashboard-stat-card warning">
+          <div class="stat-card-icon"><i class="bx bx-edit-alt"></i></div>
+          <div class="stat-card-content">
+            <h4>Rascunhos</h4>
+            <p class="stat-value" id="statDraft">0</p>
+            <p class="stat-sub">Publicado = Não</p>
+          </div>
+        </div>
+        <div class="dashboard-stat-card info">
+          <div class="stat-card-icon"><i class="bx bx-error-circle"></i></div>
+          <div class="stat-card-content">
+            <h4>Correções</h4>
+            <p class="stat-value" id="statCor">0</p>
+            <p class="stat-sub">Tipo CORRECAO</p>
+          </div>
+        </div>
+      </div>
       <div class="filtros-box">
         <div class="ap-panel-head">
           <h3 class="form-panel-titulo"><i class="bx bx-table"></i> Lista</h3>
