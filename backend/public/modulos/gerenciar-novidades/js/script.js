@@ -53,7 +53,7 @@
     });
   }
 
-  function showTab(tabId) {
+  async function showTab(tabId) {
     const container = document.querySelector('.novidades-admin-container');
     if (!container) return;
     container.querySelectorAll('.tab-content').forEach(function (el) {
@@ -68,13 +68,17 @@
     if (btn) btn.classList.add('active');
 
     if (tabId === 'grid') {
-      ensureGrid().then(function () {
-        if (gridTab) {
-          try {
-            gridTab.render(lastRows || []);
-          } catch (e) {}
-        }
+      await new Promise(function (r) {
+        requestAnimationFrame(r);
       });
+      await ensureGrid();
+      if (gridTab) {
+        try {
+          gridTab.render(lastRows || []);
+        } catch (e) {
+          console.error('[Novidades] erro ao renderizar grid', e);
+        }
+      }
     }
   }
 
@@ -109,23 +113,64 @@
     }
   }
 
-  async function ensureGrid() {
-    if (gridTab) return gridTab;
-    if (typeof window.GridEditor === 'undefined') {
-      let t = 0;
-      while (typeof window.GridEditor === 'undefined' && t < 25) {
-        await new Promise(function (r) {
-          setTimeout(r, 100);
-        });
-        t += 1;
+  function loadGridEditorScript() {
+    return new Promise(function (resolve, reject) {
+      if (typeof window.GridEditor !== 'undefined') {
+        resolve();
+        return;
       }
+      var src =
+        typeof window.corrigirUrl === 'function'
+          ? window.corrigirUrl('/js/grid-editor.js')
+          : '/js/grid-editor.js';
+      var existing = document.querySelector('script[src*="/js/grid-editor.js"]');
+      if (existing) {
+        var tries = 0;
+        var wait = setInterval(function () {
+          tries += 1;
+          if (typeof window.GridEditor !== 'undefined') {
+            clearInterval(wait);
+            resolve();
+          } else if (tries > 40) {
+            clearInterval(wait);
+            reject(new Error('GridEditor timeout'));
+          }
+        }, 50);
+        return;
+      }
+      var script = document.createElement('script');
+      script.src = src + (src.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
+      script.onload = function () {
+        if (typeof window.GridEditor !== 'undefined') resolve();
+        else reject(new Error('GridEditor não inicializou'));
+      };
+      script.onerror = function () {
+        reject(new Error('Falha ao carregar grid-editor.js'));
+      };
+      document.head.appendChild(script);
+    });
+  }
+
+  async function ensureGrid() {
+    if (gridTab && gridTab.container) return gridTab;
+    gridTab = null;
+    try {
+      await loadGridEditorScript();
+    } catch (e) {
+      console.error('[Novidades] GridEditor não disponível', e);
+      return null;
     }
     if (typeof window.GridEditor === 'undefined') {
       console.error('[Novidades] GridEditor não disponível');
       return null;
     }
+    var host = document.getElementById('novidadesGrid');
+    if (!host) {
+      console.error('[Novidades] #novidadesGrid não encontrado');
+      return null;
+    }
     gridTab = new window.GridEditor({
-      container: '#novidadesGrid',
+      container: host,
       columns: [
         {
           field: 'ID',
@@ -390,7 +435,7 @@
     if (initOk) return;
     initOk = true;
     bind();
-    await carregarLista(false);
+    await carregarLista(true);
   }
 
   if (document.readyState === 'loading') {
