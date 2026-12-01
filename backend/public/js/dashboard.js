@@ -3157,6 +3157,20 @@
     );
   }
 
+  function mensagemErroNovidades(err) {
+    const status = err && err.status ? Number(err.status) : 0;
+    if (status === 401 || status === 403) {
+      return 'Sessão expirada ou sem permissão. Faça login de novo e tente outra vez.';
+    }
+    if (status === 404) {
+      return 'Servidor sem a rota de novidades. Reinicie o Node com o código atualizado e dê Ctrl+F5.';
+    }
+    if (status === 500) {
+      return 'Erro no servidor ao listar novidades. Se o banco ainda não tem a tabela, aplique <code>sistema_novidades_deploy_postgres.sql</code>.';
+    }
+    return 'Não foi possível carregar as novidades agora. Tente de novo em instantes (Ctrl+F5). Se persistir, reinicie o backend.';
+  }
+
   async function fetchNovidades(limit) {
     const token = localStorage.getItem('token');
     const lim = limit || 12;
@@ -3170,7 +3184,11 @@
         'user-login': localStorage.getItem('userLogin') || '',
       },
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.ok) {
+      const e = new Error('HTTP ' + res.status);
+      e.status = res.status;
+      throw e;
+    }
     const data = await res.json();
     return (data && data.novidades) || [];
   }
@@ -3189,6 +3207,10 @@
       return '';
     }
   }
+
+  let novidadesAlertaTimer = null;
+  let novidadesAudioCtx = null;
+  let novidadesUltimaLista = null;
 
   function marcarNovidadesComoVistas() {
     const agora = new Date().toISOString();
@@ -3211,6 +3233,56 @@
     }).length;
   }
 
+  function tocarSomNovidadePendente() {
+    try {
+      if (document.hidden) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!novidadesAudioCtx) novidadesAudioCtx = new AC();
+      if (novidadesAudioCtx.state === 'suspended') {
+        novidadesAudioCtx.resume().catch(function () {});
+      }
+      const ctx = novidadesAudioCtx;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.value = 880;
+      g.gain.value = 0.0001;
+      o.connect(g);
+      g.connect(ctx.destination);
+      const agora = ctx.currentTime;
+      g.gain.exponentialRampToValueAtTime(0.045, agora + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, agora + 0.28);
+      o.start(agora);
+      o.stop(agora + 0.3);
+    } catch (e) {}
+  }
+
+  function pararAlertaNovidades() {
+    const btn = document.getElementById('headerBtnNovidades');
+    if (btn) btn.classList.remove('novidades-alerta-pisca');
+    if (novidadesAlertaTimer) {
+      clearInterval(novidadesAlertaTimer);
+      novidadesAlertaTimer = null;
+    }
+  }
+
+  function iniciarAlertaNovidades() {
+    const btn = document.getElementById('headerBtnNovidades');
+    if (btn) btn.classList.add('novidades-alerta-pisca');
+    if (novidadesAlertaTimer) return;
+    tocarSomNovidadePendente();
+    novidadesAlertaTimer = setInterval(function () {
+      const badge = document.getElementById('headerBadgeNovidades');
+      const q = badge ? Number(badge.dataset.count || 0) : 0;
+      if (q <= 0) {
+        pararAlertaNovidades();
+        return;
+      }
+      tocarSomNovidadePendente();
+    }, 8000);
+  }
+
   function atualizarBadgeNovidades(n) {
     const badge = document.getElementById('headerBadgeNovidades');
     if (!badge) return;
@@ -3219,8 +3291,10 @@
     if (q > 0) {
       badge.textContent = q > 9 ? '9+' : String(q);
       badge.style.display = '';
+      iniciarAlertaNovidades();
     } else {
       badge.style.display = 'none';
+      pararAlertaNovidades();
     }
   }
 
@@ -3232,10 +3306,12 @@
   }
 
   function confirmarNovidadesOk() {
-    marcarNovidadesComoVistas();
-    try {
-      sessionStorage.setItem('novidadesAutoAbriu', '1');
-    } catch (e) {}
+    if (novidadesUltimaLista) {
+      marcarNovidadesComoVistas();
+      try {
+        sessionStorage.setItem('novidadesAutoAbriu', '1');
+      } catch (e) {}
+    }
     fecharNovidadesModal();
   }
 
@@ -3246,14 +3322,15 @@
     modal.hidden = false;
     modal.style.display = 'flex';
     body.innerHTML = '<p class="novidades-home-loading">Carregando…</p>';
+    novidadesUltimaLista = null;
     try {
       const list = await fetchNovidades(20);
+      novidadesUltimaLista = list;
       body.innerHTML = htmlListaNovidades(list);
       atualizarBadgeNovidades(contarNovidadesNaoLidas(list));
     } catch (e) {
       console.warn('[novidades modal]', e);
-      body.innerHTML =
-        '<p class="novidades-home-empty">Não foi possível carregar as novidades agora. Se o banco ainda não rodou o script de novidades, peça ao suporte para aplicar <code>sistema_novidades_deploy_postgres.sql</code>.</p>';
+      body.innerHTML = '<p class="novidades-home-empty">' + mensagemErroNovidades(e) + '</p>';
     }
   }
 
@@ -3328,7 +3405,9 @@
       console.warn('[novidades]', e);
       box.innerHTML =
         '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3></div>' +
-        '<p class="novidades-home-empty">Não foi possível carregar. Use o ícone de jornal ao lado de <strong>Sair</strong> depois de aplicar o script de novidades no banco.</p>';
+        '<p class="novidades-home-empty">' +
+        mensagemErroNovidades(e) +
+        '</p>';
     }
   }
 
