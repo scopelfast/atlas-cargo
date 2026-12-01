@@ -14,7 +14,7 @@ UPDATE "FIN_CONTRATO"
    SET "DIAS_BLOQUEIO_APOS_VENCIMENTO" = 3
  WHERE "DIAS_BLOQUEIO_APOS_VENCIMENTO" IS NULL;
 
--- Tipos de log para avisos de inadimplência
+-- Tipos de log (lista completa — este script é o último da sequência)
 ALTER TABLE "FIN_WHATSAPP_LOG" DROP CONSTRAINT IF EXISTS "CK_FIN_WA_TIPO";
 ALTER TABLE "FIN_WHATSAPP_LOG"
   ADD CONSTRAINT "CK_FIN_WA_TIPO" CHECK (
@@ -22,6 +22,7 @@ ALTER TABLE "FIN_WHATSAPP_LOG"
       'PIX',
       'AVISO_ABERTA',
       'PIX_CONFIRMACAO',
+      'PIX_GERAR_USO',
       'BAIXA_PAGADOR',
       'BAIXA_TENANT',
       'SKIP_CONFIG',

@@ -3,6 +3,7 @@
 
 BEGIN;
 
+-- Lista completa (não reduzir tipos em scripts posteriores)
 ALTER TABLE "FIN_WHATSAPP_LOG" DROP CONSTRAINT IF EXISTS "CK_FIN_WA_TIPO";
 ALTER TABLE "FIN_WHATSAPP_LOG"
   ADD CONSTRAINT "CK_FIN_WA_TIPO" CHECK (
