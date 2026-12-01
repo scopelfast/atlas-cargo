@@ -98,6 +98,8 @@
           out[k] = localStorage.getItem(k);
         } else if (k === 'preferredLocale') {
           out[k] = localStorage.getItem(k);
+        } else if (k === 'novidadesVistoEm' || k.indexOf('novidadesVistoEm:') === 0) {
+          out[k] = localStorage.getItem(k);
         }
       }
     } catch (e) {}
@@ -3173,6 +3175,42 @@
     return (data && data.novidades) || [];
   }
 
+  function chaveNovidadesVisto() {
+    const login = localStorage.getItem('userLogin') || 'anon';
+    return 'novidadesVistoEm:' + login;
+  }
+
+  function getNovidadesVistoEm() {
+    try {
+      const porUser = localStorage.getItem(chaveNovidadesVisto());
+      if (porUser) return porUser;
+      return localStorage.getItem('novidadesVistoEm') || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function marcarNovidadesComoVistas() {
+    const agora = new Date().toISOString();
+    try {
+      localStorage.setItem(chaveNovidadesVisto(), agora);
+      localStorage.setItem('novidadesVistoEm', agora);
+    } catch (e) {}
+    atualizarBadgeNovidades(0);
+  }
+
+  function contarNovidadesNaoLidas(list) {
+    if (!list || !list.length) return 0;
+    const visto = getNovidadesVistoEm();
+    if (!visto) return list.length;
+    const t = new Date(visto).getTime();
+    if (Number.isNaN(t)) return list.length;
+    return list.filter((n) => {
+      const dh = n && n.dh ? new Date(n.dh).getTime() : 0;
+      return !Number.isNaN(dh) && dh > t;
+    }).length;
+  }
+
   function atualizarBadgeNovidades(n) {
     const badge = document.getElementById('headerBadgeNovidades');
     if (!badge) return;
@@ -3193,6 +3231,14 @@
     modal.hidden = true;
   }
 
+  function confirmarNovidadesOk() {
+    marcarNovidadesComoVistas();
+    try {
+      sessionStorage.setItem('novidadesAutoAbriu', '1');
+    } catch (e) {}
+    fecharNovidadesModal();
+  }
+
   async function abrirNovidadesModal() {
     const modal = document.getElementById('novidadesModal');
     const body = document.getElementById('novidadesModalBody');
@@ -3203,10 +3249,7 @@
     try {
       const list = await fetchNovidades(20);
       body.innerHTML = htmlListaNovidades(list);
-      atualizarBadgeNovidades(list.length);
-      try {
-        localStorage.setItem('novidadesVistoEm', new Date().toISOString());
-      } catch (e) {}
+      atualizarBadgeNovidades(contarNovidadesNaoLidas(list));
     } catch (e) {
       console.warn('[novidades modal]', e);
       body.innerHTML =
@@ -3221,6 +3264,8 @@
     if (btn) btn.addEventListener('click', () => abrirNovidadesModal());
     const x = document.getElementById('novidadesModalX');
     if (x) x.addEventListener('click', fecharNovidadesModal);
+    const ok = document.getElementById('novidadesModalOk');
+    if (ok) ok.addEventListener('click', confirmarNovidadesOk);
     const modal = document.getElementById('novidadesModal');
     if (modal) {
       modal.querySelectorAll('[data-close-novidades]').forEach((el) => {
@@ -3230,6 +3275,21 @@
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') fecharNovidadesModal();
     });
+  }
+
+  async function talvezAbrirNovidadesNoLogin(list) {
+    const naoLidas = contarNovidadesNaoLidas(list);
+    atualizarBadgeNovidades(naoLidas);
+    if (naoLidas <= 0) return;
+    let jaAbriu = false;
+    try {
+      jaAbriu = sessionStorage.getItem('novidadesAutoAbriu') === '1';
+    } catch (e) {}
+    if (jaAbriu) return;
+    try {
+      sessionStorage.setItem('novidadesAutoAbriu', '1');
+    } catch (e) {}
+    await abrirNovidadesModal();
   }
 
   async function carregarNovidadesHome() {
@@ -3257,13 +3317,13 @@
     if (abrirBtn) abrirBtn.onclick = () => abrirNovidadesModal();
     try {
       const list = await fetchNovidades(8);
-      atualizarBadgeNovidades(list.length);
       box.innerHTML =
         '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3>' +
         '<button type="button" class="novidades-home-abrir" id="novidadesHomeAbrir2">Ver todas</button></div>' +
         htmlListaNovidades(list);
       const b2 = document.getElementById('novidadesHomeAbrir2');
       if (b2) b2.onclick = () => abrirNovidadesModal();
+      await talvezAbrirNovidadesNoLogin(list);
     } catch (e) {
       console.warn('[novidades]', e);
       box.innerHTML =

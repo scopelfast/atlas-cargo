@@ -170,6 +170,17 @@
 [data-theme="dark"] .novidades-modal-close:hover {
   background: #334155;
 }
+[data-theme="dark"] .novidades-modal-footer {
+  border-top-color: #334155;
+  background: #1e293b;
+}
+[data-theme="dark"] .novidades-modal-ok {
+  background: #0f766e;
+  color: #fff;
+}
+[data-theme="dark"] .novidades-modal-ok:hover {
+  background: #14b8a6;
+}
 
 [data-theme="dark"] .logout-btn {
   background: #475569;
