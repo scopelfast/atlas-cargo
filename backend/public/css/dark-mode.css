@@ -134,6 +134,10 @@
 [data-theme="dark"] .novidade-item-titulo {
   color: #f1f5f9;
 }
+[data-theme="dark"] .novidade-grupo-qtd {
+  background: #334155;
+  color: #cbd5e1;
+}
 [data-theme="dark"] .novidade-item-resumo:hover {
   background: rgba(148, 163, 184, 0.08);
 }

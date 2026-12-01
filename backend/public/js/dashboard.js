@@ -3136,47 +3136,92 @@
     }
   }
 
+  function rotuloTipoNovidade(tipo) {
+    const t = String(tipo || 'NOVIDADE').toUpperCase();
+    if (t === 'CORRECAO') return { key: 'CORRECAO', label: 'Correção', cls: 'novidade-badge-correcao' };
+    if (t === 'INFRA') return { key: 'INFRA', label: 'Infra', cls: 'novidade-badge-infra' };
+    return { key: 'NOVIDADE', label: 'Novidade', cls: 'novidade-badge-nova' };
+  }
+
+  function tsNovidade(n) {
+    const t = n && n.dh ? new Date(n.dh).getTime() : 0;
+    return Number.isFinite(t) ? t : 0;
+  }
+
+  function gruposNovidadesPorTipo(list) {
+    const ordenados = (list || []).slice().sort(function (a, b) {
+      return tsNovidade(b) - tsNovidade(a);
+    });
+    const map = {};
+    ordenados.forEach(function (n) {
+      const meta = rotuloTipoNovidade(n.tipo);
+      if (!map[meta.key]) {
+        map[meta.key] = { meta: meta, itens: [], maxTs: 0 };
+      }
+      map[meta.key].itens.push(n);
+      map[meta.key].maxTs = Math.max(map[meta.key].maxTs, tsNovidade(n));
+    });
+    return Object.keys(map)
+      .map(function (k) {
+        return map[k];
+      })
+      .sort(function (a, b) {
+        return b.maxTs - a.maxTs;
+      });
+  }
+
   function htmlListaNovidades(list) {
     if (!list || !list.length) {
       return '<p class="novidades-home-empty">Nenhuma novidade publicada ainda.</p>';
     }
+    const grupos = gruposNovidadesPorTipo(list);
+    let idx = 0;
     return (
       '<div class="novidades-home-list">' +
-      list
-        .map((n, idx) => {
-          const tipo = String(n.tipo || 'NOVIDADE').toUpperCase();
-          const badge =
-            tipo === 'CORRECAO'
-              ? '<span class="novidade-badge novidade-badge-correcao">Correção</span>'
-              : tipo === 'INFRA'
-                ? '<span class="novidade-badge novidade-badge-infra">Infra</span>'
-                : '<span class="novidade-badge novidade-badge-nova">Novidade</span>';
-          const corpo = escHtmlNov(n.corpo || '').replace(/\n/g, '<br>');
-          const idDetalhe = 'novidadeDetalhe-' + idx;
+      grupos
+        .map(function (g) {
+          const itensHtml = g.itens
+            .map(function (n) {
+              const corpo = escHtmlNov(n.corpo || '').replace(/\n/g, '<br>');
+              const idDetalhe = 'novidadeDetalhe-' + idx++;
+              return (
+                '<article class="novidade-item">' +
+                '<button type="button" class="novidade-item-resumo" aria-expanded="false" aria-controls="' +
+                idDetalhe +
+                '">' +
+                '<time>' +
+                escHtmlNov(fmtDhNovidade(n.dh)) +
+                '</time>' +
+                '<span class="novidade-item-titulo">' +
+                escHtmlNov(n.titulo) +
+                '</span>' +
+                '<span class="novidade-item-toggle" aria-hidden="true"><i class="bx bx-chevron-down"></i></span>' +
+                '</button>' +
+                '<div class="novidade-corpo" id="' +
+                idDetalhe +
+                '" hidden>' +
+                corpo +
+                '</div>' +
+                '</article>'
+              );
+            })
+            .join('');
           return (
-            '<article class="novidade-item">' +
-            '<button type="button" class="novidade-item-resumo" aria-expanded="false" aria-controls="' +
-            idDetalhe +
+            '<section class="novidade-grupo">' +
+            '<header class="novidade-grupo-head">' +
+            '<span class="novidade-badge ' +
+            g.meta.cls +
             '">' +
-            '<span class="novidade-item-meta">' +
-            badge +
-            '<time>' +
-            escHtmlNov(fmtDhNovidade(n.dh)) +
-            '</time>' +
+            g.meta.label +
             '</span>' +
-            '<span class="novidade-item-titulo-row">' +
-            '<span class="novidade-item-titulo">' +
-            escHtmlNov(n.titulo) +
+            '<span class="novidade-grupo-qtd">' +
+            g.itens.length +
             '</span>' +
-            '<span class="novidade-item-toggle" aria-hidden="true"><i class="bx bx-chevron-down"></i></span>' +
-            '</span>' +
-            '</button>' +
-            '<div class="novidade-corpo" id="' +
-            idDetalhe +
-            '" hidden>' +
-            corpo +
+            '</header>' +
+            '<div class="novidade-grupo-itens">' +
+            itensHtml +
             '</div>' +
-            '</article>'
+            '</section>'
           );
         })
         .join('') +
