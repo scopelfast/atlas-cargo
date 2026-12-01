@@ -3,6 +3,7 @@
 # Linhas com # são comentário. Não apague entradas antigas — a tabela controla o "já rodei".
 
 sistema_novidades_deploy_postgres.sql
+menu_gerenciar_novidades_postgres.sql
 financeiro_atlas_pay_conexao_dias_vencimento_postgres.sql
 financeiro_atlas_pay_decisao_cobranca_postgres.sql
 financeiro_atlas_pay_decisao_backfill_postgres.sql

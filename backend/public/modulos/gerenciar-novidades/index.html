@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gerenciar Novidades</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/modulos.css">
+  <link rel="stylesheet" href="/css/dark-mode.css">
+  <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+  <style>
+    .novidades-admin-container {
+      padding: 20px;
+      font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+    }
+    .novidades-admin-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 25px;
+      padding-bottom: 15px;
+      border-bottom: 2px solid var(--light-gray, #e2e8f0);
+    }
+    .novidades-admin-header h2 {
+      margin: 0;
+      color: var(--ac-primary, #0d2137);
+      font-size: 28px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .novidades-admin-container .tabs.tabs-com-icones {
+      display: flex;
+      margin-bottom: 25px;
+      border-bottom: 2px solid var(--light-gray, #e2e8f0);
+      gap: 0;
+    }
+    .novidades-admin-container .tabs.tabs-com-icones .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-weight: 600;
+      font-size: 15px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      font-family: inherit;
+    }
+    .novidades-admin-container .tabs.tabs-com-icones .tab-btn.active {
+      color: var(--ac-primary, #0d2137);
+      border-bottom-color: var(--ac-primary, #0d2137);
+    }
+    .novidades-admin-container .tab-content { display: none; }
+    .novidades-admin-container .tab-content.active { display: block; }
+    .filtros-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .filtro-campo label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: 6px;
+    }
+    .filtro-campo input,
+    .filtro-campo select,
+    .form-dados-card-body input,
+    .form-dados-card-body select,
+    .form-dados-card-body textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      box-sizing: border-box;
+      background: #fff;
+      color: #0f172a;
+    }
+    .form-dados-card-body textarea { min-height: 140px; resize: vertical; }
+    .filtros-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .btn-filtro {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-filtro-limpar { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    .btn-filtro-aplicar { background: var(--ac-accent, #0ea5e9); color: #fff; }
+    .btn-filtro-novo { background: var(--success, #059669); color: #fff; }
+    .btn-filtro-danger { background: #dc2626; color: #fff; }
+    .form-dados-card {
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    .form-dados-card-header {
+      padding: 14px 20px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      font-weight: 600;
+      color: var(--ac-primary, #0d2137);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .form-dados-card-body { padding: 20px; }
+    .form-row { margin-bottom: 14px; }
+    .form-row label { display: block; font-weight: 600; font-size: 0.85rem; color: #475569; margin-bottom: 6px; }
+    .novidades-table-wrap { overflow-x: auto; }
+    .novidades-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    .novidades-table th,
+    .novidades-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      vertical-align: top;
+    }
+    .novidades-table th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .novidades-table .titulo-cell { font-weight: 600; color: #0f172a; }
+    .novidades-table .corpo-preview {
+      color: #64748b;
+      max-width: 360px;
+      white-space: pre-wrap;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .badge-tipo {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .badge-nova { background: #d1fae5; color: #047857; }
+    .badge-correcao { background: #fee2e2; color: #b91c1c; }
+    .badge-infra { background: #e0e7ff; color: #3730a3; }
+    .badge-pub-s { background: #dbeafe; color: #1d4ed8; }
+    .badge-pub-n { background: #f1f5f9; color: #64748b; }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .row-actions button {
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: inherit;
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .row-actions button.act-pub { background: #ecfdf5; color: #047857; }
+    .row-actions button.act-unpub { background: #fff7ed; color: #c2410c; }
+    .row-actions button.act-del { background: #fef2f2; color: #b91c1c; }
+    .empty-msg { color: #64748b; padding: 16px 0; }
+    .msg-box {
+      display: none;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+    .msg-box.ok { display: block; background: #ecfdf5; color: #047857; }
+    .msg-box.err { display: block; background: #fef2f2; color: #b91c1c; }
+    .calculando-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 13000;
+    }
+    .calculando-content {
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px 28px;
+      text-align: center;
+      max-width: 320px;
+    }
+    .calculando-spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid #e2e8f0;
+      border-top-color: #0ea5e9;
+      border-radius: 50%;
+      margin: 0 auto 12px;
+      animation: spinNov 0.8s linear infinite;
+    }
+    @keyframes spinNov { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="novidades-admin-container">
+    <div class="novidades-admin-header">
+      <h2><i class="bx bx-news"></i> Gerenciar Novidades</h2>
+    </div>
+
+    <div class="tabs tabs-com-icones">
+      <button type="button" class="tab-btn active" data-tab="filtros"><i class="bx bx-filter-alt"></i> Filtros</button>
+      <button type="button" class="tab-btn" data-tab="grid"><i class="bx bx-table"></i> Lista</button>
+      <button type="button" class="tab-btn" data-tab="dados"><i class="bx bx-edit"></i> Dados</button>
+    </div>
+
+    <div id="msgBox" class="msg-box"></div>
+
+    <div id="tab-filtros" class="tab-content active">
+      <form id="filtroForm">
+        <div class="filtros-grid">
+          <div class="filtro-campo">
+            <label for="filtroTipo">Tipo</label>
+            <select id="filtroTipo">
+              <option value="">Todos</option>
+              <option value="NOVIDADE">Novidade</option>
+              <option value="CORRECAO">Correção</option>
+              <option value="INFRA">Infra</option>
+            </select>
+          </div>
+          <div class="filtro-campo">
+            <label for="filtroPub">Publicado</label>
+            <select id="filtroPub">
+              <option value="">Todos</option>
+              <option value="S">Sim</option>
+              <option value="N">Não</option>
+            </select>
+          </div>
+          <div class="filtro-campo">
+            <label for="filtroQ">Busca</label>
+            <input type="text" id="filtroQ" placeholder="Título ou texto" />
+          </div>
+        </div>
+        <div class="filtros-actions">
+          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnLimpar"><i class="bx bx-x"></i> Limpar</button>
+          <button type="submit" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Filtrar</button>
+          <button type="button" class="btn-filtro btn-filtro-novo" id="btnNovo"><i class="bx bx-plus"></i> Novo</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="tab-grid" class="tab-content">
+      <div class="filtros-actions" style="margin-bottom: 12px;">
+        <button type="button" class="btn-filtro btn-filtro-novo" id="btnNovoGrid"><i class="bx bx-plus"></i> Novo</button>
+      </div>
+      <div class="novidades-table-wrap">
+        <table class="novidades-table">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Tipo</th>
+              <th>Título</th>
+              <th>Resumo</th>
+              <th>Pub.</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="novidadesTbody">
+            <tr><td colspan="6" class="empty-msg">Use Filtrar para carregar.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tab-dados" class="tab-content">
+      <div class="form-dados-card">
+        <div class="form-dados-card-header"><i class="bx bx-news"></i> <span id="formTituloCard">Nova novidade</span></div>
+        <div class="form-dados-card-body">
+          <form id="dadosForm">
+            <input type="hidden" id="editId" value="" />
+            <div class="form-row">
+              <label for="campoTipo">Tipo</label>
+              <select id="campoTipo" required>
+                <option value="NOVIDADE">Novidade</option>
+                <option value="CORRECAO">Correção</option>
+                <option value="INFRA">Infra</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="campoTitulo">Título</label>
+              <input type="text" id="campoTitulo" maxlength="200" required />
+            </div>
+            <div class="form-row">
+              <label for="campoCorpo">Texto (use Enter para novas linhas)</label>
+              <textarea id="campoCorpo" required></textarea>
+            </div>
+            <div class="form-row">
+              <label for="campoPub">Publicado</label>
+              <select id="campoPub">
+                <option value="S">Sim — aparece na home / alerta</option>
+                <option value="N">Não — rascunho</option>
+              </select>
+            </div>
+            <div class="filtros-actions">
+              <button type="submit" class="btn-filtro btn-filtro-novo"><i class="bx bx-save"></i> Salvar</button>
+              <button type="button" class="btn-filtro btn-filtro-limpar" id="btnCancelar"><i class="bx bx-x"></i> Cancelar</button>
+              <button type="button" class="btn-filtro btn-filtro-danger" id="btnExcluirForm" style="display:none"><i class="bx bx-trash"></i> Excluir</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="loadingOverlayNovidades" class="calculando-overlay" style="display:none">
+    <div class="calculando-content">
+      <div class="calculando-spinner"></div>
+      <h3>Aguarde</h3>
+      <p>Carregando novidades…</p>
+      <p class="calculando-detalhe">Consultando o banco</p>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+</body>
+</html>

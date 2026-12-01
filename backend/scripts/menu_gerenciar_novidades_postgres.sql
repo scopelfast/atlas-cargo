@@ -1,0 +1,58 @@
+-- Menu: Gerenciar Novidades (admin de SISTEMA_NOVIDADE)
+-- Idempotente. Pasta: /modulos/gerenciar-novidades/index.html
+
+BEGIN;
+
+INSERT INTO "TIPOATIVIDADE" (
+  "CDTIPOATIVIDADE",
+  "DSTIPOATIVIDADE",
+  "DSPROGRAMA",
+  "FGACTIVE",
+  "FGGRUPO",
+  "CD_MODULO_PRODUTO"
+)
+SELECT
+  (SELECT COALESCE(MAX("CDTIPOATIVIDADE"), 0) + 1 FROM "TIPOATIVIDADE"),
+  '9.8.Novidades e correções',
+  'gerenciar-novidades',
+  'S',
+  'SISTEMA',
+  (SELECT m."CD_MODULO" FROM "MODULO_PRODUTO" m WHERE m."CODIGO" = 'geral' LIMIT 1)
+WHERE NOT EXISTS (
+  SELECT 1 FROM "TIPOATIVIDADE" t
+  WHERE TRIM(COALESCE(t."DSPROGRAMA", '')) = 'gerenciar-novidades'
+);
+
+UPDATE "TIPOATIVIDADE" t
+SET "DSTIPOATIVIDADE" = '9.8.Novidades e correções',
+    "FGGRUPO" = COALESCE(NULLIF(TRIM(t."FGGRUPO"), ''), 'SISTEMA'),
+    "FGACTIVE" = 'S',
+    "CD_MODULO_PRODUTO" = COALESCE(
+      t."CD_MODULO_PRODUTO",
+      (SELECT m."CD_MODULO" FROM "MODULO_PRODUTO" m WHERE m."CODIGO" = 'geral' LIMIT 1)
+    )
+WHERE TRIM(COALESCE(t."DSPROGRAMA", '')) = 'gerenciar-novidades';
+
+-- Libera para admin e quem já tem Tenants SaaS / Atlas Pay
+INSERT INTO "USUARIOATIVIDADE" ("SGUSUARIO", "CDTIPOATIVIDADE", "DHMAINTENANCE", "SGUSER", "SERVERORIG")
+SELECT u."SGUSUARIO", t."CDTIPOATIVIDADE", CURRENT_TIMESTAMP, 'SYSTEM', 'menu-novidades'
+FROM "USUARIO" u
+CROSS JOIN "TIPOATIVIDADE" t
+WHERE TRIM(COALESCE(t."DSPROGRAMA", '')) = 'gerenciar-novidades'
+  AND u."FGACTIVE" IN ('S', 'A')
+  AND (
+    LOWER(TRIM(u."SGUSUARIO")) = 'admin'
+    OR EXISTS (
+      SELECT 1
+      FROM "USUARIOATIVIDADE" ua2
+      JOIN "TIPOATIVIDADE" t2 ON t2."CDTIPOATIVIDADE" = ua2."CDTIPOATIVIDADE"
+      WHERE ua2."SGUSUARIO" = u."SGUSUARIO"
+        AND TRIM(COALESCE(t2."DSPROGRAMA", '')) IN ('gerenciar-tenants-saas', 'atlas-pay')
+    )
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM "USUARIOATIVIDADE" x
+    WHERE x."SGUSUARIO" = u."SGUSUARIO" AND x."CDTIPOATIVIDADE" = t."CDTIPOATIVIDADE"
+  );
+
+COMMIT;

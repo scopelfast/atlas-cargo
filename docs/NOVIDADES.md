@@ -5,6 +5,13 @@ O robô `tools/atualizar-producao.ps1` também grava automaticamente em **Novida
 
 ---
 
+## 2026-12-01 — Admin de Novidades
+
+**Tipo:** NOVIDADE
+
+- Módulo **9.8.Novidades e correções** (`gerenciar-novidades`): criar, editar, publicar/despublicar e excluir
+- Home/alerta só mostram itens com **Publicado = Sim**
+
 ## 2026-12-01 — Atlas Pay + robô de atualização
 
 **Tipo:** NOVIDADE + CORREÇÃO

@@ -182,6 +182,44 @@
   background: #14b8a6;
 }
 
+[data-theme="dark"] .novidades-admin-container .novidades-admin-header h2 {
+  color: #e2e8f0;
+}
+[data-theme="dark"] .novidades-admin-container .form-dados-card,
+[data-theme="dark"] .novidades-admin-container .calculando-content {
+  background: #0f172a;
+  border-color: #334155;
+}
+[data-theme="dark"] .novidades-admin-container .form-dados-card-header,
+[data-theme="dark"] .novidades-admin-container .novidades-table th {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+[data-theme="dark"] .novidades-admin-container .novidades-table td,
+[data-theme="dark"] .novidades-admin-container .filtro-campo label,
+[data-theme="dark"] .novidades-admin-container .form-row label {
+  color: #94a3b8;
+  border-color: #334155;
+}
+[data-theme="dark"] .novidades-admin-container .titulo-cell {
+  color: #e2e8f0;
+}
+[data-theme="dark"] .novidades-admin-container .filtro-campo input,
+[data-theme="dark"] .novidades-admin-container .filtro-campo select,
+[data-theme="dark"] .novidades-admin-container .form-dados-card-body input,
+[data-theme="dark"] .novidades-admin-container .form-dados-card-body select,
+[data-theme="dark"] .novidades-admin-container .form-dados-card-body textarea {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+[data-theme="dark"] .novidades-admin-container .btn-filtro-limpar {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #334155;
+}
+
 [data-theme="dark"] .logout-btn {
   background: #475569;
   color: #fff;
