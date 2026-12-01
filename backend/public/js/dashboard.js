@@ -544,6 +544,11 @@
       fazerLogout(false); // false = logout manual
     });
 
+    // Ícone Novidades (ao lado de Sair) — disponível em qualquer tela
+    setTimeout(() => {
+      if (typeof window.bindNovidadesHeaderOnce === 'function') window.bindNovidadesHeaderOnce();
+    }, 0);
+
     // Seletor de idioma no dashboard (Plano multimoeda)
     (function() {
       var preferred = (typeof localStorage !== 'undefined' && localStorage.getItem('preferredLocale')) || 'pt-BR';
@@ -3112,46 +3117,13 @@
     }
   }
 
-  async function carregarNovidadesHome() {
-    const area = document.getElementById('contentArea');
-    if (!area || !area.querySelector('.welcome-section')) return;
-    let box = document.getElementById('novidadesHome');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'novidadesHome';
-      box.className = 'novidades-home';
-      const welcome = area.querySelector('.welcome-section');
-      if (welcome && welcome.nextSibling) {
-        area.insertBefore(box, welcome.nextSibling);
-      } else if (welcome) {
-        welcome.insertAdjacentElement('afterend', box);
-      } else {
-        area.insertBefore(box, area.firstChild);
-      }
+  function htmlListaNovidades(list) {
+    if (!list || !list.length) {
+      return '<p class="novidades-home-empty">Nenhuma novidade publicada ainda.</p>';
     }
-    box.innerHTML =
-      '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3></div>' +
-      '<p class="novidades-home-loading">Carregando…</p>';
-    try {
-      const token = localStorage.getItem('token');
-      const base =
-        typeof window.corrigirUrl === 'function' ? window.corrigirUrl('/api/sistema/novidades?limit=8') : '/api/sistema/novidades?limit=8';
-      const res = await fetch(base, {
-        headers: {
-          Authorization: token ? 'Bearer ' + token : '',
-          'user-login': localStorage.getItem('userLogin') || '',
-        },
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      const list = (data && data.novidades) || [];
-      if (!list.length) {
-        box.innerHTML =
-          '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3></div>' +
-          '<p class="novidades-home-empty">Nenhuma novidade publicada ainda.</p>';
-        return;
-      }
-      const items = list
+    return (
+      '<div class="novidades-home-list">' +
+      list
         .map((n) => {
           const tipo = String(n.tipo || 'NOVIDADE').toUpperCase();
           const badge =
@@ -3178,23 +3150,135 @@
             '</article>'
           );
         })
-        .join('');
+        .join('') +
+      '</div>'
+    );
+  }
+
+  async function fetchNovidades(limit) {
+    const token = localStorage.getItem('token');
+    const lim = limit || 12;
+    const base =
+      typeof window.corrigirUrl === 'function'
+        ? window.corrigirUrl('/api/sistema/novidades?limit=' + lim)
+        : '/api/sistema/novidades?limit=' + lim;
+    const res = await fetch(base, {
+      headers: {
+        Authorization: token ? 'Bearer ' + token : '',
+        'user-login': localStorage.getItem('userLogin') || '',
+      },
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    return (data && data.novidades) || [];
+  }
+
+  function atualizarBadgeNovidades(n) {
+    const badge = document.getElementById('headerBadgeNovidades');
+    if (!badge) return;
+    const q = Number(n) || 0;
+    badge.dataset.count = String(q);
+    if (q > 0) {
+      badge.textContent = q > 9 ? '9+' : String(q);
+      badge.style.display = '';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
+  function fecharNovidadesModal() {
+    const modal = document.getElementById('novidadesModal');
+    if (!modal) return;
+    modal.style.display = 'none';
+    modal.hidden = true;
+  }
+
+  async function abrirNovidadesModal() {
+    const modal = document.getElementById('novidadesModal');
+    const body = document.getElementById('novidadesModalBody');
+    if (!modal || !body) return;
+    modal.hidden = false;
+    modal.style.display = 'flex';
+    body.innerHTML = '<p class="novidades-home-loading">Carregando…</p>';
+    try {
+      const list = await fetchNovidades(20);
+      body.innerHTML = htmlListaNovidades(list);
+      atualizarBadgeNovidades(list.length);
+      try {
+        localStorage.setItem('novidadesVistoEm', new Date().toISOString());
+      } catch (e) {}
+    } catch (e) {
+      console.warn('[novidades modal]', e);
+      body.innerHTML =
+        '<p class="novidades-home-empty">Não foi possível carregar as novidades agora. Se o banco ainda não rodou o script de novidades, peça ao suporte para aplicar <code>sistema_novidades_deploy_postgres.sql</code>.</p>';
+    }
+  }
+
+  function bindNovidadesHeaderOnce() {
+    if (bindNovidadesHeaderOnce.done) return;
+    bindNovidadesHeaderOnce.done = true;
+    const btn = document.getElementById('headerBtnNovidades');
+    if (btn) btn.addEventListener('click', () => abrirNovidadesModal());
+    const x = document.getElementById('novidadesModalX');
+    if (x) x.addEventListener('click', fecharNovidadesModal);
+    const modal = document.getElementById('novidadesModal');
+    if (modal) {
+      modal.querySelectorAll('[data-close-novidades]').forEach((el) => {
+        el.addEventListener('click', fecharNovidadesModal);
+      });
+    }
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') fecharNovidadesModal();
+    });
+  }
+
+  async function carregarNovidadesHome() {
+    const area = document.getElementById('contentArea');
+    if (!area || !area.querySelector('.welcome-section')) return;
+    let box = document.getElementById('novidadesHome');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'novidadesHome';
+      box.className = 'novidades-home';
+      const welcome = area.querySelector('.welcome-section');
+      if (welcome && welcome.nextSibling) {
+        area.insertBefore(box, welcome.nextSibling);
+      } else if (welcome) {
+        welcome.insertAdjacentElement('afterend', box);
+      } else {
+        area.insertBefore(box, area.firstChild);
+      }
+    }
+    box.innerHTML =
+      '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3>' +
+      '<button type="button" class="novidades-home-abrir" id="novidadesHomeAbrir">Ver todas</button></div>' +
+      '<p class="novidades-home-loading">Carregando…</p>';
+    const abrirBtn = document.getElementById('novidadesHomeAbrir');
+    if (abrirBtn) abrirBtn.onclick = () => abrirNovidadesModal();
+    try {
+      const list = await fetchNovidades(8);
+      atualizarBadgeNovidades(list.length);
       box.innerHTML =
-        '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3></div>' +
-        '<div class="novidades-home-list">' +
-        items +
-        '</div>';
+        '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3>' +
+        '<button type="button" class="novidades-home-abrir" id="novidadesHomeAbrir2">Ver todas</button></div>' +
+        htmlListaNovidades(list);
+      const b2 = document.getElementById('novidadesHomeAbrir2');
+      if (b2) b2.onclick = () => abrirNovidadesModal();
     } catch (e) {
       console.warn('[novidades]', e);
       box.innerHTML =
         '<div class="novidades-home-head"><h3><i class="bx bx-news"></i> Novidades e correções</h3></div>' +
-        '<p class="novidades-home-empty">Não foi possível carregar as novidades agora.</p>';
+        '<p class="novidades-home-empty">Não foi possível carregar. Use o ícone de jornal ao lado de <strong>Sair</strong> depois de aplicar o script de novidades no banco.</p>';
     }
   }
+
+  window.bindNovidadesHeaderOnce = bindNovidadesHeaderOnce;
+  window.abrirNovidadesModal = abrirNovidadesModal;
 
   window.showWelcomeScreen = async function () {
     await showWelcomeScreen();
     pintarAvisoPedidosHome();
+    bindNovidadesHeaderOnce();
     carregarNovidadesHome();
   };
 

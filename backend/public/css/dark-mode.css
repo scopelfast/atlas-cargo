@@ -149,6 +149,27 @@
   background: #0c4a6e;
   color: #bae6fd;
 }
+[data-theme="dark"] .novidades-home-abrir {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+[data-theme="dark"] .novidades-modal-panel {
+  background: #0f172a;
+}
+[data-theme="dark"] .novidades-modal-header {
+  border-bottom-color: #334155;
+}
+[data-theme="dark"] .novidades-modal-header h3 {
+  color: #e2e8f0;
+}
+[data-theme="dark"] .novidades-modal-close {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+[data-theme="dark"] .novidades-modal-close:hover {
+  background: #334155;
+}
 
 [data-theme="dark"] .logout-btn {
   background: #475569;

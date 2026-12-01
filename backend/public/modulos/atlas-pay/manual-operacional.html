@@ -122,26 +122,24 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
-    }
-    .checklist { list-style: none; padding: 0; margin: 0; }
-    .checklist li {
-      padding: 8px 0 8px 28px;
-      position: relative;
-      border-bottom: 1px dashed var(--line);
-    }
-    .checklist li:before {
-      content: '☐';
-      position: absolute;
-      left: 0;
-      color: var(--muted);
+      margin: 12px 0;
     }
     footer {
-      margin-top: 8px;
+      margin-top: 28px;
       color: var(--muted);
       font-size: 0.85rem;
       text-align: center;
     }
     a.inline { color: var(--accent); font-weight: 600; }
+    ul.checklist { list-style: none; padding-left: 0; }
+    ul.checklist li { padding: 6px 0 6px 28px; position: relative; }
+    ul.checklist li::before {
+      content: '☐';
+      position: absolute;
+      left: 0;
+      color: var(--ok);
+      font-weight: 700;
+    }
     @media (max-width: 720px) {
       .grid-2 { grid-template-columns: 1fr; }
     }
@@ -153,12 +151,12 @@
       <h1><i class="bx bx-wallet"></i> Manual operacional — Atlas Pay</h1>
       <p>
         Passo a passo do menu <strong>9.7</strong>: contrato, conexão, fatura de uso, cobranças,
-        baixa com ajuste, WhatsApp (PIX/aviso), dashes e inadimplência.
+        baixa com ajuste, WhatsApp (manual + automação), chat, dashes e inadimplência com carência.
       </p>
       <div class="badges">
-        <span class="badge ok">Fases 1–4 + pré-PIX</span>
-        <span class="badge warn">Sem gateway / Pix automático</span>
-        <span class="badge">Atualizado 30/11/2026</span>
+        <span class="badge ok">Fases 1–4 + pré-PIX + automação WA</span>
+        <span class="badge warn">Sem gateway / Pix automático (baixa ao receber)</span>
+        <span class="badge">Atualizado 01/12/2026</span>
       </div>
     </header>
 
@@ -172,9 +170,10 @@
         <li><a href="#conexao">Cobrança de conexão</a></li>
         <li><a href="#uso">Fatura de uso (mensal)</a></li>
         <li><a href="#cobrancas">Cobranças, baixa e cancelamento</a></li>
-        <li><a href="#whatsapp">WhatsApp PIX e aviso</a></li>
-        <li><a href="#dash">Dashboards e mocks</a></li>
-        <li><a href="#inad">Alerta e bloqueio</a></li>
+        <li><a href="#chat">Baixa pelo chat</a></li>
+        <li><a href="#whatsapp">WhatsApp — manual e automático</a></li>
+        <li><a href="#dash">Dashboards</a></li>
+        <li><a href="#inad">Alerta, carência e bloqueio</a></li>
         <li><a href="#permissoes">Permissões</a></li>
         <li><a href="#fora">O que ainda não existe</a></li>
         <li><a href="#checklist">Checklist</a></li>
@@ -214,9 +213,9 @@
         </thead>
         <tbody>
           <tr>
-            <td>Publicar / versionar contrato de um agente</td>
-            <td>Atlas (<code>default</code>) com seletor</td>
-            <td>Tenant comum não versiona contrato alheio</td>
+            <td>Publicar conexão (A) no próprio tenant</td>
+            <td>Agenciador (ou Atlas no seletor)</td>
+            <td>Uso (B), regra e inadimplência: só Atlas no <code>default</code></td>
           </tr>
           <tr>
             <td>Calcular / aprovar / gerar fatura de <strong>uso</strong></td>
@@ -231,11 +230,11 @@
           <tr>
             <td>Baixar / cancelar cobrança de <strong>conexão</strong></td>
             <td>Login do <strong>agenciador</strong> que recebe</td>
-            <td>Atlas no seletor de outro tenant <em>não</em> baixa conexão dele</td>
+            <td>Também pelo <strong>chat da viagem</strong> (opcional)</td>
           </tr>
           <tr>
-            <td>Enviar WhatsApp PIX / aviso</td>
-            <td>Quem pode baixar aquela fatura + <code>FIN_COBRANCA_WHATSAPP</code></td>
+            <td>WhatsApp PIX / aviso (manual ou automático)</td>
+            <td>Quem pode baixar + <code>FIN_COBRANCA_WHATSAPP</code> (manual); automação pelos switches</td>
             <td>Destino = cadastro (não inventa número)</td>
           </tr>
         </tbody>
@@ -246,7 +245,7 @@
       <h2><i class="bx bx-buildings"></i> Operar agente (Atlas)</h2>
       <p>Só na sessão <code>default</code> aparece a barra <strong>Operar agente</strong>.</p>
       <ol class="steps">
-        <li>Escolha o cliente SaaS (ex.: <code>cleverson-scopel</code>) ou <em>Todos</em> na Visão geral / Dash Atlas.</li>
+        <li>Escolha o cliente SaaS ou <em>Todos</em> na Visão geral / Dash Atlas.</li>
         <li>As abas Contratos, Fatura de uso, Cobranças e Meu faturamento usam o tenant escolhido.</li>
         <li>Permissões <code>FIN_*</code> continuam as do seu login Atlas.</li>
       </ol>
@@ -257,24 +256,29 @@
 
     <section id="contrato">
       <h2><i class="bx bx-file"></i> Contrato</h2>
-      <p>Aba <strong>Contratos</strong>.</p>
+      <p>Aba <strong>Contratos</strong>. Versões antigas <strong>não se editam</strong> — publique outra.</p>
       <ol class="steps">
-        <li><strong>Regra financeira ativa</strong>: deixe <code>Não</code> até o go-live combinado.</li>
+        <li><strong>Regra financeira</strong>: deixe <code>Não</code> até o go-live combinado.</li>
         <li><strong>Política de inadimplência</strong>:
           <ul>
             <li><code>Alerta</code> — avisa e deixa operar.</li>
-            <li><code>Bloqueio</code> — trava operações <em>novas</em> se houver cobrança <strong>vencida</strong>.</li>
+            <li><code>Bloqueio</code> — trava operações <em>novas</em> após a carência (ver abaixo).</li>
           </ul>
         </li>
-        <li><strong>Início da vigência</strong> (só Atlas): data em fuso <code>America/Sao_Paulo</code>.
-          Na 1ª publicação pode nascer no 1º do mês; antecipar início na vigente cobre lacuna do fechamento (não inventa meses sem contrato).</li>
-        <li>Em <strong>A · Conexão</strong>: componentes (Fixo, % do frete, por carga…). Um tipo por grupo.</li>
-        <li>Em <strong>B · Uso</strong>: componentes do SaaS mensal.</li>
-        <li><strong>Publicar versão</strong> — fecha a anterior e abre a nova.</li>
+        <li><strong>Dias após vencimento para bloquear</strong> (carência): padrão <code>3</code>.
+          <code>0</code> = bloqueia ao vencer. Na carência: alerta + WhatsApp (se configurado).</li>
+        <li><strong>Início da vigência</strong> (só Atlas): data em fuso <code>America/Sao_Paulo</code>.</li>
+        <li><strong>A · Conexão</strong>: no máximo 1 linha por tipo (fixo, %, …). Tipos diferentes somam.</li>
+        <li><strong>B · Uso</strong>: tabela Atlas (<code>default</code>) — agenciador só consulta.</li>
+        <li><strong>Publicar versão</strong>.</li>
       </ol>
+      <p>
+        No <strong>Histórico de versões</strong>: bolinha verde ao lado da versão = vigente;
+        em Regra, verde = ligada / vermelha = desligada. Lápis abre o detalhe.
+      </p>
       <div class="callout">
         Cobranças / fechamentos já gerados <strong>não mudam de valor</strong> ao publicar outra versão.
-        O valor da fatura é imutável (<code>VALOR_CENTAVOS</code>); ajuste só na baixa (ver abaixo).
+        Ajuste só na baixa.
       </div>
     </section>
 
@@ -283,120 +287,98 @@
       <p>Nasce em <strong>Gerenciar Viagens</strong>, não nesta tela.</p>
       <ol class="steps">
         <li>Motorista <strong>aceita</strong> → não gera cobrança.</li>
-        <li>Torre <strong>confirma</strong> → se regra = <code>S</code>, nasce <code>ABERTA</code> na mesma transação.</li>
-        <li>Desistência / reativação / remoção do motorista confirmado → cancela a cobrança (com origem Torre/Motorista/Sistema).</li>
-        <li>Confirmar de novo depois de reativar pode gerar <strong>outra</strong> cobrança.</li>
+        <li>Torre <strong>confirma</strong> → se regra = <code>S</code>, nasce <code>ABERTA</code>.</li>
+        <li>Se <code>fin_wa_pix_na_confirmacao = S</code> e PIX/Switch/telefone ok → WhatsApp PIX automático.</li>
+        <li>Desistência / reativação / remoção do confirmado → cancela a cobrança.</li>
       </ol>
-      <div class="callout warn">
-        Remover motorista sem convocação CONFIRMADA não mexe no financeiro.
-      </div>
     </section>
 
     <section id="uso">
       <h2><i class="bx bx-calendar-check"></i> Fatura de uso (mensal)</h2>
       <p>Aba <strong>Fatura de uso</strong>. Ordem fixa — só a <strong>Atlas</strong> calcula / aprova / gera:</p>
       <ol class="steps">
-        <li>Competência <code>AAAA-MM</code> (ex.: <code>2026-11</code>), fuso SP.</li>
-        <li><strong>Prévia</strong> (sem gravar) — números e exceções.</li>
-        <li>Corrija frete inválido / lacunas se aparecerem.</li>
-        <li><strong>Calcular</strong> → rascunho · <strong>Recalcular</strong> só antes de aprovar.</li>
-        <li><strong>Aprovar</strong> — congela a memória; vencimento = aprovação + <strong>10 dias</strong> corridos (SP).</li>
-        <li><strong>Gerar cobrança</strong> — cria a dívida do agenciador para a Atlas (ação explícita).</li>
+        <li>Competência <code>AAAA-MM</code> (fuso SP).</li>
+        <li><strong>Prévia</strong> → <strong>Calcular</strong> → <strong>Aprovar</strong> → <strong>Gerar cobrança</strong>.</li>
+        <li>Se <code>fin_wa_pix_no_gerar_uso = S</code> (só <code>default</code>) → PIX WhatsApp ao agenciador na geração.</li>
       </ol>
-      <h3>Regras comerciais (D1–D7)</h3>
-      <table>
-        <thead><tr><th>ID</th><th>Regra</th></tr></thead>
-        <tbody>
-          <tr><td>D1</td><td>1ª convocação operacional por viagem; mãe agrupadora fora; filhas contam</td></tr>
-          <tr><td>D2</td><td>% sobre soma de <code>VLFRETE</code> das anunciadas; inválido → bloqueia aprovação</td></tr>
-          <tr><td>D3</td><td>Intervalos por vigência; FIXO pró-rata; eventos no contrato da data</td></tr>
-          <tr><td>D4</td><td>Regra N: prévia ok; bloqueia aprovação e geração</td></tr>
-          <tr><td>D5</td><td>Mês civil SP <code>[1º 00:00, 1º+1 00:00)</code></td></tr>
-          <tr><td>D6</td><td>Beneficiário da cobrança de uso = <code>default</code></td></tr>
-          <tr><td>D7</td><td>Sem componente USO → total 0, sem cobrança</td></tr>
-        </tbody>
-      </table>
       <div class="callout bad">
-        Com regra <code>N</code>, aprovação/geração bloqueadas é <strong>esperado</strong> — não é bug.
+        Com regra <code>N</code>, aprovação/geração bloqueadas é <strong>esperado</strong>.
         Atlas não se fatura uso (default → default).
       </div>
     </section>
 
     <section id="cobrancas">
       <h2><i class="bx bx-receipt"></i> Cobranças, baixa e cancelamento</h2>
-      <p>Aba <strong>Cobranças</strong>. Filtro padrão: <strong>Aberta</strong>.</p>
+      <p>Aba <strong>Cobranças</strong>. Filtro padrão: <strong>Aberta</strong>. Lápis abre o detalhe.</p>
       <ol class="steps">
-        <li>Clique <strong>Ver</strong> → detalhe, composição, eventos.</li>
         <li>Motivo obrigatório (mín. 3 caracteres) para baixa ou cancelamento.</li>
-        <li><strong>Baixa manual</strong> — quita a fatura (status <code>PAGA</code>).</li>
-        <li><strong>Cancelar</strong> — se estava paga, reverte a baixa e cancela.</li>
+        <li><strong>Baixa manual</strong> — quita (<code>PAGA</code>). Desconto <em>ou</em> acréscimo (não os dois).</li>
+        <li><strong>Cancelar</strong> — se estava paga, reverte e cancela.</li>
+        <li>Na baixa, se switches ligados: recibo ao pagador e/ou aviso ao tenant.</li>
       </ol>
+      <p>Aba <strong>Log cobrança</strong>: decisões (gerou / não gerou) na confirmação — útil para auditoria.</p>
+    </section>
 
-      <h3>Desconto / acréscimo na baixa</h3>
+    <section id="chat">
+      <h2><i class="bx bx-message-dots"></i> Baixa pelo chat</h2>
+      <p>Módulo <strong>4.2 Chat</strong>, conversa ligada a uma viagem com fatura de conexão aberta.</p>
       <ul>
-        <li>O valor original da fatura <strong>não muda</strong>.</li>
-        <li>Informe <strong>desconto</strong> <em>ou</em> <strong>acréscimo</strong> (não os dois). Preview mostra o liquidado.</li>
-        <li>Grava <code>AJUSTE_CENTAVOS</code> e <code>VL_LIQUIDADO_CENTAVOS</code>; evento <code>BAIXA_MANUAL</code> com memória.</li>
-        <li>Baixa parcial (deixar saldo aberto) <strong>ainda não existe</strong>.</li>
+        <li>Banner Atlas Pay (não bloqueia o chat).</li>
+        <li>Quem tem <code>FIN_COBRANCA_BAIXAR</code> e é o beneficiário pode baixar dali.</li>
+        <li>É atalho opcional — a operação completa continua em 9.7.</li>
       </ul>
-
-      <table>
-        <thead>
-          <tr><th>Status</th><th>Significado</th><th>Ações</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><code>ABERTA</code></td><td>Dívida em aberto</td><td>Baixar, cancelar, WhatsApp</td></tr>
-          <tr><td><code>PAGA</code></td><td>Quitada (com ou sem ajuste)</td><td>Consultar; cancelar com reversão se necessário</td></tr>
-          <tr><td><code>CANCELADA</code></td><td>Histórico — não é dívida</td><td>Filtrar; não apaga</td></tr>
-        </tbody>
-      </table>
     </section>
 
     <section id="whatsapp">
-      <h2><i class="bx bxl-whatsapp"></i> WhatsApp PIX e aviso</h2>
-      <p>Disparo <strong>manual</strong> no detalhe da cobrança aberta: <strong>Enviar PIX</strong> e <strong>Avisar WhatsApp</strong>.</p>
+      <h2><i class="bx bxl-whatsapp"></i> WhatsApp — manual e automático</h2>
 
-      <h3>Configuração (tenant <code>default</code>)</h3>
+      <h3>Manual (detalhe da cobrança aberta)</h3>
+      <p><strong>Enviar PIX</strong> e <strong>Avisar WhatsApp</strong> — exigem <code>FIN_COBRANCA_WHATSAPP</code>.</p>
+
+      <h3>Automação (switches em 9.4 Configurações → Atlas Pay)</h3>
+      <table>
+        <thead><tr><th>Chave</th><th>Efeito</th></tr></thead>
+        <tbody>
+          <tr><td><code>fin_wa_pix_na_confirmacao</code></td><td>S = PIX na confirmação da torre (conexão)</td></tr>
+          <tr><td><code>fin_wa_pix_no_gerar_uso</code></td><td>S = PIX ao gerar uso/mensalidade (só default)</td></tr>
+          <tr><td><code>fin_wa_na_baixa_pagador</code></td><td>S = recibo ao pagador na baixa</td></tr>
+          <tr><td><code>fin_wa_na_baixa_tenant</code></td><td>S = aviso ao tenant na baixa</td></tr>
+        </tbody>
+      </table>
+      <p>Textos/templates editáveis em 9.4. Se faltar config, gera <code>SKIP_CONFIG</code> no log e aviso ao gestor (não trava a operação).</p>
+
+      <h3>Pré-requisitos</h3>
       <table>
         <thead><tr><th>Onde</th><th>O quê</th></tr></thead>
         <tbody>
           <tr>
-            <td><code>CONFIGURACAO</code></td>
-            <td>
-              <code>fin_pix_chave</code>, <code>fin_pix_tipo</code> (EVP|CPF|CNPJ|EMAIL|TELEFONE),
-              <code>fin_pix_titular</code>, <code>fin_pix_cidade</code> (opcional)
-            </td>
+            <td>9.4 / <code>CONFIGURACAO</code></td>
+            <td><code>fin_pix_chave</code>, <code>fin_pix_tipo</code>, <code>fin_pix_titular</code>, cidade (opcional)</td>
           </tr>
           <tr>
-            <td>Configurações → Switch / WhatsApp</td>
-            <td>Token e endpoint Switch do <code>default</code> (mesmo canal Apoio / senha)</td>
+            <td>9.4 → Switch / WhatsApp</td>
+            <td>Token e endpoint do canal</td>
           </tr>
           <tr>
-            <td>9.5 → Clientes · <code>TELEFONE</code></td>
-            <td>Destino das faturas de <strong>uso</strong> (agenciador)</td>
-          </tr>
-          <tr>
-            <td>Cadastro do motorista · celular</td>
-            <td>Destino das faturas de <strong>conexão</strong></td>
+            <td>Cadastro / 9.5</td>
+            <td>Telefone do motorista (conexão) ou do agenciador (uso)</td>
           </tr>
         </tbody>
       </table>
-      <div class="callout warn">
-        Sem chave PIX ou sem telefone válido no cadastro o envio falha com mensagem clara.
-        Não há tela de edição dessas chaves no 9.7 ainda — ajuste em <code>CONFIGURACAO</code> / 9.5.
-      </div>
-      <p>Log append-only: <code>FIN_WHATSAPP_LOG</code> (destino mascarado). Régua automática (D+1 / vencido) ainda não.</p>
+      <p>Log: <code>FIN_WHATSAPP_LOG</code> (destino mascarado).</p>
+      <p>Detalhe admin: <code>docs/ATLAS_PAY_MANUAL_CONFIG_ADMIN_OPERACAO.md</code> ·
+        <code>docs/ATLAS_PAY_CONFIG_WHATSAPP_AUTOMACAO.md</code>.</p>
     </section>
 
     <section id="dash">
-      <h2><i class="bx bx-bar-chart-alt-2"></i> Dashboards e mocks</h2>
+      <h2><i class="bx bx-bar-chart-alt-2"></i> Dashboards</h2>
       <table>
         <thead><tr><th>Onde</th><th>Quem</th><th>Conteúdo</th></tr></thead>
         <tbody>
           <tr>
             <td>Aba <strong>Dash Atlas</strong></td>
             <td>Só login <code>default</code></td>
-            <td>Conexão Atlas × clientes, uso SaaS, ranking, top motoristas (API real)</td>
+            <td>Conexão × clientes, uso SaaS, ranking, top motoristas (dados reais)</td>
           </tr>
           <tr>
             <td>Aba <strong>Meu faturamento</strong></td>
@@ -406,83 +388,78 @@
           <tr>
             <td>Visão geral → Relatórios</td>
             <td>—</td>
-            <td>Atalhos para as abas Dash Atlas e Meu faturamento</td>
+            <td>Atalhos para as abas (sem mocks)</td>
           </tr>
         </tbody>
       </table>
     </section>
 
     <section id="inad">
-      <h2><i class="bx bx-shield"></i> Alerta e bloqueio</h2>
+      <h2><i class="bx bx-shield"></i> Alerta, carência e bloqueio</h2>
       <table>
         <thead>
           <tr><th>Situação</th><th>Política</th><th>Efeito</th></tr>
         </thead>
         <tbody>
           <tr><td>ABERTA no prazo</td><td>qualquer</td><td>Aviso; opera</td></tr>
+          <tr><td>ABERTA vencida, dentro da carência</td><td>BLOQUEIO</td><td>Alerta + WA (se config.); ainda opera</td></tr>
+          <tr><td>ABERTA vencida, após carência (N dias)</td><td>BLOQUEIO</td><td>403 em aceitar/criar/confirmar/disparar</td></tr>
           <tr><td>ABERTA vencida</td><td>ALERTA</td><td>Aviso; opera</td></tr>
-          <tr><td>ABERTA vencida</td><td>BLOQUEIO</td><td>403 em: aceitar carga/convocação, criar convocação, confirmar, disparar campanha</td></tr>
           <tr><td>PAGA / CANCELADA / regra N</td><td>—</td><td>Liberado</td></tr>
         </tbody>
       </table>
-      <p>Não bloqueia login, mapa, estoque, consulta nem viagem já confirmada. Não bloqueia o <code>default</code> por dívida gerada contra ele mesmo.</p>
+      <p>Não bloqueia login, mapa, estoque, consulta nem viagem já confirmada.</p>
     </section>
 
     <section id="permissoes">
       <h2><i class="bx bx-shield-quarter"></i> Permissões</h2>
-      <p>Aba <strong>Permissões</strong> (quem tem <code>FIN_GERENCIAR_PERMISSOES</code>). Modo STRICT após bootstrap admin.</p>
+      <p>Aba <strong>Permissões</strong> (quem tem <code>FIN_GERENCIAR_PERMISSOES</code>).</p>
       <table>
         <thead><tr><th>Código</th><th>Uso típico</th></tr></thead>
         <tbody>
           <tr><td><code>FIN_CONSULTAR</code> / <code>FIN_COBRANCA_CONSULTAR</code></td><td>Ver resumo, dashes, cobranças</td></tr>
           <tr><td><code>FIN_CONTRATO_*</code></td><td>Consultar / criar / versionar contrato</td></tr>
           <tr><td><code>FIN_COBRANCA_GERAR</code></td><td>Calcular fechamento / gerar cobrança</td></tr>
-          <tr><td><code>FIN_COBRANCA_BAIXAR</code></td><td>Baixa (com ou sem ajuste)</td></tr>
+          <tr><td><code>FIN_COBRANCA_BAIXAR</code></td><td>Baixa (9.7 ou chat)</td></tr>
           <tr><td><code>FIN_COBRANCA_CANCELAR</code></td><td>Cancelar cobrança</td></tr>
-          <tr><td><code>FIN_COBRANCA_WHATSAPP</code></td><td>Enviar PIX / aviso</td></tr>
+          <tr><td><code>FIN_COBRANCA_WHATSAPP</code></td><td>Enviar PIX / aviso manual</td></tr>
           <tr><td><code>FIN_CONFIGURAR</code></td><td>Aprovar fechamento / parâmetros</td></tr>
         </tbody>
       </table>
-      <p>Perfis: Consulta · Operador · Gestor · Admin. WhatsApp entra a partir de Operador.</p>
     </section>
 
     <section id="fora">
       <h2><i class="bx bx-block"></i> O que ainda não existe</h2>
       <ul>
-        <li>Pix automático, QR dinâmico, webhook, Asaas / gateway (Fase 5)</li>
-        <li>Régua WhatsApp automática (D+1 / vencido)</li>
+        <li>Gateway PIX (baixa automática ao receber) — ver <code>docs/ATLAS_PAY_FASE5_GATEWAY_PIX_CONTRATO.md</code></li>
         <li>Baixa parcial com saldo em aberto</li>
-        <li>Tela no 9.7 para editar <code>fin_pix_*</code> (hoje via <code>CONFIGURACAO</code>)</li>
-        <li>2ª via PDF / texto composição para colar</li>
+        <li>2ª via PDF</li>
         <li>Mistura com Cobrança 7.1 do estoque</li>
       </ul>
-      <div class="callout">
-        Histórico <code>CANCELADA</code> no HML vem de testes — não é dívida.
-        O financeiro é append-only: não apague linhas de <code>FIN_COBRANCA</code> sem autorização.
-      </div>
     </section>
 
     <section id="checklist">
       <h2><i class="bx bx-list-check"></i> Checklist rápido</h2>
       <ul class="checklist">
         <li>Login Atlas · seletor no agente piloto · contrato publicado (regra N no começo)</li>
-        <li>Prévia do mês → calcular → (só Atlas) aprovar → gerar cobrança</li>
-        <li>Cobranças filtradas em Aberta · composição / eventos ok</li>
+        <li>Carência de bloqueio definida (dias após vencimento)</li>
+        <li>Prévia do mês → calcular → aprovar → gerar cobrança (só Atlas)</li>
+        <li>Cobranças Aberta · composição / eventos ok</li>
         <li>Baixa com desconto ou acréscimo · liquidado conferido</li>
-        <li><code>fin_pix_chave</code> + Switch default + telefone do cliente/motorista</li>
-        <li>Avisar WhatsApp e/ou Enviar PIX em uma ABERTA</li>
-        <li>Dash Atlas / Meu faturamento / links dos mocks</li>
-        <li>Política inadimplência alinhada (ALERTA vs BLOQUEIO)</li>
-        <li>Regra só em S no go-live combinado · Pix automático ainda não</li>
+        <li><code>fin_pix_*</code> + Switch + telefone · switches WA S/N conforme política</li>
+        <li>Testar PIX na confirmação / gerar uso / baixa (se ligados)</li>
+        <li>Chat com banner em viagem com fatura aberta (quem tem FIN)</li>
+        <li>Dash Atlas / Meu faturamento</li>
+        <li>Regra só em S no go-live · gateway PIX ainda não</li>
       </ul>
     </section>
 
     <footer>
-      Atlas Cargo · Atlas Pay · Manual operacional · 30/11/2026<br />
-      Detalhe técnico:
-      <code>docs/ATLAS_PAY_PRE_PIX_OPERACAO.md</code> ·
-      <code>docs/ATLAS_PAY_FECHAMENTO_FASES_1_A_4.md</code> ·
-      <code>docs/ATLAS_PAY_EVOLUCAO_AGENTES.md</code>
+      Atlas Cargo · Atlas Pay · Manual operacional · 01/12/2026<br />
+      Detalhe:
+      <code>docs/ATLAS_PAY_MANUAL_CONFIG_ADMIN_OPERACAO.md</code> ·
+      <code>docs/ATLAS_PAY_CONFIG_WHATSAPP_AUTOMACAO.md</code> ·
+      <code>docs/ATLAS_PAY_PRE_PIX_OPERACAO.md</code>
       <br />
       <a class="inline" href="index.html">Voltar ao módulo</a>
     </footer>

@@ -439,10 +439,27 @@
           <button type="button" class="logout-btn btn-idioma-dash" data-locale="pt-BR" title="Português" style="padding: 6px 10px; font-size: 0.85rem;">PT</button>
           <button type="button" class="logout-btn btn-idioma-dash" data-locale="es-PY" title="Español" style="padding: 6px 10px; font-size: 0.85rem;">ES</button>
         </div>
+        <button type="button" class="header-icon-btn" id="headerBtnNovidades" title="Novidades e correções" aria-label="Novidades e correções" aria-haspopup="dialog">
+          <i class="bx bx-news" aria-hidden="true"></i>
+          <span class="header-icon-badge" id="headerBadgeNovidades" data-count="0" style="display:none">0</span>
+        </button>
         <button type="button" class="logout-btn" id="logoutBtn" title="Sair" data-i18n-title="web.dashboard.sair">
           <i class="bx bx-log-out" aria-hidden="true"></i>
           <span data-i18n="web.dashboard.sair">Sair</span>
         </button>
+      </div>
+    </div>
+
+    <div id="novidadesModal" class="novidades-modal" style="display:none" role="dialog" aria-modal="true" aria-labelledby="novidadesModalTitle" hidden>
+      <div class="novidades-modal-backdrop" data-close-novidades="1"></div>
+      <div class="novidades-modal-panel" role="document">
+        <div class="novidades-modal-header">
+          <h3 id="novidadesModalTitle"><i class="bx bx-news" aria-hidden="true"></i> Novidades e correções</h3>
+          <button type="button" class="novidades-modal-close" id="novidadesModalX" aria-label="Fechar" title="Fechar">&times;</button>
+        </div>
+        <div class="novidades-modal-body" id="novidadesModalBody">
+          <p class="novidades-home-loading">Carregando…</p>
+        </div>
       </div>
     </div>
 
