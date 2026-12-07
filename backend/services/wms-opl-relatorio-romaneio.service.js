@@ -3,7 +3,7 @@
 const { inferirConservacaoPorNome } = require('../utils/wms-conservacao-ol');
 
 /**
- * Monta HTML imprimível estilo romaneio (separação / conferência), A4 vertical, alinhado ao modelo operacional Mana.
+ * Monta HTML imprimível estilo romaneio (separação / conferência), A4 vertical, alinhado ao modelo operacional Cliente 01.
  * Conservação (romaneio): NCM do cadastro → tipo frio no cadastro → heurística na descrição → SECO.
  * Cadastro com TIPO=SECO não “puxa” linguiça/frango etc. para o romaneio seco se NCM ou descrição indicarem frio.
  */
@@ -31,7 +31,7 @@ function corrigirNomeArquivoExibicao(name) {
 }
 
 /**
- * Código OL Mana / Teknisa: 10 caracteres alfanuméricos → máscara d.dd.dd.ddd.dd
+ * Código OL Cliente 01 / Teknisa: 10 caracteres alfanuméricos → máscara d.dd.dd.ddd.dd
  * Ex.: 6010305100 → 6.01.03.051.00 / 63109100AA → 6.31.09.100.AA
  * Se não tiver exatamente 10 caracteres alfanuméricos, devolve o valor original (sem máscara).
  */

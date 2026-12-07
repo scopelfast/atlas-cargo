@@ -313,6 +313,24 @@
     return (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
 
+  function subAjustePago(fatura, ajuste) {
+    var aj = Number(ajuste) || 0;
+    if (!aj) return '';
+    return (
+      'fatura ' +
+      fmtBRL(fatura) +
+      ' · ' +
+      (aj > 0 ? 'acréscimo ' : 'desconto ') +
+      fmtBRL(Math.abs(aj))
+    );
+  }
+
+  function htmlPagoComAjuste(liquidado, fatura, ajuste) {
+    var linha = subAjustePago(fatura, ajuste);
+    if (!linha) return fmtBRL(liquidado);
+    return '<strong>' + fmtBRL(liquidado) + '</strong><span class="ap-ajuste-linha">' + linha + '</span>';
+  }
+
   /** Valores já em reais (ex.: base % / VLFRETE), não centavos. */
   function fmtReais(reais) {
     var n = Number(reais) || 0;
@@ -889,6 +907,8 @@
         '<div class="stat-card-icon"><i class="bx bx-check-circle"></i></div>' +
         '<div class="stat-card-content"><h4>Pagas (todas)</h4><p class="stat-value">' +
         fmtBRL(r.centavos_pagos) +
+        '</p><p class="stat-sub">' +
+        (subAjustePago(r.centavos_fatura, r.centavos_ajuste) || (r.pagas || 0) + ' cobrança(s)') +
         '</p></div></div>' +
         '<div class="dashboard-stat-card info">' +
         '<div class="stat-card-icon"><i class="bx bx-x-circle"></i></div>' +
@@ -1283,7 +1303,20 @@
     return '<span class="ap-cell-clip" title="' + escAttr(s) + '">' + escAttr(s) + '</span>';
   }
 
-  function renderResumoCobrancas(rowsRaw) {
+  var cobRowsResumo = [];
+
+  function centavosNoControle(c, preview) {
+    if (preview && String(preview.id) === String(c.ID) && preview.centavos != null) {
+      return Number(preview.centavos) || 0;
+    }
+    var st = String(c.STATUS || '').toUpperCase();
+    if (st === 'PAGA' && c.VL_LIQUIDADO_CENTAVOS != null && c.VL_LIQUIDADO_CENTAVOS !== '') {
+      return Number(c.VL_LIQUIDADO_CENTAVOS) || 0;
+    }
+    return Number(c.VALOR_CENTAVOS) || 0;
+  }
+
+  function renderResumoCobrancas(rowsRaw, preview) {
     var box = document.getElementById('cobResumoModalidade');
     if (!box) return;
     var abertas = (rowsRaw || []).filter(function (c) {
@@ -1293,8 +1326,12 @@
     var uso = 0;
     var nCx = 0;
     var nUso = 0;
+    var comDigitado = false;
     abertas.forEach(function (c) {
-      var v = Number(c.VALOR_CENTAVOS) || 0;
+      var v = centavosNoControle(c, preview);
+      if (preview && String(preview.id) === String(c.ID) && v !== (Number(c.VALOR_CENTAVOS) || 0)) {
+        comDigitado = true;
+      }
       if (String(c.MODALIDADE || '').toUpperCase() === 'USO_PLATAFORMA') {
         uso += v;
         nUso += 1;
@@ -1313,7 +1350,9 @@
       '</span>' +
       '<span class="ap-cob-chip-sub">' +
       nCx +
-      ' aberta(s) · motorista → ' +
+      ' aberta(s)' +
+      (comDigitado ? ' · com o acréscimo digitado' : '') +
+      ' · motorista → ' +
       nomeEsc +
       '</span></div>' +
       '<div class="ap-cob-chip ap-cob-chip-b">' +
@@ -1328,7 +1367,18 @@
       ' → Atlas</span></div>';
   }
 
+  function restaurarControleCobranca() {
+    if (cobRowsResumo && cobRowsResumo.length) renderResumoCobrancas(cobRowsResumo);
+    if (!cobSelId || !cobrancasPorId[String(cobSelId)]) return;
+    var c = cobrancasPorId[String(cobSelId)];
+    pintarValorGrid(
+      cobSelId,
+      htmlValorComAjuste(c.VALOR_CENTAVOS, c.AJUSTE_CENTAVOS, c.VL_LIQUIDADO_CENTAVOS)
+    );
+  }
+
   function fecharDetalheCob() {
+    restaurarControleCobranca();
     var modal = document.getElementById('apCobModal');
     if (modal) modal.style.display = 'none';
     document.querySelectorAll('#cobrancasGrid tr.ap-row-sel').forEach(function (tr) {
@@ -1348,6 +1398,56 @@
     });
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape' && modal.style.display === 'flex') fecharDetalheCob();
+    });
+  }
+
+  function legendaAjusteDetalhe(det) {
+    return String(det || '').replace(
+      /original=(\d+)c ajuste=(-?\d+)c liquidado=(\d+)c/g,
+      function (_, o, a, l) {
+        var aj = Number(a);
+        var nome = aj > 0 ? 'acréscimo' : 'desconto';
+        return (
+          'fatura ' +
+          fmtBRL(o) +
+          ' · ' +
+          nome +
+          ' ' +
+          fmtBRL(Math.abs(aj)) +
+          ' · liquidado ' +
+          fmtBRL(l)
+        );
+      }
+    );
+  }
+
+  function htmlValorComAjuste(valor, ajuste, liquidado) {
+    if (valor == null || valor === '') return '—';
+    var base = fmtBRL(valor);
+    var aj = ajuste == null || ajuste === '' ? null : Number(ajuste);
+    if (aj == null || !Number.isFinite(aj) || aj === 0) return base;
+    var nome = aj > 0 ? 'acréscimo ' : 'desconto ';
+    var fim = liquidado != null && liquidado !== '' ? fmtBRL(liquidado) : fmtBRL(Number(valor) + aj);
+    return (
+      '<strong>' +
+      fim +
+      '</strong><span class="ap-ajuste-linha">fatura ' +
+      base +
+      ' · ' +
+      nome +
+      fmtBRL(Math.abs(aj)) +
+      '</span>'
+    );
+  }
+
+  function pintarValorGrid(id, html) {
+    var grid = document.getElementById('cobrancasGrid');
+    if (!grid || id == null) return;
+    grid.querySelectorAll('tbody tr').forEach(function (tr) {
+      var rid = tr.getAttribute('data-grid-id');
+      if (rid == null || String(rid) !== String(id)) return;
+      var val = tr.querySelector('[data-field="VALOR"] .cell-value') || tr.querySelector('[data-field="VALOR"]');
+      if (val) val.innerHTML = html;
     });
   }
 
@@ -1407,7 +1507,11 @@
             '</td><td class="ap-td-nowrap">' +
             dash(conv) +
             '</td><td class="ap-td-nowrap">' +
-            (val != null ? fmtBRL(val) : '—') +
+            htmlValorComAjuste(
+              val,
+              d.AJUSTE_CENTAVOS != null ? d.AJUSTE_CENTAVOS : d.ajuste_centavos,
+              d.VL_LIQUIDADO_CENTAVOS != null ? d.VL_LIQUIDADO_CENTAVOS : d.vl_liquidado_centavos
+            ) +
             '</td><td>' +
             htmlCelulaClip(tip) +
             '</td><td class="ap-td-nowrap">' +
@@ -1438,12 +1542,15 @@
         qsAb.set('status', 'ABERTA');
         if (mod) qsAb.set('modalidade', mod);
         var ab = await api('/cobrancas?' + qsAb.toString());
-        renderResumoCobrancas(ab.cobrancas || []);
+        cobRowsResumo = ab.cobrancas || [];
+        renderResumoCobrancas(cobRowsResumo);
       } catch (eRes) {
-        renderResumoCobrancas(rowsRaw);
+        cobRowsResumo = rowsRaw;
+        renderResumoCobrancas(cobRowsResumo);
       }
     } else {
-      renderResumoCobrancas(rowsRaw);
+      cobRowsResumo = rowsRaw;
+      renderResumoCobrancas(cobRowsResumo);
     }
     var rows = rowsRaw.map(function (c) {
       var id = String(c.ID);
@@ -1460,8 +1567,8 @@
         BENEFICIARIO_HTML: htmlCelulaClip(rotuloBeneficiarioCob(c)),
         VIAGEM: dash(c.IDVIAGEM),
         CONVOCACAO: dash(c.IDCONVOCACAO),
-        VALOR: fmtBRL(c.VALOR_CENTAVOS),
-        VALOR_SORT: Number(c.VALOR_CENTAVOS) || 0,
+        VALOR: htmlValorComAjuste(c.VALOR_CENTAVOS, c.AJUSTE_CENTAVOS, c.VL_LIQUIDADO_CENTAVOS),
+        VALOR_SORT: Number(c.VL_LIQUIDADO_CENTAVOS != null ? c.VL_LIQUIDADO_CENTAVOS : c.VALOR_CENTAVOS) || 0,
         QUANDO: fmtQuando(c.DH_CRIACAO),
       };
     });
@@ -1667,7 +1774,7 @@
               fmtQuando(e.DH_EVENTO) +
               '</strong> — ' +
               dash(e.TIPO) +
-              (e.DETALHE ? ': ' + e.DETALHE : '') +
+              (e.DETALHE ? ': ' + escAttr(legendaAjusteDetalhe(e.DETALHE)) : '') +
               '</li>'
             );
           })
@@ -1678,18 +1785,9 @@
       '<div class="ap-cob-grid">' +
       cobField('Situação', badgeStatus(c.STATUS)) +
       cobField('Tipo', badgeModalidade(c.MODALIDADE) + ' · ' + direcaoCob(c)) +
-      cobField('Valor', fmtBRL(c.VALOR_CENTAVOS)) +
-      (c.AJUSTE_CENTAVOS != null || c.VL_LIQUIDADO_CENTAVOS != null
-        ? cobField(
-            'Ajuste / liquidado',
-            (Number(c.AJUSTE_CENTAVOS) || 0) === 0
-              ? fmtBRL(c.VL_LIQUIDADO_CENTAVOS != null ? c.VL_LIQUIDADO_CENTAVOS : c.VALOR_CENTAVOS)
-              : (Number(c.AJUSTE_CENTAVOS) > 0 ? '+' : '') +
-                fmtBRL(Math.abs(Number(c.AJUSTE_CENTAVOS) || 0)) +
-                ' → ' +
-                fmtBRL(c.VL_LIQUIDADO_CENTAVOS)
-          )
-        : '') +
+      '<div class="ap-cob-field"><strong>Valor</strong><span id="apCobValorControle">' +
+      htmlValorComAjuste(c.VALOR_CENTAVOS, c.AJUSTE_CENTAVOS, c.VL_LIQUIDADO_CENTAVOS) +
+      '</span></div>' +
       cobField('Criada em', fmtQuando(c.DH_CRIACAO)) +
       cobField('Pagador', rotuloPagadorCob(c)) +
       cobField('Beneficiário', rotuloBeneficiarioCob(c)) +
@@ -2333,16 +2431,27 @@
     if (desc > 0 && acre > 0) {
       prev.textContent = 'Use só desconto ou só acréscimo';
       prev.style.color = '#b91c1c';
+      restaurarControleCobranca();
       return;
     }
     var liq = cobSelValorCentavos - Math.round(desc * 100) + Math.round(acre * 100);
     if (liq < 0) {
       prev.textContent = 'Desconto maior que a fatura';
       prev.style.color = '#b91c1c';
+      restaurarControleCobranca();
       return;
     }
     prev.style.color = '';
     prev.textContent = fmtBRL(liq);
+    var ajuste = liq - cobSelValorCentavos;
+    var html =
+      ajuste === 0 ? fmtBRL(cobSelValorCentavos) : htmlValorComAjuste(cobSelValorCentavos, ajuste, liq);
+    var valorEl = document.getElementById('apCobValorControle');
+    if (valorEl) valorEl.innerHTML = html;
+    pintarValorGrid(cobSelId, html);
+    if (cobRowsResumo && cobRowsResumo.length) {
+      renderResumoCobrancas(cobRowsResumo, { id: cobSelId, centavos: liq });
+    }
   }
 
   function initTabs() {
@@ -2417,7 +2526,7 @@
       '<col class="ap-col-val"><col class="ap-col-qtd">' +
       '</colgroup><thead><tr>' +
       '<th class="ap-col-rank">#</th><th class="ap-col-nome">Motorista</th>' +
-      '<th class="ap-col-val">Pago</th><th class="ap-col-val">Aberto</th><th class="ap-col-qtd">Qtd</th>' +
+      '<th class="ap-col-val">Pago</th><th class="ap-col-val">Aberto</th><th class="ap-col-qtd">Pagas</th>' +
       '</tr></thead><tbody>' +
       rows
         .map(function (row, idx) {
@@ -2441,13 +2550,13 @@
             label +
             '</td>' +
             '<td class="ap-col-val">' +
-            fmtBRL(row.centavos_pagos) +
+            htmlPagoComAjuste(row.centavos_pagos, row.centavos_fatura, row.centavos_ajuste) +
             '</td>' +
             '<td class="ap-col-val">' +
             fmtBRL(row.centavos_abertos) +
             '</td>' +
             '<td class="ap-col-qtd">' +
-            (row.qtd || 0) +
+            (row.pagas != null ? row.pagas : row.qtd || 0) +
             '</td>' +
             '</tr>'
           );
@@ -2470,7 +2579,12 @@
         '<div class="stat-card-icon"><i class="bx bx-buildings"></i></div>' +
         '<div class="stat-card-content"><h4>1 · Atlas (default) recebeu</h4><p class="stat-value">' +
         fmtBRL(data.conexaoAtlas && data.conexaoAtlas.centavos_pagos) +
-        '</p><p class="stat-sub">Conexão · motorista → instalação padrão · aberto ' +
+        '</p><p class="stat-sub">' +
+        (subAjustePago(
+          data.conexaoAtlas && data.conexaoAtlas.centavos_fatura,
+          data.conexaoAtlas && data.conexaoAtlas.centavos_ajuste
+        ) || 'Conexão · motorista → instalação padrão') +
+        ' · aberto ' +
         fmtBRL(data.conexaoAtlas && data.conexaoAtlas.centavos_abertos) +
         '</p></div></div>' +
         '<div class="dashboard-stat-card success">' +
@@ -2493,7 +2607,12 @@
         '<div class="stat-card-icon"><i class="bx bx-link"></i></div>' +
         '<div class="stat-card-content"><h4>Conexão paga (todas)</h4><p class="stat-value">' +
         fmtBRL(data.resumoConexao && data.resumoConexao.centavos_pagos) +
-        '</p><p class="stat-sub">1 + 2 · aberto ' +
+        '</p><p class="stat-sub">' +
+        (subAjustePago(
+          data.resumoConexao && data.resumoConexao.centavos_fatura,
+          data.resumoConexao && data.resumoConexao.centavos_ajuste
+        ) || '1 + 2') +
+        ' · aberto ' +
         fmtBRL(data.resumoConexao && data.resumoConexao.centavos_abertos) +
         '</p></div></div>';
     }
@@ -2526,7 +2645,7 @@
                 escAttr(label) +
                 '</strong></td>' +
                 '<td class="ap-col-val">' +
-                fmtBRL(row.cx_pagos) +
+                htmlPagoComAjuste(row.cx_pagos, row.cx_fatura, row.cx_ajuste) +
                 '</td>' +
                 '<td class="ap-col-val">' +
                 fmtBRL(row.cx_abertos) +
@@ -2595,6 +2714,9 @@
         (cx.abertas || 0) +
         ' aberta(s) · pago ' +
         fmtBRL(cx.centavos_pagos) +
+        (subAjustePago(cx.centavos_fatura, cx.centavos_ajuste)
+          ? ' (' + subAjustePago(cx.centavos_fatura, cx.centavos_ajuste) + ')'
+          : '') +
         ' · motorista → eu</p></div></div>' +
         usoBloco +
         '<div class="dashboard-stat-card success">' +
@@ -2603,7 +2725,11 @@
         fmtBRL(cx.centavos_pagos) +
         '</p><p class="stat-sub">' +
         (cx.pagas || 0) +
-        ' cobrança(s)</p></div></div>' +
+        ' cobrança(s)' +
+        (subAjustePago(cx.centavos_fatura, cx.centavos_ajuste)
+          ? ' · ' + subAjustePago(cx.centavos_fatura, cx.centavos_ajuste)
+          : '') +
+        '</p></div></div>' +
         (data.ehDefault
           ? ''
           : '<div class="dashboard-stat-card info">' +

@@ -65,7 +65,7 @@
 
   function mensagemFiltroProdutoObrigatorio() {
     return (
-      'Na aba Filtros, selecione o dono do estoque (ex.: Nutriville), informe código/nome, escolha categoria ou outro critério e clique em Filtrar. ' +
+      'Na aba Filtros, selecione o dono do estoque, informe código/nome, escolha categoria ou outro critério e clique em Filtrar. ' +
       'O dono escolhido na importação XML é o mesmo: ao selecionar lá, o filtro é preenchido automaticamente.'
     );
   }
@@ -238,8 +238,11 @@
 
   function applyProductMask(value, mask) {
     var m = String(mask || '').trim().toUpperCase();
-    if (!m) return String(value || '');
+    var raw = String(value || '').trim();
+    if (!m) return raw;
     var src = onlyAlphaNum(value);
+    if (!src) return raw;
+    if (/[A-Z]/.test(src) && !/[AX]/.test(m)) return raw;
     var out = '';
     var p = 0;
     for (var i = 0; i < m.length; i++) {
@@ -700,6 +703,33 @@
     return headers;
   }
 
+  function preencherEnderecosProduto(cdProduto) {
+    var el = document.getElementById('form_enderecos_info');
+    if (!el) return;
+    var id = parseInt(cdProduto, 10);
+    if (!Number.isFinite(id)) {
+      el.value = '';
+      return;
+    }
+    el.value = 'Consultando…';
+    fetch('/api/wms/enderecos/produto/' + encodeURIComponent(id), { headers: getAuthHeaders() })
+      .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, b: b }; }); })
+      .then(function (res) {
+        if (!document.getElementById('form_enderecos_info')) return;
+        if (!res.ok || (res.b && res.b.error)) {
+          el.value = '';
+          return;
+        }
+        var lista = Array.isArray(res.b) ? res.b : [];
+        el.value = lista.length
+          ? lista.map(function (e) { return e.ROTULO || e.CODIGO || ''; }).filter(Boolean).join('; ')
+          : 'Nenhum endereço associado';
+      })
+      .catch(function () {
+        if (el) el.value = '';
+      });
+  }
+
   function renderFiltroFields() {
     var host = document.getElementById('filtroGridCampos');
     if (!host) return;
@@ -880,7 +910,8 @@
         '<div><label for="form_fg_controla_lote">Controla lote</label><select id="form_fg_controla_lote" class="form-control"><option value="N">Não</option><option value="S">Sim</option></select></div>' +
         '<div><label for="form_fg_controla_validade">Controla validade</label><select id="form_fg_controla_validade" class="form-control"><option value="N">Não</option><option value="S">Sim</option></select></div>' +
         '<div><label for="form_fg_fornecedor_ref" title="S = só referência de fornecedor (some do grid/romaneio padrão). N = produto de estoque do dono.">Ref. fornecedor</label><select id="form_fg_fornecedor_ref" class="form-control"><option value="N">Não (estoque do dono)</option><option value="S">Sim (some do grid/romaneio)</option></select></div>' +
-        '<div><label for="form_fgactive">Situação</label><select id="form_fgactive" class="form-control"><option value="S">Ativo</option><option value="N">Inativo</option></select></div>';
+        '<div><label for="form_fgactive">Situação</label><select id="form_fgactive" class="form-control"><option value="S">Ativo</option><option value="N">Inativo</option></select></div>' +
+        '<div style="grid-column:1/-1"><label for="form_enderecos_info">Endereços físicos</label><input type="text" id="form_enderecos_info" class="form-control" readonly placeholder="Nenhum endereço associado" /></div>';
       host.innerHTML = wrapFormCard('Produto (dono do estoque)', 'bx-barcode', inner);
       fillDonoSelect(document.getElementById('form_cd_dono'), 'Selecione…');
       fillCategoriaSelect(document.getElementById('form_cd_categoria'), 'Selecione…');
@@ -2091,6 +2122,7 @@
         var fgForn = document.getElementById('form_fg_fornecedor_ref');
         if (fgForn) fgForn.value = row.FG_FORNECEDOR_REF === 'S' ? 'S' : 'N';
         document.getElementById('form_fgactive').value = row.FGACTIVE === 'N' ? 'N' : 'S';
+        preencherEnderecosProduto(row.CD_PRODUTO);
       } else {
         document.getElementById('form_cd_armazem').value = String(row.CD_ARMAZEM);
         document.getElementById('form_fg_recebe').value = row.FG_RECEBE === 'N' ? 'N' : 'S';
@@ -2197,7 +2229,7 @@
     var msgDep =
       'De-para OPL: externo = código do espelho (ex. 6031520542). Interno = produto de estoque (CDPRODESTO, ex. 6.03.15.205.40 PC). Fator = embalagem (ex. 8 para CX8x540G). Código 965421 na NF é outro de-para (fornecedor).';
     if (!nav.codigoInternoSugerido) {
-      msgDep += ' Se importou a planilha OL, rode o script wms_gerar_depara_opl_catalogo para o dono Mana (CD_DONO=1).';
+      msgDep += ' Se importou a planilha OL, gere o de-para do catálogo para o dono selecionado.';
     }
     showMessage(msgDep, 'info');
   }

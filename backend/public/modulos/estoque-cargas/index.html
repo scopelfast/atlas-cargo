@@ -8,13 +8,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/modulos.css" />
+  <link rel="stylesheet" href="/css/wms-como-usar.css?v=20261203b" />
   <link rel="stylesheet" href="/css/dark-mode.css" />
   <link rel="stylesheet" href="/css/boxicons.min.css" />
   <style>
     .wms-carga-container { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; }
-    /* Uma linha de separação: só na barra de abas (evita “dupla linha” + sublinhado deslocado). */
-    .wms-carga-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; padding-bottom: 0; border-bottom: none; }
+    .wms-carga-header { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
     .wms-carga-header h2 { margin: 0; color: var(--ac-primary, #0d2137); font-size: 28px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .wms-carga-header p { margin: 8px 0 0; color: #64748b; font-size: 14px; line-height: 1.5; max-width: 52rem; }
     .wms-carga-header h2 .bx {
       font-family: 'boxicons' !important;
       font-size: 1.35rem;
@@ -25,7 +26,7 @@
       -webkit-font-smoothing: antialiased;
     }
     .wms-carga-container .tabs.tabs-com-icones {
-      display: flex; flex-wrap: wrap; margin-bottom: 25px; margin-top: 4px;
+      display: flex; flex-wrap: wrap; margin-bottom: 25px;
       border-bottom: 2px solid var(--light-gray, #e2e8f0); gap: 0;
     }
     .wms-carga-container .tabs.tabs-com-icones .tab-btn {
@@ -190,8 +191,10 @@
     .nf-meta-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-bottom: 0; font-size: 14px; color: #475569; }
     .wms-sep-table th { background: #f8fafc; font-weight: 600; color: #334155; position: sticky; top: 0; z-index: 4; box-shadow: 0 1px 0 #e2e8f0; }
     .wms-sep-table tr:last-child td { border-bottom: none; }
+    html[data-theme='dark'] .wms-carga-header { border-bottom-color: #334155; }
     html[data-theme='dark'] .wms-carga-header h2 { color: #e2e8f0; }
     html[data-theme='dark'] .wms-carga-header h2 .bx { color: inherit; }
+    html[data-theme='dark'] .wms-carga-header p { color: #94a3b8; }
     html[data-theme='dark'] .wms-carga-container .tabs.tabs-com-icones { border-bottom-color: #334155; }
     html[data-theme='dark'] .wms-carga-container .tabs.tabs-com-icones .tab-btn,
     html[data-theme='dark'] .wms-carga-container .tabs.tabs-com-icones .tab-btn span { color: var(--dc-muted, #8e8b7f); }
@@ -466,13 +469,14 @@
   <div class="wms-carga-container">
     <div class="wms-carga-header">
       <h2><i class="bx bxs-truck" aria-hidden="true"></i> Cargas programadas</h2>
-      <button type="button" class="btn-filtro btn-filtro-limpar" id="btnVoltarEstoque"><i class="bx bx-arrow-back"></i> Estoque</button>
+      <p>Agrupa as NF-e de saída do dono em uma carga. O emitente do XML precisa ser o dono do estoque.</p>
     </div>
 
     <div class="tabs tabs-com-icones">
       <button type="button" class="tab-btn active" data-tab="nf"><i class="bx bx-filter-alt"></i> Filtros</button>
       <button type="button" class="tab-btn" data-tab="cargas"><i class="bx bx-grid-alt"></i> Grid</button>
       <button type="button" class="tab-btn" data-tab="detalhe" id="tabBtnDetalheCarga" style="display: none;"><i class="bx bx-edit"></i> Dados</button>
+      <button type="button" class="tab-btn" data-tab="comousar"><i class="bx bx-book-open"></i> Como usar</button>
     </div>
 
     <div class="tab-content active" id="tab-nf">
@@ -488,7 +492,11 @@
           </div>
           <div>
             <label for="impSaidaArquivo">Arquivo(s) XML</label>
-            <input type="file" id="impSaidaArquivo" class="form-control" accept=".xml,application/xml,text/xml" multiple />
+            <div class="wms-file-linha">
+              <input type="file" id="impSaidaArquivo" class="wms-file-nativo" accept=".xml,application/xml,text/xml" multiple />
+              <label class="btn-filtro btn-filtro-limpar" for="impSaidaArquivo"><i class="bx bx-folder-open"></i> Escolher arquivos</label>
+              <span class="wms-file-nome" data-wms-file-nome="impSaidaArquivo">Nenhum arquivo escolhido</span>
+            </div>
             <small style="display:block; margin-top:6px; color:#64748b;">Selecione vários XMLs de uma vez (sem upload de pasta).</small>
           </div>
         </div>
@@ -699,6 +707,11 @@
           </div>
         </div>
         <div class="carga-meta" id="cargaDetalheMeta"></div>
+        <div id="cargaCrossdockSaidaBox" class="filtros-box" style="margin: 12px 0 16px; padding: 12px 14px;">
+          <h4 style="margin: 0 0 6px; font-size: 0.95rem;"><i class="bx bx-transfer-alt"></i> Romaneios de crossdock nesta saída</h4>
+          <p class="hint" style="margin: 0 0 8px;">Ligados na aba Carga do Crossdocking. Esta tela não cria outra expedição. A nota fica SAIU quando a Expedição confirmar.</p>
+          <div id="cargaCrossdockSaidaLista"><p class="hint">—</p></div>
+        </div>
         <div id="cargaDetalheDonoBox" class="filtros-box" style="margin: 12px 0 16px; padding: 12px 14px;">
           <h4 style="margin: 0 0 6px; font-size: 0.95rem;"><i class="bx bx-user"></i> Dono do estoque da carga</h4>
           <p class="hint" style="margin: 0 0 10px;">
@@ -831,6 +844,31 @@
           <button type="button" class="btn-filtro btn-filtro-limpar" id="btnBiparNfCarga"><i class="bx bx-barcode-reader"></i> Buscar pela chave</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnAdicionarNfCarga"><i class="bx bx-link"></i> Adicionar à carga</button>
         </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-comousar">
+      <div class="filtros-box wms-como-usar">
+        <h3>Para que serve</h3>
+        <p>Agrupa as NF-e de saída do dono numa carga, por rota, destino e data. Montar a carga não dá baixa no estoque.</p>
+        <h3>O que o operador faz</h3>
+        <ol>
+          <li>Em Filtros, importe o XML de saída. O emitente da nota tem de ser o dono cadastrado.</li>
+          <li>Resolva cadastro de entrega pendente antes de montar. NF fora de carga pode ser excluída enquanto a tela permitir.</li>
+          <li>No Grid, <strong>Criar carga</strong> com descrição que identifique rota, data e veículo.</li>
+          <li>Em Dados, <strong>Adicionar à carga</strong> ou bipar a chave de 44 dígitos. Confira o dono da carga com as notas.</li>
+          <li><strong>Distribuir NF por rota</strong> sugere a alocação. Revise o Grid antes de liberar para a expedição.</li>
+          <li><strong>Imprimir resumo ¹</strong> é a visão consolidada da carga. <strong>Resumo ²</strong> é o romaneio por NF e cliente. Frio costuma ser impresso na expedição.</li>
+          <li>Transferir destino ou mesclar cargas quando o veículo mudou. Leia o resumo do modal antes de confirmar.</li>
+        </ol>
+        <h3>O que esta tela não faz</h3>
+        <ul>
+          <li>Não inicia nem confirma a saída. Carga em expedição ou já expedida não solta NF. Volte à montagem pela Expedição, se a saída ainda não foi confirmada.</li>
+          <li>Excluir carga vale em rascunho, sem NF e sem expedição.</li>
+          <li>Não separa o pedido. O picking continua na Separação.</li>
+          <li>Romaneio de crossdock não se monta aqui. Ele se liga a uma carga já criada, na aba Carga do Crossdocking, e pode juntar clientes e embarcadores diferentes. O detalhe da carga só lista esses romaneios. A NF de saída desta tela continua do mesmo jeito.</li>
+          <li>O texto longo está no <a href="/modulos/estoque/manual-operacional-wms.html#cargas" target="_blank" rel="noopener">manual operacional</a>.</li>
+        </ul>
       </div>
     </div>
   </div>
@@ -1325,7 +1363,8 @@
     </div>
   </div>
 
+  <script src="/js/wms-file-escolher.js?v=20261203"></script>
   <script src="/js/cache-buster.js?v=202604281900"></script>
-  <script src="js/script.js?v=202607061130"></script>
+  <script src="js/script.js?v=20261204-cross-saida"></script>
 </body>
 </html>

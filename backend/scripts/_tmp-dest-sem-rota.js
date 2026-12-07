@@ -33,8 +33,8 @@ FROM "WMS_OPL_PEDIDO" p
 JOIN "WMS_OPL_ARQUIVO" a ON a."CD_OPL_ARQUIVO"=p."CD_OPL_ARQUIVO"
 WHERE a."TENANT_ID"=$1
   AND (
-    UPPER(COALESCE(a."CLI_NOME",'')) LIKE '%MANA%'
-    OR UPPER(COALESCE(a."NM_ARQUIVO",'')) LIKE '%MANA%'
+    UPPER(COALESCE(a."CLI_NOME",'')) LIKE '%CLIENTE 01%'
+    OR UPPER(COALESCE(a."NM_ARQUIVO",'')) LIKE '%CLIENTE 01%'
   )
   AND TRIM(COALESCE(p."COD_DESTINATARIO",'')) <> ''
 ORDER BY
@@ -77,7 +77,7 @@ ORDER BY
     }
   }
 
-  // Contagem de pedidos por código no histórico Mana
+  // Contagem de pedidos por código no histórico Cliente 01
   const cnt = await pool.query(
     `
 SELECT TRIM(p."COD_DESTINATARIO") AS cod,
@@ -87,7 +87,7 @@ SELECT TRIM(p."COD_DESTINATARIO") AS cod,
   FROM "WMS_OPL_PEDIDO" p
   JOIN "WMS_OPL_ARQUIVO" a ON a."CD_OPL_ARQUIVO"=p."CD_OPL_ARQUIVO"
  WHERE a."TENANT_ID"=$1
-   AND (UPPER(COALESCE(a."CLI_NOME",'')) LIKE '%MANA%' OR UPPER(a."NM_ARQUIVO") LIKE '%MANA%')
+   AND (UPPER(COALESCE(a."CLI_NOME",'')) LIKE '%CLIENTE 01%' OR UPPER(a."NM_ARQUIVO") LIKE '%CLIENTE 01%')
    AND TRIM(COALESCE(p."COD_DESTINATARIO",'')) <> ''
  GROUP BY 1
 `,

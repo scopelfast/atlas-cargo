@@ -108,8 +108,8 @@ function nomeCurto(ponto) {
   if (m) return m[1].trim();
   return (
     s
-      .replace(/^MANA DO BRASIL[^.]*?\.\s*A\.?\s*[-–]?\s*/i, '')
-      .replace(/^NUTRIVILLE RESTAURANTE LTDA\s*[-–]?\s*/i, '')
+      .replace(/^CLIENTE 01 DO BRASIL[^.]*?\.\s*A\.?\s*[-–]?\s*/i, '')
+      .replace(/^CLIENTE 02 RESTAURANTE LTDA\s*[-–]?\s*/i, '')
       .trim() || s
   );
 }
@@ -120,7 +120,7 @@ function codOl(ponto) {
 }
 
 /**
- * BI ao vivo: volume/valor/seco-frio por unidade × mês (PR/SC, Mana+Nutriville).
+ * BI ao vivo: volume/valor/seco-frio por unidade × mês (PR/SC). O nome do dono vem do cadastro.
  * @param {string} tenantId
  * @param {{ forceRefresh?: boolean }} [opts]
  */
@@ -179,7 +179,6 @@ async function montarBiVolumePrSc(tenantId, opts = {}) {
       ON ex."CD_CARGA" = j."CD_CARGA"
      AND ex."TENANT_ID" = n."TENANT_ID"
     WHERE n."TENANT_ID" = $1
-      AND n."CD_DONO" IN (1, 2)
       AND UPPER(TRIM(COALESCE(n."UF_DEST",''))) IN ('PR','SC')
       AND COALESCE(ex."DH_SAIDA", ex."DH_INICIO", n."DH_SAIDA", n."DH_EMISSAO") IS NOT NULL
   `,
@@ -195,8 +194,18 @@ async function montarBiVolumePrSc(tenantId, opts = {}) {
     }
   }
   const digitosList = [...digitos];
-  const mapa1 = await carregarMapaProdutosDonoPorDigitos(tid, 1, digitosList);
-  const mapa2 = await carregarMapaProdutosDonoPorDigitos(tid, 2, digitosList);
+  const donosPresentes = [...new Set(nfs.rows.map((n) => Number(n.CD_DONO)).filter((n) => Number.isFinite(n)))];
+  const mapas = new Map();
+  for (const cd of donosPresentes) {
+    mapas.set(cd, await carregarMapaProdutosDonoPorDigitos(tid, cd, digitosList));
+  }
+  const nomesDono = await pool.query(
+    `SELECT "CD_DONO", NULLIF(TRIM("NOME"), '') AS nome
+       FROM "WMS_DONO_ESTOQUE" WHERE "TENANT_ID" = $1`,
+    [tid]
+  );
+  const nomePorId = new Map(nomesDono.rows.map((r) => [Number(r.CD_DONO), r.nome]));
+  const rotuloDono = (cd) => nomePorId.get(Number(cd)) || 'Sem dados - Cadastre um cliente';
 
   const agg = new Map();
   let pesoTotal = 0;
@@ -214,7 +223,7 @@ async function montarBiVolumePrSc(tenantId, opts = {}) {
       continue;
     }
     const linhas = parseLinhasJson(n.LINHAS_JSON);
-    const mapa = Number(n.CD_DONO) === 2 ? mapa2 : mapa1;
+    const mapa = mapas.get(Number(n.CD_DONO)) || new Map();
     const { peso, pesoSeco, pesoResfriado, pesoCongelado, pesoFrio } = pesoDaNf(n, linhas, mapa);
     const valor = toNumber(n.VNF_TOTAL);
     pesoTotal += peso;
@@ -233,7 +242,7 @@ async function montarBiVolumePrSc(tenantId, opts = {}) {
       : null;
     if (!mes) continue;
 
-    const dono = Number(n.CD_DONO) === 2 ? 'Nutriville' : 'Mana';
+    const dono = rotuloDono(n.CD_DONO);
     const key = [
       mes,
       n.uf,
@@ -410,15 +419,13 @@ async function montarBiVolumePrSc(tenantId, opts = {}) {
       e."LATITUDE" AS lat,
       e."LONGITUDE" AS lng,
       e."NR_ROTA" AS rota,
-      CASE WHEN UPPER(e."DS_PONTO_ENTREGA") LIKE '%NUTRIVILLE%' THEN 'Nutriville' ELSE 'Mana' END AS dono
+      COALESCE(NULLIF(TRIM(g."RZSOCIAL"), ''), 'Sem dados - Cadastre um cliente') AS dono
     FROM "CADASTRO_ENDERECO_ENTREGA" e
+    LEFT JOIN "CADASTROGERAL" g
+      ON g."CDCADASTRO" = e."CD_CLIENTE" AND g."TENANT_ID" = e."TENANT_ID"
     WHERE e."TENANT_ID" = $1
       AND e."FGACTIVE" = 'A'
       AND UPPER(TRIM(COALESCE(e."UF_ENTREGA",''))) IN ('PR','SC')
-      AND (
-        UPPER(COALESCE(e."DS_PONTO_ENTREGA",'')) LIKE '%MANA%'
-        OR UPPER(COALESCE(e."DS_PONTO_ENTREGA",'')) LIKE '%NUTRIVILLE%'
-      )
     ORDER BY uf, cidade, ponto
   `,
     [tid]
@@ -472,6 +479,23 @@ async function montarBiVolumePrSc(tenantId, opts = {}) {
     })),
     series,
   };
+
+  const { ehTenantDemo, nomeDemoSeguro } = require('../utils/demo-apresentacao');
+  if (ehTenantDemo(tid)) {
+    payload.series = payload.series.map((s) => ({
+      ...s,
+      dono: nomeDemoSeguro(tid, s.dono),
+      ponto: nomeDemoSeguro(tid, s.ponto),
+      cidade: nomeDemoSeguro(tid, s.cidade) === 'Sem dados - Cadastre um cliente' ? 'Cidade Teste' : nomeDemoSeguro(tid, s.cidade),
+    }));
+    payload.unidades = payload.unidades.map((u) => ({
+      ...u,
+      dono: nomeDemoSeguro(tid, u.dono),
+      ponto: nomeDemoSeguro(tid, u.ponto),
+      nome: nomeDemoSeguro(tid, u.nome),
+      cidade: nomeDemoSeguro(tid, u.cidade) === 'Sem dados - Cadastre um cliente' ? 'Cidade Teste' : nomeDemoSeguro(tid, u.cidade),
+    }));
+  }
 
   _cache = { key: cacheKey, at: Date.now(), payload };
   return payload;

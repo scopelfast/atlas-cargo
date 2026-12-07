@@ -815,7 +815,7 @@ function agruparSheetsResumoPicking(todas, folhasMode, nfRows) {
     if (!map.has(k)) map.set(k, []);
     map.get(k).push(L);
   }
-  /** Folhas por dono: inclui dono presente nas NF mesmo sem linha após filtro (ex.: Nutri sem frios). */
+  /** Folhas por dono: inclui dono presente nas NF mesmo sem linha após filtro (ex.: Cliente 02 sem frios). */
   if (f === 'dono') {
     for (const n of nfRows || []) {
       const rawD = n.CD_DONO != null && n.CD_DONO !== '' ? Number(n.CD_DONO) : null;

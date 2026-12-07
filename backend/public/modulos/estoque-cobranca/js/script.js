@@ -903,10 +903,6 @@
     goModulo('estoque-valor');
   });
 
-  byId('btnVoltar').addEventListener('click', function () {
-    goModulo('estoque');
-  });
-
   byId('btnToggleAvisos').addEventListener('click', function () {
     var box = byId('avisosBox');
     if (box) box.classList.toggle('is-open');

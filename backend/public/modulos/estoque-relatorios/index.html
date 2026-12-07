@@ -8,47 +8,52 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/modulos.css" />
   <link rel="stylesheet" href="/css/dark-mode.css" />
+  <link rel="stylesheet" href="/css/wms-como-usar.css?v=20261203b" />
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
   <style>
-    .wms-rel-container { padding: 14px 16px 20px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; max-width: 1600px; }
-    .wms-rel-header { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--light-gray, #e2e8f0); }
-    .wms-rel-header h2 { margin: 0; font-size: 22px; font-weight: 700; color: var(--ac-primary, #0d2137); display: flex; align-items: center; gap: 8px; }
-    .wms-rel-header p { margin: 4px 0 0; color: #64748b; font-size: 13px; line-height: 1.4; max-width: 72rem; }
-    html[data-theme='dark'] .wms-rel-header p { color: #94a3b8; }
-    .wms-rel-container .tabs {
-      display: flex; flex-wrap: nowrap; gap: 2px; overflow-x: auto; overflow-y: hidden;
-      border-bottom: 2px solid #e2e8f0; margin-bottom: 12px; padding-bottom: 0;
-      scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+    .wms-rel-container { padding: 20px; font-family: var(--dc-font, 'Plus Jakarta Sans', system-ui, sans-serif); }
+    .wms-rel-header { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--dc-border, #e7e3da); }
+    .wms-rel-header h2 {
+      margin: 0; font-size: 28px; font-weight: 700; color: var(--dc-text, #1c1a16);
+      display: flex; align-items: center; gap: 10px;
     }
-    html[data-theme='dark'] .wms-rel-container .tabs { border-bottom-color: #334155; }
-    .wms-rel-container .tab-btn {
-      display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border: none; background: transparent;
-      color: #5d594f; font-weight: 600; font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent;
-      margin-bottom: -2px; white-space: nowrap; flex-shrink: 0;
+    .wms-rel-header h2 i { color: currentColor; }
+    .wms-rel-header p { margin: 8px 0 0; color: var(--dc-muted, #5d594f); font-size: 14px; line-height: 1.5; max-width: 72rem; }
+    .wms-rel-container .tabs.tabs-com-icones {
+      display: flex; flex-wrap: wrap; gap: 0 4px; overflow: visible;
+      width: 100%; max-width: 100%; min-width: 0;
+      border-bottom: 2px solid var(--dc-border, #e7e3da); margin-bottom: 25px; padding-bottom: 0;
     }
-    .wms-rel-container .tab-btn .bx { font-size: 16px; }
-    .wms-rel-container .tab-btn.active { color: #41573b; border-bottom-color: #506d48; }
-    html[data-theme='dark'] .wms-rel-container .tab-btn { color: #8e8b7f; }
-    html[data-theme='dark'] .wms-rel-container .tab-btn.active { color: #d5e3cf; border-bottom-color: #82a077; }
+    .wms-rel-container .tabs.tabs-com-icones .tab-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border: none; background: transparent;
+      color: var(--dc-muted, #5d594f); font-weight: 600; font-size: 15px; cursor: pointer;
+      border-bottom: 2px solid transparent; margin-bottom: -2px; white-space: nowrap; font-family: inherit;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .wms-rel-container .tabs.tabs-com-icones .tab-btn i,
+    .wms-rel-container .tabs.tabs-com-icones .tab-btn .bx { font-size: 1.15rem; color: inherit; }
+    .wms-rel-container .tabs.tabs-com-icones .tab-btn:hover { color: var(--dc-text, #1c1a16); }
+    .wms-rel-container .tabs.tabs-com-icones .tab-btn.active {
+      color: var(--dc-text, #1c1a16); border-bottom-color: var(--dc-accent, #506d48);
+    }
     .filtros-box {
-      background: #fff; border-radius: 10px; padding: 14px 16px; border: 1px solid #e2e8f0;
-      margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+      background: var(--dc-surface, #fff); border-radius: 12px; padding: 25px;
+      border: 1px solid var(--dc-border, #e7e3da); margin-bottom: 18px;
+      box-shadow: var(--dc-shadow, 0 1px 2px rgba(20, 18, 14, 0.05));
     }
-    html[data-theme='dark'] .filtros-box { background: #0f172a; border-color: #334155; }
     .wms-rel-filtros-head {
       display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-      margin-bottom: 8px;
+      margin-bottom: 20px;
     }
-    .wms-rel-filtros-head h3 { margin: 0; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
-    html[data-theme='dark'] .wms-rel-filtros-head h3 { color: #e2e8f0; }
+    .wms-rel-filtros-head h3 {
+      margin: 0; font-size: 18px; font-weight: 600; color: var(--dc-text, #1c1a16);
+      display: flex; align-items: center; gap: 8px;
+    }
     .filtros-grid {
       display: grid;
-      grid-template-columns: minmax(130px, 1fr) minmax(150px, 1.1fr) minmax(120px, 0.85fr) minmax(120px, 0.85fr);
-      gap: 8px 10px;
-      margin-bottom: 8px;
-    }
-    @media (max-width: 900px) {
-      .filtros-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-bottom: 15px;
     }
     @media (max-width: 720px) {
       .filtros-grid { grid-template-columns: 1fr 1fr; }
@@ -58,118 +63,91 @@
     }
     .wms-rel-filtros-base { margin-bottom: 0; }
     .wms-rel-filtros-cons-row {
-      margin-top: 2px;
-      padding-top: 8px;
-      border-top: 1px dashed #e2e8f0;
+      margin-top: 4px;
+      padding-top: 15px;
+      border-top: 1px dashed var(--dc-border, #e7e3da);
     }
-    html[data-theme='dark'] .wms-rel-filtros-cons-row { border-top-color: #334155; }
     .wms-rel-container .filtros-grid > div { display: flex; flex-direction: column; min-width: 0; }
     .wms-rel-container .filtros-grid label {
-      display: block; margin-bottom: 4px; font-weight: 600; font-size: 12px; color: #1e293b;
+      display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; color: var(--dc-text, #1c1a16);
     }
-    html[data-theme='dark'] .wms-rel-container .filtros-grid label { color: #e2e8f0; }
-    html[data-theme='dark'] .wms-rel-header h2 { color: #e2e8f0; }
     .wms-rel-container .filtros-grid .form-control,
     .wms-rel-container .filtros-grid select.form-control,
     .wms-rel-container .filtros-grid input.form-control {
       width: 100%;
-      min-height: 36px;
-      padding: 7px 10px;
-      border: 1px solid #e2e8f0;
-      border-radius: 7px;
-      font-size: 14px;
+      padding: 12px;
+      border: 1px solid var(--dc-border, #e7e3da);
+      border-radius: 8px;
+      font-size: 16px;
       font-family: inherit;
       box-sizing: border-box;
-      background: #fff;
-      color: #1e293b;
-    }
-    html[data-theme='dark'] .wms-rel-container .filtros-grid .form-control,
-    html[data-theme='dark'] .wms-rel-container .filtros-grid select.form-control,
-    html[data-theme='dark'] .wms-rel-container .filtros-grid input.form-control {
-      background: #0f172a; border-color: #334155; color: #e2e8f0;
+      background: var(--dc-elevated, #f5f3ee);
+      color: var(--dc-text, #1c1a16);
     }
     html[data-theme='dark'] .wms-rel-container .filtros-grid input[type='date'].form-control { color-scheme: dark; }
     .wms-rel-periodo-filtros[hidden] { display: none !important; }
-    .wms-rel-periodo-filtros { display: none; grid-template-columns: repeat(2, minmax(140px, 220px)); gap: 8px 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
-    .wms-rel-periodo-filtros.visivel { display: grid; }
-    html[data-theme='dark'] .wms-rel-periodo-filtros { border-top-color: #334155; }
-    .wms-rel-periodo-filtros > div { display: flex; flex-direction: column; min-width: 0; }
-    .filtros-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
-    .btn-filtro {
-      display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border: none; border-radius: 8px;
-      font-weight: 600; font-size: 14px; cursor: pointer; line-height: 1.2;
+    .wms-rel-periodo-filtros {
+      display: none; grid-template-columns: repeat(2, minmax(200px, 280px)); gap: 15px;
+      margin-top: 15px; padding-top: 15px; border-top: 1px dashed var(--dc-border, #e7e3da);
     }
-    .btn-filtro .bx { font-size: 17px; }
-    .btn-filtro-aplicar, .btn-filtro-novo { background: #506d48; color: #fff; }
-    .btn-filtro-limpar { background: transparent; color: #1c1a16; border: 1px solid #d2cdbf; }
-    html[data-theme='dark'] .btn-filtro-aplicar,
-    html[data-theme='dark'] .btn-filtro-novo { background: #82a077; color: #161510; }
-    html[data-theme='dark'] .btn-filtro-limpar { background: transparent; color: #f5f4ef; border-color: #444239; }
+    .wms-rel-periodo-filtros.visivel { display: grid; }
+    .wms-rel-periodo-filtros > div { display: flex; flex-direction: column; min-width: 0; }
+    .filtros-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; align-items: center; margin-top: 15px; }
+    .btn-filtro {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border: none; border-radius: 10px;
+      font-weight: 600; font-size: 15px; cursor: pointer; line-height: 1.2; font-family: inherit;
+      transition: background 0.2s, color 0.2s, transform 0.15s;
+    }
+    .btn-filtro:hover { transform: translateY(-1px); }
+    .btn-filtro .bx, .btn-filtro i { font-size: 1.1rem; }
+    .btn-filtro-aplicar, .btn-filtro-novo { background: var(--dc-accent, #506d48); color: var(--dc-accent-fg, #fff); }
+    .btn-filtro-aplicar:hover, .btn-filtro-novo:hover { background: var(--dc-accent-hover, #41573b); }
+    .btn-filtro-limpar { background: transparent; color: var(--dc-text, #1c1a16); border: 1px solid var(--dc-border-strong, #d2cdbf); }
+    .btn-filtro-limpar:hover { background: var(--dc-elevated, #f5f3ee); }
+    .btn-filtro:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
-    .hint { font-size: 12px; color: #64748b; line-height: 1.4; margin: 0 0 10px; }
-    html[data-theme='dark'] .hint { color: #94a3b8; }
+    .hint { font-size: 14px; color: var(--dc-muted, #5d594f); line-height: 1.45; margin: 0 0 15px; }
     .wms-rel-envios-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .wms-rel-envios-table th, .wms-rel-envios-table td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; }
     html[data-theme='dark'] .wms-rel-envios-table th, html[data-theme='dark'] .wms-rel-envios-table td { border-color: #334155; }
     .wms-rel-cons-box { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .wms-rel-cons-grid {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px;
-      padding: 5px; border: 1px solid #e2e8f0; border-radius: 7px; background: #fff;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+      padding: 8px; border: 1px solid var(--dc-border, #e7e3da); border-radius: 8px;
+      background: var(--dc-elevated, #f5f3ee);
     }
     @media (max-width: 640px) {
       .wms-rel-cons-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    html[data-theme='dark'] .wms-rel-cons-grid { background: #0f172a; border-color: #334155; }
     .wms-rel-cons-chip {
       position: relative;
-      display: flex; align-items: center; justify-content: center; gap: 4px;
-      padding: 6px 8px; border: 1px solid #e2e8f0; border-radius: 6px;
-      background: #f8fafc; font-size: 11.5px; font-weight: 600; color: #475569;
-      cursor: pointer; user-select: none; text-align: center; min-height: 30px;
-      transition: background-color 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 12px; border: 1px solid var(--dc-border, #e7e3da); border-radius: 8px;
+      background: var(--dc-surface, #fff); font-size: 14px; font-weight: 600; color: var(--dc-muted, #5d594f);
+      cursor: pointer; user-select: none; text-align: center; min-height: 42px;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
     }
     .wms-rel-cons-chip input { position: absolute; opacity: 0; pointer-events: none; }
-    .wms-rel-cons-chip .bx { font-size: 14px; line-height: 1; }
-    .wms-rel-cons-chip:hover { background: #e2e8f0; color: #1e293b; }
+    .wms-rel-cons-chip .bx { font-size: 16px; line-height: 1; }
+    .wms-rel-cons-chip:hover { background: var(--dc-elevated, #f5f3ee); color: var(--dc-text, #1c1a16); }
     .wms-rel-cons-chip.is-active,
     .wms-rel-cons-chip[data-cons="SECO"].is-active,
     .wms-rel-cons-chip[data-cons="REFRIGERADO"].is-active,
     .wms-rel-cons-chip[data-cons="CONGELADO"].is-active,
     .wms-rel-cons-chip[data-cons="OUTRO"].is-active {
-      background: #506d48;
-      border-color: #506d48;
-      color: #fff;
+      background: var(--dc-accent, #506d48);
+      border-color: var(--dc-accent, #506d48);
+      color: var(--dc-accent-fg, #fff);
       box-shadow: none;
     }
-    html[data-theme='dark'] .wms-rel-cons-chip.is-active,
-    html[data-theme='dark'] .wms-rel-cons-chip[data-cons].is-active {
-      background: #82a077;
-      border-color: #82a077;
-      color: #161510;
-    }
-    html[data-theme='dark'] .wms-rel-cons-chip { background: #1e293b; border-color: #334155; color: #cbd5e1; }
-    html[data-theme='dark'] .wms-rel-cons-chip:hover { background: #334155; color: #f1f5f9; }
-    .wms-rel-cons-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 10.5px; color: #64748b; flex-wrap: wrap; }
-    .wms-rel-cons-foot .hint { margin: 0; font-size: 10.5px; line-height: 1.3; }
-    .wms-rel-cons-foot button {
-      background: transparent; border: none; padding: 0; font: inherit;
-      color: #41573b; cursor: pointer; font-size: 10.5px; font-weight: 600;
-      text-decoration: underline; text-underline-offset: 2px; white-space: nowrap;
-    }
-    .wms-rel-cons-foot button:hover { color: #506d48; }
-    .wms-rel-cons-foot button[disabled] { color: #94a3b8; cursor: default; text-decoration: none; }
-    html[data-theme='dark'] .wms-rel-cons-foot { color: #94a3b8; }
-    html[data-theme='dark'] .wms-rel-cons-foot button { color: #d5e3cf; }
-    html[data-theme='dark'] .wms-rel-cons-foot button[disabled] { color: #475569; }
-    .wms-rel-container .filtros-grid label { letter-spacing: 0.01em; }
-    .wms-rel-container .filtros-grid label .bx { font-size: 13px; color: #94a3b8; margin-right: 3px; vertical-align: -1px; }
-    html[data-theme='dark'] .wms-rel-container .filtros-grid label .bx { color: #64748b; }
+    .wms-rel-cons-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--dc-muted, #5d594f); flex-wrap: wrap; margin-top: 10px; }
+    .wms-rel-cons-foot .hint { margin: 0; font-size: 13px; line-height: 1.35; }
+    .wms-rel-container .filtros-grid label .bx { font-size: 15px; color: var(--dc-subtle, #7d786c); margin-right: 4px; vertical-align: -1px; }
     .wms-rel-container .filtros-grid .form-control:focus,
     .wms-rel-container .filtros-grid .form-control:focus-visible {
-      outline: none; border-color: #506d48; box-shadow: 0 0 0 2px rgba(80,109,72,0.18);
+      outline: none; border-color: var(--dc-accent, #506d48); box-shadow: 0 0 0 3px var(--dc-accent-soft, #e4ebe0);
     }
-    .wms-rel-filtros-head .btn-filtro-limpar { padding: 6px 12px; font-size: 12px; }
     /* Toolbar de relatórios (Datas críticas e similares) */
     .wms-rel-report-toolbar {
       display: grid;
@@ -178,16 +156,16 @@
       margin-bottom: 12px;
     }
     .wms-rel-btn-group {
-      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px;
+      background: var(--dc-elevated, #f5f3ee);
+      border: 1px solid var(--dc-border, #e7e3da);
+      border-radius: 12px;
+      padding: 16px 18px;
     }
-    html[data-theme='dark'] .wms-rel-btn-group { background: #1e293b; border-color: #334155; }
     .wms-rel-btn-group-label {
-      display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
-      color: #64748b; margin-bottom: 8px;
+      display: block; font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
+      color: var(--dc-muted, #5d594f); margin-bottom: 10px;
     }
-    html[data-theme='dark'] .wms-rel-btn-group-label { color: #94a3b8; }
-    .wms-rel-btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .wms-rel-btn-row .btn-filtro { padding: 7px 11px; font-size: 12px; }
+    .wms-rel-btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
     /* Modal etiquetas (saldo) */
     #modalEtqSaldo .modal-content--etq {
       max-width: 480px; width: 100%; margin: 0; padding: 18px 20px;
@@ -273,7 +251,7 @@
     }
     .wms-rel-section-head h4 { margin: 0; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
     html[data-theme='dark'] .wms-rel-section-head h4 { color: #e2e8f0; }
-    .wms-rel-panel-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .wms-rel-panel-title { margin: 0 0 12px; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: var(--dc-text, #1c1a16); }
     html[data-theme='dark'] .wms-rel-panel-title { color: #e2e8f0; }
     .wms-rel-saldo-opts { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 8px; }
     @media (max-width: 900px) { .wms-rel-saldo-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -292,83 +270,51 @@
       position: sticky;
       top: 0;
       z-index: 40;
-      margin-bottom: 10px;
-      padding: 8px 12px;
-      border-radius: 10px;
-      border: 1px solid #c5d4bf;
-      background: #e4ebe0;
-      box-shadow: none;
-    }
-    html[data-theme='dark'] .wms-rel-dono-bar {
-      background: rgba(130, 160, 119, 0.16);
-      border-color: #334155;
-      box-shadow: none;
+      margin-bottom: 18px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1px solid var(--dc-border, #e7e3da);
+      background: var(--dc-accent-soft, #e4ebe0);
+      box-shadow: var(--dc-shadow, 0 1px 2px rgba(20, 18, 14, 0.05));
     }
     .wms-rel-dono-bar-inner {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       flex-wrap: wrap;
     }
     .wms-rel-dono-bar label {
       margin: 0;
-      font-size: 12px;
-      font-weight: 700;
-      color: #41573b;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--dc-accent-hover, #41573b);
       white-space: nowrap;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 6px;
     }
-    html[data-theme='dark'] .wms-rel-dono-bar label { color: #d5e3cf; }
     .wms-rel-dono-bar select.form-control {
       min-width: min(320px, 100%);
       max-width: 420px;
-      flex: 1 1 220px;
-      min-height: 36px;
-      padding: 7px 10px;
-      border: 1px solid #c5d4bf;
-      border-radius: 7px;
-      font-size: 14px;
-      background: #fff;
-      color: #0f172a;
-    }
-    html[data-theme='dark'] .wms-rel-dono-bar select.form-control {
-      background: #0f172a;
-      border-color: #334155;
-      color: #e2e8f0;
+      flex: 1 1 240px;
+      padding: 12px;
+      border: 1px solid var(--dc-border, #e7e3da);
+      border-radius: 8px;
+      font-size: 16px;
+      background: var(--dc-surface, #fff);
+      color: var(--dc-text, #1c1a16);
     }
     .wms-rel-dono-resumo {
-      font-size: 12px;
-      color: #41573b;
+      font-size: 14px;
+      color: var(--dc-accent-hover, #41573b);
       font-weight: 600;
       flex: 1 1 auto;
       min-width: 0;
     }
-    html[data-theme='dark'] .wms-rel-dono-resumo { color: #94a3b8; }
-    .wms-rel-dono-resumo.is-empty { color: #41573b; font-weight: 600; }
-    html[data-theme='dark'] .wms-rel-dono-resumo.is-empty { color: #d5e3cf; }
+    .wms-rel-dono-resumo.is-empty { color: var(--dc-accent-hover, #41573b); font-weight: 600; }
     /* Painel filtros recolhível */
     .wms-rel-filtros-head-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .wms-rel-filtros-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 6px 10px;
-      border: 1px solid #e2e8f0;
-      border-radius: 7px;
-      background: #f8fafc;
-      color: #475569;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .wms-rel-filtros-toggle:hover { background: #e2e8f0; }
-    html[data-theme='dark'] .wms-rel-filtros-toggle {
-      background: #1e293b;
-      border-color: #334155;
-      color: #e2e8f0;
-    }
+    .wms-rel-filtros-toggle { flex-shrink: 0; }
     .wms-rel-filtros-resumo {
       display: flex;
       flex-wrap: wrap;
@@ -483,7 +429,7 @@
       <p>Saldo, movimentação, OPL, DRE, validade, conversão de embalagem e demanda do dia. Filtros: <strong>dono</strong> (recomendado), produto, grupo, categoria e conservação.</p>
     </div>
     <div id="message" class="message" style="display: none;"></div>
-    <div class="tabs" role="tablist">
+    <div class="tabs tabs-com-icones" role="tablist">
       <button type="button" class="tab-btn active" data-tab="saldo"><i class="bx bx-package"></i> Saldo de estoque</button>
       <button type="button" class="tab-btn" data-tab="mov"><i class="bx bx-transfer"></i> Movimentação</button>
       <button type="button" class="tab-btn" data-tab="separacao"><i class="bx bx-list-check"></i> Separação OPL</button>
@@ -494,6 +440,7 @@
       <button type="button" class="tab-btn" data-tab="divergExp"><i class="bx bx-error-circle"></i> Divergências de Expedição</button>
       <button type="button" class="tab-btn" data-tab="saude"><i class="bx bx-shield-quarter"></i> Auditoria de Saúde</button>
       <button type="button" class="tab-btn" data-tab="demanda"><i class="bx bx-calendar"></i> Demanda do dia</button>
+      <button type="button" class="tab-btn" data-tab="comousar"><i class="bx bx-book-open"></i> Como usar</button>
     </div>
     <div class="wms-rel-dono-bar" id="wmsRelDonoBar">
       <div class="wms-rel-dono-bar-inner">
@@ -507,7 +454,7 @@
     <div class="filtros-box" id="wmsRelFiltrosBox">
       <div class="wms-rel-filtros-head">
         <div class="wms-rel-filtros-head-actions">
-          <button type="button" class="wms-rel-filtros-toggle" id="btnToggleFiltrosComuns" aria-expanded="true" title="Recolher ou expandir filtros de produto">
+          <button type="button" class="btn-filtro btn-filtro-limpar wms-rel-filtros-toggle" id="btnToggleFiltrosComuns" aria-expanded="true" title="Recolher ou expandir filtros de produto">
             <i class="bx bx-chevron-up" id="wmsRelFiltrosToggleIcon"></i>
             <span id="wmsRelFiltrosToggleLabel">Recolher</span>
           </button>
@@ -564,7 +511,7 @@
           </div>
           <div class="wms-rel-cons-foot">
             <small class="hint">Vazio = todos. Usa <code>TIPO_ARMAZENAGEM</code> do cadastro.</small>
-            <button type="button" id="btnConsTodos">Marcar todos</button>
+            <button type="button" id="btnConsTodos" class="btn-filtro btn-filtro-limpar"><i class="bx bx-check-square"></i> Marcar todos</button>
           </div>
         </div>
       </div>
@@ -582,7 +529,7 @@
     </div>
     <div class="tab-panel active" id="panel-saldo">
       <div class="filtros-box">
-        <p class="hint">Posição agrupada por SKU: totais (entrada, saídas, reserva, saldo) no cabeçalho; lote/validade só nas linhas filhas. Por padrão <strong>oculta saldo zero</strong>.</p>
+        <p class="hint">Posição agrupada por SKU: totais (entrada, saídas, reserva, disponível e saldo) no cabeçalho; lote/validade só nas linhas filhas. A entrada da NF encerrada entra com a quantidade numérica da conferência, também zero ou negativa. NF encerrada vinculada a lote de cross-dock aparece como classificação, sem somar de novo ao saldo. Endereço físico, quando cadastrado, aparece como informação e não entra no saldo. Por padrão <strong>oculta saldo zero</strong>.</p>
         <div class="filtros-grid wms-rel-saldo-opts">
           <div>
             <label for="filtro_saldo_separadores"><i class="bx bx-list-ul"></i> Separadores na lista</label>
@@ -642,9 +589,9 @@
         </div>
         <p class="hint" style="margin-top:4px;">Ordenação e separadores valem para a impressão HTML.</p>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="saldo" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV</button>
+          <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="saldo" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV</button>
+          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnEtiquetasSaldo" title="Gera etiquetas no layout do Recebimento, com base no saldo filtrado"><i class="bx bx-barcode"></i> Etiquetas</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="saldo" data-fmt="html"><i class="bx bx-printer"></i> Imprimir</button>
-          <button type="button" class="btn-filtro btn-filtro-novo" id="btnEtiquetasSaldo" title="Gera etiquetas no layout do Recebimento, com base no saldo filtrado"><i class="bx bx-barcode"></i> Etiquetas</button>
         </div>
       </div>
     </div>
@@ -674,7 +621,7 @@
           </div>
         </div>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="movimentacao" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV</button>
+          <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="movimentacao" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="movimentacao" data-fmt="html"><i class="bx bx-printer"></i> Imprimir</button>
         </div>
       </div>
@@ -720,8 +667,8 @@
           </div>
         </div>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="separacao-opl" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV detalhado</button>
-          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="separacao-opl" data-fmt="csv" data-modo="resumo"><i class="bx bx-cube"></i> CSV resumo por SKU</button>
+          <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="separacao-opl" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV detalhado</button>
+          <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="separacao-opl" data-fmt="csv" data-modo="resumo"><i class="bx bx-cube"></i> CSV resumo por SKU</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="separacao-opl" data-fmt="html"><i class="bx bx-printer"></i> Imprimir</button>
         </div>
       </div>
@@ -730,7 +677,7 @@
       <div class="filtros-box">
         <p class="hint">Mesmos lançamentos da movimentação, em formato demonstrativo: por dono e produto, com <strong>Entrada</strong> e <strong>Saída</strong> <strong>somadas por dia</strong> e <strong>Saldo</strong> acumulado. Use o período nos filtros comuns.</p>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="demonstrativo-movimentacao" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV</button>
+          <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="demonstrativo-movimentacao" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="demonstrativo-movimentacao" data-fmt="html"><i class="bx bx-printer"></i> Imprimir</button>
         </div>
       </div>
@@ -754,11 +701,11 @@
           </div>
         </div>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="conversao-embalagem" data-fmt="html">
-            <i class="bx bx-printer"></i> Imprimir
-          </button>
           <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="conversao-embalagem" data-fmt="csv">
             <i class="bx bx-spreadsheet"></i> CSV
+          </button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="conversao-embalagem" data-fmt="html">
+            <i class="bx bx-printer"></i> Imprimir
           </button>
         </div>
       </div>
@@ -839,8 +786,8 @@
           </div>
         </div>
         <div class="filtros-actions" style="margin-top:4px;">
+          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnGerarNfOplCsv" title="Exporta CSV (UTF-8 BOM) — abre no Excel"><i class="bx bx-spreadsheet"></i> Exportar Excel (CSV)</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnGerarNfOplHtml" title="Abre o comparativo em nova aba, separado por categoria"><i class="bx bx-show"></i> Visualizar / Imprimir</button>
-          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnGerarNfOplCsv" title="Exporta CSV (UTF-8 BOM) — abre no Excel"><i class="bx bx-spreadsheet"></i> Exportar Excel (CSV)</button>
         </div>
       </div>
     </div>
@@ -866,7 +813,7 @@
           </div>
           <div>
             <label for="divergExpConferente"><i class="bx bx-user"></i> Conferente (parcial)</label>
-            <input type="text" id="divergExpConferente" class="form-control" placeholder="Ex.: Maranata" maxlength="120" autocomplete="off" />
+            <input type="text" id="divergExpConferente" class="form-control" placeholder="Ex.: Operação" maxlength="120" autocomplete="off" />
           </div>
           <div>
             <label for="divergExpStatus"><i class="bx bx-filter"></i> Status</label>
@@ -887,9 +834,9 @@
           </div>
         </div>
         <div class="filtros-actions" style="margin-top:4px;">
+          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnGerarDivergExpCsv" title="CSV detalhado: uma linha por divergência (com valor unitário e impacto monetário)"><i class="bx bx-spreadsheet"></i> CSV detalhado</button>
+          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnGerarDivergExpSkuCsv" title="CSV consolidado por SKU (uma linha por código) — ideal para cruzar com saldo contábil"><i class="bx bx-cube"></i> CSV por SKU</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnGerarDivergExpHtml" title="Abre o relatório completo em nova aba (com resumo, consolidado por SKU e detalhe por carga)"><i class="bx bx-printer"></i> Imprimir / Visualizar</button>
-          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnGerarDivergExpCsv" title="CSV detalhado: uma linha por divergência (com valor unitário e impacto monetário)"><i class="bx bx-spreadsheet"></i> CSV detalhado</button>
-          <button type="button" class="btn-filtro btn-filtro-novo" id="btnGerarDivergExpSkuCsv" title="CSV consolidado por SKU (uma linha por código) — ideal para cruzar com saldo contábil"><i class="bx bx-cube"></i> CSV por SKU</button>
         </div>
       </div>
     </div>
@@ -922,11 +869,11 @@
           </div>
         </div>
         <div class="filtros-actions" style="margin-bottom:12px;">
-          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnMarcarApontadosShelf" title="Marca as linhas da consulta atual (mesmos filtros + horizonte) como já passadas">
-            <i class="bx bx-check-double"></i> Marcar como apontados
-          </button>
           <button type="button" class="btn-filtro btn-filtro-limpar" id="btnAtualizarApontadosShelf">
             <i class="bx bx-refresh"></i> Atualizar lista de apontados
+          </button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnMarcarApontadosShelf" title="Marca as linhas da consulta atual (mesmos filtros + horizonte) como já passadas">
+            <i class="bx bx-check-double"></i> Marcar como apontados
           </button>
         </div>
         <div class="wms-rel-baixa-box">
@@ -937,10 +884,10 @@
             Use este relatório para identificar vencidos; depois importe as linhas no lançamento.
           </p>
           <div class="filtros-actions">
-            <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnIrModuloBaixas">
+            <button type="button" class="btn-filtro btn-filtro-limpar" id="btnIrModuloBaixas">
               <i class="bx bx-minus-circle"></i> Abrir Baixas / Perdas
             </button>
-            <button type="button" class="btn-filtro btn-filtro-novo" id="btnIrBaixaComShelf" title="Abre o lançamento e importa linhas vencidas com os filtros atuais">
+            <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnIrBaixaComShelf" title="Abre o lançamento e importa linhas vencidas com os filtros atuais">
               <i class="bx bx-import"></i> Lançar baixa (filtro vencidos atual)
             </button>
           </div>
@@ -949,11 +896,11 @@
           <div class="wms-rel-btn-group">
             <span class="wms-rel-btn-group-label">Consultas HTML</span>
             <div class="wms-rel-btn-row">
-              <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="shelf-life" data-modo="saldo" data-fmt="html" title="Saldo estimado por lote após baixas no SKU"><i class="bx bx-package"></i> Saldo por validade</button>
-              <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="shelf-life" data-modo="cobranca" data-fmt="html" title="Todas as validades com saldo FEFO — sem corte de horizonte"><i class="bx bx-receipt"></i> Vencidos p/ cobrança</button>
-              <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="shelf-life" data-modo="cobranca" data-fmt="html" data-somente-vencidos="1" title="Somente validades já vencidas"><i class="bx bx-error-circle"></i> Só vencidos</button>
-              <button type="button" class="btn-filtro btn-filtro-novo" data-rel="shelf-life" data-modo="validade-audit" data-fmt="html" title="Planilha de coleta: Conservação → Situação → descrição, com espaço para Lote/Validade"><i class="bx bx-search-alt"></i> Sem validade (coleta)</button>
+              <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="shelf-life" data-modo="cobranca" data-fmt="html" title="Todas as validades com saldo FEFO — sem corte de horizonte"><i class="bx bx-receipt"></i> Vencidos p/ cobrança</button>
+              <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="shelf-life" data-modo="cobranca" data-fmt="html" data-somente-vencidos="1" title="Somente validades já vencidas"><i class="bx bx-error-circle"></i> Só vencidos</button>
+              <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="shelf-life" data-modo="validade-audit" data-fmt="html" title="Planilha de coleta: Conservação → Situação → descrição, com espaço para Lote/Validade"><i class="bx bx-search-alt"></i> Sem validade (coleta)</button>
               <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="shelf-life" data-modo="entrada" data-fmt="html" title="Histórico de entrada na NF"><i class="bx bx-import"></i> Só entrada NF</button>
+              <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="shelf-life" data-modo="saldo" data-fmt="html" title="Saldo estimado por lote após baixas no SKU"><i class="bx bx-package"></i> Saldo por validade</button>
             </div>
           </div>
           <div class="wms-rel-btn-group">
@@ -1066,11 +1013,33 @@
           </div>
         </div>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnDemandaConsultar"><i class="bx bx-search"></i> Consultar</button>
-          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnDemandaCsv" title="CSV (UTF-8 BOM) — abre no Excel"><i class="bx bx-spreadsheet"></i> Exportar Excel (CSV)</button>
+          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnDemandaCsv" title="CSV (UTF-8 BOM) — abre no Excel"><i class="bx bx-spreadsheet"></i> Exportar Excel (CSV)</button>
           <button type="button" class="btn-filtro btn-filtro-limpar" id="btnDemandaHtml"><i class="bx bx-printer"></i> Imprimir</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnDemandaConsultar"><i class="bx bx-search"></i> Consultar</button>
         </div>
         <div id="demandaDiaResultado"></div>
+      </div>
+    </div>
+    <div class="tab-panel" id="panel-comousar">
+      <div class="filtros-box wms-como-usar">
+        <h3>Para que serve</h3>
+        <p>Consulta saldo, movimento, validade e divergência. Nenhuma aba daqui grava recebimento, picking, carga ou saída.</p>
+        <h3>O que o operador faz</h3>
+        <ol>
+          <li>Escolha o dono antes de filtrar. Sem dono, a lista mistura operações.</li>
+          <li><strong>Saldo de estoque</strong> é a posição: entrada da NF encerrada mais o ledger. Reserva e disponível aparecem à parte. O selo de endereço, quando existir, não entra nessa conta.</li>
+          <li><strong>Movimentação</strong> e <strong>Demonstrativo</strong> usam o período. <strong>Separação OPL</strong> procura o SKU no espelho.</li>
+          <li><strong>Datas críticas</strong> lista vencido e o que vence no horizonte. A baixa em si se faz em Baixas / Perdas.</li>
+          <li><strong>NF × Separação</strong> e <strong>Divergências de Expedição</strong> comparam pedido e nota. Não liberam a carga.</li>
+          <li><strong>Auditoria de Saúde</strong> aponta NF encerrada sem quantidade, saldo negativo e cadastro duplicado. O botão da linha abre o diagnóstico.</li>
+          <li><strong>Demanda do dia</strong> é peso e valor por entrega. Não monta carga.</li>
+        </ol>
+        <h3>O que esta tela não faz</h3>
+        <ul>
+          <li>Imprimir, CSV e etiqueta não alteram saldo.</li>
+          <li>Não encerre NF, não salve picking e não confirme saída a partir daqui.</li>
+          <li>Saldo zero na posição pode ser histórico. Não apague o produto por isso.</li>
+        </ul>
       </div>
     </div>
   </div>
@@ -1122,6 +1091,6 @@
     </div>
   </div>
   <script src="/js/cache-buster.js?v=202605161200"></script>
-  <script src="js/script.js"></script>
+  <script src="js/script.js?v=20261203-comousar"></script>
 </body>
 </html>

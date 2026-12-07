@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Acondicionamento · WMS</title>
+  <link rel="stylesheet" href="/css/modulos.css" />
+  <link rel="stylesheet" href="/css/dark-mode.css" />
+  <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
+  <style>
+    .acond-container { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; color: #1c1a16; }
+    .acond-header { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid #e2e8f0; }
+    .acond-header h2 { margin: 0; color: #0d2137; font-size: 28px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .acond-header p { margin: 8px 0 0; color: #64748b; font-size: 14px; line-height: 1.5; max-width: 52rem; }
+    .acond-container .filtros-box, .acond-container .lista-box {
+      background: #fff; border-radius: 12px; padding: 25px; margin-bottom: 16px;
+      border: 1px solid #e7e3da; box-shadow: 0 1px 2px rgba(20, 18, 14, 0.05); color: #1c1a16;
+    }
+    .acond-container h3 { margin: 0 0 16px; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .acond-container .filtros-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 15px; }
+    .acond-container label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+    .acond-container .form-control { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 16px; font-family: inherit; background: #fff; color: #0f172a; }
+    .acond-container .filtros-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px; flex-wrap: wrap; }
+    .acond-container .btn-filtro { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; font-size: 15px; font-family: inherit; }
+    .acond-container .btn-filtro-limpar { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    .acond-container .btn-filtro-aplicar { background: #0ea5e9; color: #fff; }
+    .acond-container .btn-filtro-novo { background: #059669; color: #fff; }
+    .acond-container .btn-filtro:disabled { opacity: 0.55; cursor: not-allowed; }
+    .acond-container .tabs.tabs-com-icones { margin-bottom: 16px; border-bottom: 2px solid #e2e8f0; }
+    .acond-container .tabs.tabs-com-icones .tab-btn {
+      display: inline-flex; align-items: center; gap: 8px; background: transparent;
+      font-family: inherit; font-size: 15px; color: #64748b;
+    }
+    .acond-container .tabs.tabs-com-icones .tab-btn i { font-size: 1.15rem; color: inherit; }
+    .acond-container .tabs.tabs-com-icones .tab-btn.active { color: #0d2137; border-bottom-color: #0d2137; background: transparent; }
+    .acond-container #etqGrid .grid-table { table-layout: fixed; width: 100%; }
+    .acond-container #etqGrid .grid-cell .cell-value,
+    .acond-container #acondPosGrid .grid-cell[data-field="CODIGO"] .cell-value {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .acond-prod-cod { font-weight: 700; word-break: break-word; }
+    .acond-prod-desc { display: block; margin-top: 2px; color: #64748b; font-size: 12px; line-height: 1.35; font-weight: 500; }
+    .acond-acao { display: grid; grid-template-columns: 8rem minmax(180px, 1fr) auto; gap: 12px; align-items: end; margin-bottom: 14px; }
+    .acond-acao .filtros-actions { margin: 0; }
+    .acond-local { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 8px; }
+    .acond-ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-bottom: 12px; font-size: 14px; }
+    .acond-ficha .acond-ficha-largo { grid-column: 1 / -1; }
+    .acond-ficha span { color: #64748b; display: block; font-size: 12px; margin-bottom: 2px; }
+    .acond-ficha strong { font-weight: 700; line-height: 1.35; word-break: break-word; }
+    .acond-ficha .acond-chave { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; color: #64748b; word-break: break-all; }
+    .etq-candidatas { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+    .etq-candidata { text-align: left; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; cursor: pointer; font: inherit; color: #0f172a; }
+    .etq-candidata strong { display: block; font-size: 14px; }
+    .etq-candidata span { display: block; margin-top: 2px; font-size: 12px; color: #64748b; word-break: break-all; }
+    .acond-hint { margin: 0 0 12px; color: #64748b; font-size: 13px; line-height: 1.45; }
+    .acond-liberacao { margin: 0 0 12px; padding: 12px; border: 1px solid #fecaca; border-radius: 8px; background: #fff7ed; }
+    .acond-liberacao p { margin: 0 0 10px; color: #9a3412; font-size: 13px; line-height: 1.45; }
+    .acond-liberacao label { margin-top: 8px; }
+    .acond-liberacao .filtros-actions { margin-top: 10px; }
+    .acond-toast { display: none; position: fixed; right: 16px; bottom: 16px; z-index: 100000; max-width: 380px; padding: 12px 16px; border-radius: 10px; color: #fff; background: #0f172a; font-weight: 600; }
+    .acond-toast.ok { background: #059669; }
+    .acond-toast.erro { background: #b91c1c; }
+    .calculando-overlay { display: none; position: fixed; inset: 0; z-index: 99999; background: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center; }
+    .calculando-content { background: #fff; color: #0f172a; border-radius: 12px; padding: 22px 26px; min-width: 260px; text-align: center; }
+    .calculando-spinner { width: 36px; height: 36px; margin: 0 auto 10px; border: 3px solid #e2e8f0; border-top-color: #0ea5e9; border-radius: 50%; animation: acond-spin 0.8s linear infinite; }
+    .calculando-detalhe { color: #64748b; font-size: 12px; }
+    @keyframes acond-spin { to { transform: rotate(360deg); } }
+    @media (max-width: 960px) {
+      .acond-acao, .acond-local { grid-template-columns: 1fr; }
+    }
+    html[data-theme='dark'] .acond-container,
+    body[data-theme='dark'] .acond-container { color: #e2e8f0; }
+    html[data-theme='dark'] .acond-header,
+    body[data-theme='dark'] .acond-header { border-bottom-color: #334155; }
+    html[data-theme='dark'] .acond-header h2,
+    html[data-theme='dark'] .acond-container h3,
+    body[data-theme='dark'] .acond-header h2,
+    body[data-theme='dark'] .acond-container h3 { color: #e2e8f0; }
+    html[data-theme='dark'] .acond-container .tabs.tabs-com-icones,
+    body[data-theme='dark'] .acond-container .tabs.tabs-com-icones { border-bottom-color: #334155; }
+    html[data-theme='dark'] .acond-container .tab-btn,
+    body[data-theme='dark'] .acond-container .tab-btn { background: transparent; color: #94a3b8; }
+    html[data-theme='dark'] .acond-container .tab-btn.active,
+    body[data-theme='dark'] .acond-container .tab-btn.active { background: transparent; color: #82a077; border-bottom-color: #82a077; }
+    html[data-theme='dark'] .acond-liberacao,
+    body[data-theme='dark'] .acond-liberacao { background: #431407; border-color: #9a3412; }
+    html[data-theme='dark'] .acond-liberacao p,
+    body[data-theme='dark'] .acond-liberacao p { color: #fdba74; }
+    html[data-theme='dark'] .acond-container .filtros-box,
+    html[data-theme='dark'] .acond-container .lista-box,
+    body[data-theme='dark'] .acond-container .filtros-box,
+    body[data-theme='dark'] .acond-container .lista-box { background: #0f172a; color: #e2e8f0; border-color: #334155; }
+    html[data-theme='dark'] .acond-container .form-control,
+    body[data-theme='dark'] .acond-container .form-control { background: #1e293b; color: #e2e8f0; border-color: #334155; }
+    html[data-theme='dark'] .acond-container .grid-container,
+    body[data-theme='dark'] .acond-container .grid-container { border-color: #334155; }
+    html[data-theme='dark'] .acond-prod-desc,
+    html[data-theme='dark'] .acond-ficha .acond-chave,
+    body[data-theme='dark'] .acond-prod-desc,
+    body[data-theme='dark'] .acond-ficha .acond-chave { color: #94a3b8; }
+    html[data-theme='dark'] .calculando-content,
+    body[data-theme='dark'] .calculando-content { background: #0f172a; color: #e2e8f0; }
+    html[data-theme='dark'] .acond-container .btn-filtro-limpar,
+    body[data-theme='dark'] .acond-container .btn-filtro-limpar { background: #1e293b; color: #e2e8f0; border-color: #334155; }
+    html[data-theme='dark'] .acond-container .etq-candidata,
+    body[data-theme='dark'] .acond-container .etq-candidata { background: #1e293b; color: #e2e8f0; border-color: #334155; }
+    html[data-theme='dark'] .acond-container .etq-candidata span,
+    body[data-theme='dark'] .acond-container .etq-candidata span { color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="acond-container">
+    <div id="loadingOverlay" class="calculando-overlay" aria-live="polite">
+      <div class="calculando-content">
+        <div class="calculando-spinner"></div>
+        <h3 id="loadingTitle">Carregando</h3>
+        <p id="loadingText">Aguarde...</p>
+        <p id="loadingDetalhe" class="calculando-detalhe">Isso pode levar alguns segundos.</p>
+      </div>
+    </div>
+    <header class="acond-header">
+      <h2><i class="bx bx-map-pin"></i> Acondicionamento</h2>
+      <p>Escolhe a posição da mercadoria que já entrou no saldo. Não altera o saldo. A etiqueta do palete, com ID único, nasce aqui: cada confirmação gera um código. O botão Etiquetas do Recebimento não é esta etiqueta.</p>
+    </header>
+    <div class="tabs tabs-com-icones" id="acondAbas">
+      <button type="button" class="tab-btn active" data-tab="filtros"><i class="bx bx-filter-alt"></i> Filtros</button>
+      <button type="button" class="tab-btn" data-tab="grid"><i class="bx bx-grid-alt"></i> Grid</button>
+      <button type="button" class="tab-btn" data-tab="acondicionar"><i class="bx bx-map-pin"></i> Acondicionar</button>
+      <button type="button" class="tab-btn" data-tab="etiquetas"><i class="bx bx-barcode"></i> Etiquetas</button>
+      <button type="button" class="tab-btn" data-tab="memorial"><i class="bx bx-book-open"></i> Memorial</button>
+    </div>
+    <div id="tab-filtros" class="tab-content active">
+    <form id="filtroForm" class="filtros-box" onsubmit="return false;">
+      <h3><i class="bx bx-filter-alt"></i> Filtros</h3>
+      <div class="filtros-grid">
+        <div>
+          <label for="filtroDono">Dono</label>
+          <select id="filtroDono" class="form-control"><option value="">Todos</option></select>
+        </div>
+        <div>
+          <label for="filtroNf">NF</label>
+          <input type="text" id="filtroNf" class="form-control" maxlength="44" placeholder="Número ou chave" autocomplete="off" />
+        </div>
+        <div>
+          <label for="filtroProduto">Produto</label>
+          <input type="text" id="filtroProduto" class="form-control" maxlength="128" placeholder="SKU ou descrição" autocomplete="off" />
+        </div>
+        <div>
+          <label for="filtroLote">Lote</label>
+          <input type="text" id="filtroLote" class="form-control" maxlength="60" placeholder="Lote ou UNICO" autocomplete="off" />
+        </div>
+        <div>
+          <label for="acondBip">Ler etiqueta</label>
+          <input type="text" id="acondBip" class="form-control" maxlength="128" placeholder="Código do palete, chave da NF ou SKU" autocomplete="off" />
+        </div>
+      </div>
+      <div class="filtros-actions">
+        <button type="button" id="btnLimpar" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Limpar</button>
+        <button type="submit" id="btnFiltrar" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Filtrar</button>
+      </div>
+    </form>
+    </div>
+    <div class="tab-content" id="tab-grid">
+      <div class="filtros-box">
+        <h3>Visualização em Grid</h3>
+        <div class="filtros-actions" style="justify-content: space-between; margin-top: 0; margin-bottom: 15px;">
+          <button type="button" id="btnVoltarGrid" class="btn-filtro btn-filtro-limpar"><i class="bx bx-arrow-back"></i> Voltar</button>
+        </div>
+        <div id="acondGridCount" style="padding: 10px 0; color: var(--gray, #64748b); font-size: 14px; font-weight: 500;">
+          <span id="acondGridCountText">0 registro(s) encontrado(s)</span>
+        </div>
+        <div id="acondGrid" class="grid-container">
+          <p class="empty">Aplicar filtros para carregar o grid.</p>
+        </div>
+      </div>
+    </div>
+    <div id="tab-acondicionar" class="tab-content">
+      <section class="lista-box">
+        <h3><i class="bx bx-check-shield"></i> Acondicionar</h3>
+        <p id="acondVazio" class="acond-hint">Escolha um item no Grid.</p>
+        <div id="acondPainel" hidden>
+          <div class="acond-ficha" id="acondFicha"></div>
+          <div class="acond-acao">
+            <div>
+              <label for="acondQtd">Quantidade</label>
+              <input type="number" id="acondQtd" class="form-control" min="0.001" step="0.001" />
+            </div>
+            <div>
+              <label for="acondPosicao">Posição</label>
+              <input type="text" id="acondPosicao" class="form-control" maxlength="40" placeholder="Código da posição" autocomplete="off" />
+            </div>
+            <div class="filtros-actions">
+              <button type="button" id="btnVoltarNota" class="btn-filtro btn-filtro-limpar"><i class="bx bx-arrow-back"></i> Voltar</button>
+              <button type="button" id="btnConfirmar" class="btn-filtro btn-filtro-novo"><i class="bx bx-check"></i> Confirmar acondicionamento</button>
+            </div>
+          </div>
+          <div id="acondLiberacao" class="acond-liberacao" hidden>
+            <p>Esta posição já tem outro produto. Para colocar mais um, o autorizador informa usuário, senha e o motivo.</p>
+            <label for="acondLibJust">Justificativa</label>
+            <textarea id="acondLibJust" class="form-control" maxlength="180" rows="2"></textarea>
+            <label for="acondLibLogin">Usuário autorizador</label>
+            <input type="text" id="acondLibLogin" class="form-control" maxlength="50" autocomplete="off" />
+            <label for="acondLibSenha">Senha do autorizador</label>
+            <input type="password" id="acondLibSenha" class="form-control" maxlength="80" autocomplete="off" />
+            <div class="filtros-actions">
+              <button type="button" id="btnConfirmarLiberacao" class="btn-filtro btn-filtro-novo"><i class="bx bx-shield-quarter"></i> Confirmar com autorização</button>
+            </div>
+          </div>
+          <div class="acond-local">
+            <div>
+              <label for="acondSetor">Área</label>
+              <select id="acondSetor" class="form-control"><option value="">Todas</option></select>
+            </div>
+            <div>
+              <label for="acondRua">Rua</label>
+              <select id="acondRua" class="form-control"><option value="">Todas</option></select>
+            </div>
+            <div>
+              <label for="acondModulo">Módulo</label>
+              <select id="acondModulo" class="form-control"><option value="">Todos</option></select>
+            </div>
+            <div>
+              <label for="acondNivel">Nível</label>
+              <select id="acondNivel" class="form-control"><option value="">Todos</option></select>
+            </div>
+            <div>
+              <label for="acondPosFiltro">Pos</label>
+              <select id="acondPosFiltro" class="form-control"><option value="">Todas</option></select>
+            </div>
+            <div>
+              <label for="acondTipo">Tipo</label>
+              <select id="acondTipo" class="form-control">
+                <option value="">Todos</option>
+                <option value="ARMAZENAGEM">Armazenagem</option>
+                <option value="PULMAO">Pulmão</option>
+                <option value="PICKING">Picking</option>
+              </select>
+            </div>
+            <div>
+              <label for="acondOcupacao">Ocupação</label>
+              <select id="acondOcupacao" class="form-control">
+                <option value="para">Para este item</option>
+                <option value="livres">Livres</option>
+                <option value="ocupadas">Ocupadas</option>
+                <option value="mesmo">Com este produto</option>
+                <option value="outro">Com outro produto</option>
+                <option value="todas">Todas</option>
+              </select>
+            </div>
+            <div>
+              <label for="acondDono">Dono na posição</label>
+              <select id="acondDono" class="form-control"><option value="">Todos</option></select>
+            </div>
+          </div>
+          <p id="acondLocalInfo" class="acond-hint">Sem filtro, as 5 melhores para este item. Área, rua, módulo, nível, pos, tipo, ocupação e dono abrem a lista.</p>
+          <div id="acondPosGrid" class="grid-container">
+            <p class="empty">Nenhum registro encontrado.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="tab-etiquetas" class="tab-content">
+    <section class="lista-box" id="painelEtiquetas">
+      <h3><i class="bx bx-barcode"></i> Etiquetas de palete</h3>
+      <p class="acond-hint">O número da nota pode repetir entre donos e séries. A chave de 44 dígitos é o que separa uma nota da outra. Série e dono afinam a busca. O código PLT abre a nota daquele palete. Gerar de novo imprime o mesmo código.</p>
+      <div class="filtros-grid">
+        <div>
+          <label for="etqNf">NF, chave ou palete</label>
+          <input type="text" id="etqNf" class="form-control" maxlength="44" placeholder="Número, chave de 44 ou PLT" autocomplete="off" />
+        </div>
+        <div>
+          <label for="etqSerie">Série</label>
+          <input type="text" id="etqSerie" class="form-control" maxlength="15" placeholder="Opcional" autocomplete="off" />
+        </div>
+        <div>
+          <label for="etqDono">Dono do estoque</label>
+          <select id="etqDono" class="form-control"><option value="">Todos</option></select>
+        </div>
+      </div>
+      <div class="filtros-actions">
+        <button type="button" id="btnListarEtq" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Listar</button>
+        <button type="button" id="btnGerarEtq" class="btn-filtro btn-filtro-novo"><i class="bx bx-printer"></i> Gerar etiquetas</button>
+      </div>
+      <div id="etqCandidatas" class="etq-candidatas" hidden></div>
+      <p id="etqContagem" class="acond-hint">Nenhuma nota listada.</p>
+      <div id="etqGrid" class="grid-container">
+        <p class="empty">Nenhum registro encontrado.</p>
+      </div>
+    </section>
+    </div>
+    <div id="tab-memorial" class="tab-content">
+      <div class="filtros-box">
+        <h3>Para que serve</h3>
+        <p>Escolhe a posição da mercadoria que já entrou no saldo. Não altera o saldo. A etiqueta do palete, com código PLT, nasce em cada confirmação.</p>
+        <h3>O que o operador faz</h3>
+        <ol>
+          <li>Filtra a nota, abre o item e escolhe depósito, área e posição. Confirmar grava a ocupação e, se ainda não houver, a etiqueta daquele palete.</li>
+          <li>Na aba Etiquetas, busca pela chave de 44 dígitos quando o número da nota se repete. Série e dono afinam a busca. O código PLT abre a nota daquele palete.</li>
+          <li>Se a busca achar mais de uma nota, a lista pede a escolha. A etiqueta impressa mostra dono, emitente e chave.</li>
+          <li>Gerar de novo imprime o mesmo código. Não cria outro palete para a mesma confirmação.</li>
+        </ol>
+        <h3>O que não muda</h3>
+        <ul>
+          <li>O saldo oficial continua no Encerrar NF do Recebimento. A quantidade no endereço é outra conta.</li>
+          <li>A etiqueta por volume do Recebimento não é esta etiqueta de palete.</li>
+          <li>Nota de outra empresa não aparece.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div id="acondToast" class="acond-toast" role="status"></div>
+  <script src="js/script.js?v=20261204-chave"></script>
+</body>
+</html>

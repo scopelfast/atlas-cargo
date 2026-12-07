@@ -1,12 +1,12 @@
 # NF-e de saída WMS — Emitente × destino × entrega (cadastro)
 
-Referência real: `41260508742760004840550010000018511000009629-nfe.xml` (Nutriville / Teknisa).
+Referência real: `41260508742760004840550010000018511000009629-nfe.xml` (Cliente 02 / Teknisa).
 
 ---
 
 ## Três papéis na nota (não misturar)
 
-| Bloco XML | CNPJ exemplo Nutriville | Uso no Atlas |
+| Bloco XML | CNPJ exemplo Cliente 02 | Uso no Atlas |
 |-----------|-------------------------|--------------|
 | **emit** | `08.742.760/0048-40` (`08742760004840`) | **Dono do estoque WMS** na importação (quem fatura / filial que expede) |
 | **dest** | `08.742.760/0001-86` (`08742760000186`) | Destinatário fiscal (matriz LTDA) |

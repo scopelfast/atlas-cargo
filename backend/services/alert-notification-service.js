@@ -5,7 +5,7 @@
 const { poolPromise } = require('../config/db');
 const { getDefaultTenantId } = require('../middleware/tenant.middleware');
 const alertMsgTpl = require('./alert-mensagem-template.service');
-const { anexarProtocoloWhatsApp, horaMinutoAgora } = require('./whatsapp-switch-digital.service');
+const { anexarProtocoloWhatsApp, horaMinutoAgora, montarPayloadSwitch } = require('./whatsapp-switch-digital.service');
 
 const CHAVES_SWITCH = [
   'switch_digital_endpoint', 'switch_digital_metodo', 'switch_digital_content_type',
@@ -331,35 +331,50 @@ async function sendViaSwitch(switchConfig, numeroCelular, corpoMensagem, protoco
   const corpoEnvio = protocolo
     ? anexarProtocoloWhatsApp(corpoMensagem, protocolo)
     : String(corpoMensagem || '');
-  const body = {
-    number: numero,
-    body: corpoEnvio,
-    sendSignature: !!switchConfig.sendSignature,
-    closeTicket: !!switchConfig.closeTicket
-  };
-  if (switchConfig.userId && switchConfig.userId.trim()) body.userId = switchConfig.userId.trim();
-  if (switchConfig.queueId && switchConfig.queueId.trim()) body.queueId = switchConfig.queueId.trim();
-  try {
+  const body = montarPayloadSwitch(switchConfig, numero, corpoEnvio);
+  const ritmoWa = require('./whatsapp-ritmo.service');
+  await ritmoWa.aguardarIntervaloDisparo(ritmoWa.chaveCanalSwitch(switchConfig.token, switchConfig.tenantId));
+  const postar = async (payload) => {
     const res = await fetch(switchConfig.endpoint, {
       method: switchConfig.metodo,
       headers: {
         'Authorization': `Bearer ${switchConfig.token}`,
         'Content-Type': switchConfig.contentType
       },
-      body: JSON.stringify(body)
+      body: JSON.stringify(payload)
     });
     const text = await res.text();
-    if (res.ok) {
-      return { ok: true, statusHttp: res.status, requestBody: JSON.stringify(body), responseBody: text };
-    }
     let errMsg = text;
     try {
       const data = JSON.parse(text);
       errMsg = data.message || data.error || text;
     } catch (_) {}
-    return { ok: false, error: errMsg, statusHttp: res.status, requestBody: JSON.stringify(body), responseBody: text };
+    return { res, text, errMsg };
+  };
+  try {
+    const payload = body;
+    const { res, text, errMsg } = await postar(payload);
+    if (res.ok) {
+      return { ok: true, statusHttp: res.status, requestBody: JSON.stringify(payload), responseBody: text };
+    }
+    return {
+      ok: false,
+      error: errMsg,
+      statusHttp: res.status,
+      requestBody: JSON.stringify(payload),
+      responseBody: text,
+      interromperFila: ritmoWa.erroInterrompeFila(errMsg),
+    };
   } catch (err) {
-    return { ok: false, error: err.message || 'Erro ao enviar', statusHttp: null, requestBody: JSON.stringify(body), responseBody: null };
+    const erro = err.message || 'Erro ao enviar';
+    return {
+      ok: false,
+      error: erro,
+      statusHttp: null,
+      requestBody: JSON.stringify(body),
+      responseBody: null,
+      interromperFila: ritmoWa.erroInterrompeFila(erro),
+    };
   }
 }
 
@@ -448,6 +463,7 @@ async function notificarAlertaCriado(pool, alerta) {
         request_body: result.requestBody || null,
         response_body: result.responseBody || null
       });
+      if (result.interromperFila) break;
     }
   } catch (err) {
     console.warn('[AlertNotification] Erro ao processar notificação de alerta:', err.message);
@@ -531,6 +547,7 @@ async function notificarHeartbeatAlerta(pool, alerta, config = null) {
         request_body: result.requestBody || null,
         response_body: result.responseBody || null
       });
+      if (result.interromperFila) break;
     }
   } catch (err) {
     console.warn('[AlertNotification] Erro no heartbeat de alerta:', err.message);

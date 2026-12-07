@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Coletor · WMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/modulos.css" />
+  <link rel="stylesheet" href="/css/dark-mode.css" />
+  <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
+  <style>
+    .col-container { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; }
+    .col-header { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
+    .col-header h2 { margin: 0; color: var(--ac-primary, #0d2137); font-size: 28px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .col-header p { margin: 8px 0 0; color: #64748b; font-size: 14px; line-height: 1.5; max-width: 52rem; }
+    .col-container .tabs.tabs-com-icones { display: flex; flex-wrap: wrap; margin-bottom: 25px; border-bottom: 2px solid var(--light-gray, #e2e8f0); gap: 0; }
+    .col-container .tabs.tabs-com-icones .tab-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border: none; background: transparent; color: #94a3b8; font-weight: 600; font-size: 15px; cursor: pointer;
+      border-bottom: 2px solid transparent; margin-bottom: -2px; font-family: inherit;
+    }
+    .col-container .tabs.tabs-com-icones .tab-btn i { font-size: 1.15rem; color: inherit; }
+    .col-container .tabs.tabs-com-icones .tab-btn.active { color: var(--ac-primary, #0d2137); border-bottom-color: var(--ac-primary, #0d2137); }
+    .col-container .tab-content { display: none; }
+    .col-container .tab-content.active { display: block; }
+    .col-container .filtros-box, .col-container .lista-box, .col-container .col-memorial {
+      background: #fff; border-radius: 12px; padding: 25px; margin-bottom: 25px;
+      border: 1px solid var(--border, #e2e8f0); box-shadow: var(--shadow, 0 4px 6px -1px rgba(0,0,0,0.08));
+    }
+    .col-container .filtros-box h3, .col-container .lista-box h3 { margin: 0 0 20px; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: var(--ac-primary, #0d2137); }
+    .col-container .filtros-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px; margin-bottom: 15px; }
+    .col-container .filtros-grid > div { display: flex; flex-direction: column; }
+    .col-container label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--dark, #1e293b); font-size: 14px; }
+    .col-container .form-control { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--border, #e2e8f0); border-radius: 8px; font-size: 16px; font-family: inherit; background: #fff; color: #0f172a; }
+    .col-container .filtros-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px; flex-wrap: wrap; align-items: center; }
+    .col-container .btn-filtro { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; font-size: 15px; font-family: inherit; }
+    .col-container .btn-filtro-limpar { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    .col-container .btn-filtro-aplicar { background: var(--ac-accent, #0ea5e9); color: #fff; }
+    .col-container .btn-filtro-novo { background: var(--success, #059669); color: #fff; }
+    .col-container .btn-filtro:disabled { opacity: 0.55; cursor: not-allowed; }
+    .col-container .hint { margin: 8px 0 0; font-size: 13px; color: #64748b; line-height: 1.45; }
+    .col-container table { width: 100%; border-collapse: collapse; font-size: 14px; background: transparent; }
+    .col-container th, .col-container td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #e2e8f0; background: transparent; color: #0f172a; }
+    .col-container th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; }
+    .col-container tr.sel td { background: #f0fdf4; }
+    .col-container .message { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
+    .col-container .message.success { display: block; background: #dcfce7; color: #166534; }
+    .col-container .message.error { display: block; background: #fee2e2; color: #991b1b; }
+    .col-container .message.info { display: block; background: #e0f2fe; color: #075985; }
+    .col-leitura { max-width: 36rem; }
+    .col-confirma { margin-top: 12px; display: grid; grid-template-columns: 7.5rem 1fr; gap: 4px 12px; font-size: 14px; }
+    .col-confirma[hidden] { display: none !important; }
+    .col-confirma span { color: #64748b; }
+    .col-confirma strong { font-weight: 600; }
+    .col-fefo { margin-top: 16px; }
+    .col-fefo[hidden] { display: none !important; }
+    .col-onde { margin-top: 16px; }
+    .col-onde[hidden] { display: none !important; }
+    .col-onde-topo { margin: 0 0 12px; font-size: 14px; line-height: 1.45; color: #334155; }
+    .col-onde-topo strong { color: #0f172a; }
+    .col-onde-grupo { margin-top: 12px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; background: #f8fafc; }
+    .col-onde-grupo h4 { margin: 0; font-size: 15px; color: #0d2137; }
+    .col-onde-caminho { margin: 4px 0 10px; font-size: 13px; color: #64748b; }
+    .col-pilha { display: flex; flex-direction: column; gap: 6px; }
+    .col-nivel {
+      display: grid; grid-template-columns: 5.2rem 4.2rem 1fr auto; gap: 8px; align-items: center;
+      background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #059669; border-radius: 8px; padding: 8px 10px;
+    }
+    .col-nivel b { font-size: 14px; color: #0f172a; }
+    .col-nivel .qtd { font-weight: 700; color: #047857; }
+    .col-nivel small, .col-nivel code { font-size: 12px; color: #64748b; }
+    .col-nivel code { font-family: ui-monospace, Consolas, monospace; }
+    @media (max-width: 720px) {
+      .col-nivel { grid-template-columns: 1fr 1fr; }
+      .col-nivel code { grid-column: 1 / -1; }
+    }
+    .col-memorial h3 { margin: 18px 0 8px; font-size: 16px; color: #0d2137; }
+    .col-memorial h3:first-child { margin-top: 0; }
+    .col-memorial p, .col-memorial li { font-size: 14px; line-height: 1.5; color: #334155; }
+    .col-memorial ul, .col-memorial ol { margin: 0 0 8px 18px; padding: 0; }
+    .col-memorial code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+    .calculando-overlay { display: none; position: fixed; inset: 0; z-index: 99999; background: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center; }
+    .calculando-content { background: #fff; color: #0f172a; border-radius: 12px; padding: 22px 26px; min-width: 260px; text-align: center; }
+    .calculando-spinner { width: 36px; height: 36px; margin: 0 auto 10px; border: 3px solid #e2e8f0; border-top-color: #0ea5e9; border-radius: 50%; animation: col-spin 0.8s linear infinite; }
+    .calculando-detalhe { color: #64748b; font-size: 12px; }
+    @keyframes col-spin { to { transform: rotate(360deg); } }
+
+    html[data-theme='dark'] .col-container,
+    body[data-theme='dark'] .col-container { color: #e2e8f0; }
+    html[data-theme='dark'] .col-container .col-header,
+    body[data-theme='dark'] .col-container .col-header { border-bottom-color: #334155; }
+    html[data-theme='dark'] .col-container .col-header p,
+    body[data-theme='dark'] .col-container .col-header p { color: #94a3b8; }
+    html[data-theme='dark'] .col-container .col-header h2,
+    html[data-theme='dark'] .col-container .tab-btn.active,
+    html[data-theme='dark'] .col-container .filtros-box h3,
+    html[data-theme='dark'] .col-container .lista-box h3,
+    html[data-theme='dark'] .col-memorial h3,
+    body[data-theme='dark'] .col-container .col-header h2,
+    body[data-theme='dark'] .col-container .tab-btn.active,
+    body[data-theme='dark'] .col-container .filtros-box h3,
+    body[data-theme='dark'] .col-container .lista-box h3,
+    body[data-theme='dark'] .col-memorial h3 { color: #e2e8f0 !important; }
+    html[data-theme='dark'] .col-container .tabs.tabs-com-icones { border-bottom-color: #334155; }
+    html[data-theme='dark'] .col-container .tab-btn,
+    body[data-theme='dark'] .col-container .tab-btn { color: #94a3b8; }
+    html[data-theme='dark'] .col-container .tabs.tabs-com-icones .tab-btn.active,
+    html[data-theme='dark'] .col-container .tabs.tabs-com-icones .tab-btn.active i { color: var(--dc-accent, #82a077) !important; border-bottom-color: var(--dc-accent, #82a077); }
+    html[data-theme='dark'] .col-container .filtros-box,
+    html[data-theme='dark'] .col-container .lista-box,
+    html[data-theme='dark'] .col-container .col-memorial,
+    body[data-theme='dark'] .col-container .filtros-box,
+    body[data-theme='dark'] .col-container .lista-box,
+    body[data-theme='dark'] .col-container .col-memorial {
+      background: #0f172a !important; color: #e2e8f0 !important; border-color: #334155 !important;
+    }
+    html[data-theme='dark'] .col-container label,
+    html[data-theme='dark'] .col-container .hint,
+    html[data-theme='dark'] .col-memorial p,
+    html[data-theme='dark'] .col-memorial li,
+    body[data-theme='dark'] .col-container label,
+    body[data-theme='dark'] .col-container .hint,
+    body[data-theme='dark'] .col-memorial p,
+    body[data-theme='dark'] .col-memorial li { color: #94a3b8 !important; }
+    html[data-theme='dark'] .col-container .form-control,
+    body[data-theme='dark'] .col-container .form-control {
+      background: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important;
+    }
+    html[data-theme='dark'] .col-container th,
+    html[data-theme='dark'] .col-container td,
+    html[data-theme='dark'] .col-container .col-fefo table,
+    html[data-theme='dark'] .col-container .col-fefo th,
+    html[data-theme='dark'] .col-container .col-fefo td,
+    body[data-theme='dark'] .col-container th,
+    body[data-theme='dark'] .col-container td,
+    body[data-theme='dark'] .col-container .col-fefo table,
+    body[data-theme='dark'] .col-container .col-fefo th,
+    body[data-theme='dark'] .col-container .col-fefo td {
+      background: #0f172a !important; color: #e2e8f0 !important; border-color: #334155 !important;
+    }
+    html[data-theme='dark'] .col-container th,
+    body[data-theme='dark'] .col-container th { color: #94a3b8 !important; }
+    html[data-theme='dark'] .col-container tr.sel td,
+    body[data-theme='dark'] .col-container tr.sel td { background: #1e293b !important; }
+    html[data-theme='dark'] .col-container #colConfirma,
+    body[data-theme='dark'] .col-container #colConfirma { color: #e2e8f0; }
+    html[data-theme='dark'] .col-container #colConfirma span,
+    body[data-theme='dark'] .col-container #colConfirma span { color: #94a3b8 !important; }
+    html[data-theme='dark'] .col-container #colConfirma strong,
+    body[data-theme='dark'] .col-container #colConfirma strong { color: #e2e8f0 !important; }
+    html[data-theme='dark'] .col-container .btn-filtro-limpar,
+    body[data-theme='dark'] .col-container .btn-filtro-limpar { background: #334155 !important; color: #e2e8f0 !important; border-color: #475569 !important; }
+    html[data-theme='dark'] .col-memorial code,
+    body[data-theme='dark'] .col-memorial code { background: #1e293b; color: #e2e8f0; }
+    html[data-theme='dark'] .col-container .message.success,
+    body[data-theme='dark'] .col-container .message.success { background: #14532d; color: #bbf7d0; }
+    html[data-theme='dark'] .col-container .message.error,
+    body[data-theme='dark'] .col-container .message.error { background: #7f1d1d; color: #fecaca; }
+    html[data-theme='dark'] .col-container .message.info,
+    body[data-theme='dark'] .col-container .message.info { background: #1e3a5f; color: #e0f2fe; }
+    html[data-theme='dark'] .col-container .col-onde-topo,
+    body[data-theme='dark'] .col-container .col-onde-topo { color: #94a3b8; }
+    html[data-theme='dark'] .col-container .col-onde-topo strong,
+    body[data-theme='dark'] .col-container .col-onde-topo strong { color: #e2e8f0 !important; }
+    html[data-theme='dark'] .col-container .col-onde-grupo,
+    body[data-theme='dark'] .col-container .col-onde-grupo { background: #1e293b !important; border-color: #334155 !important; }
+    html[data-theme='dark'] .col-container .col-onde-grupo h4,
+    body[data-theme='dark'] .col-container .col-onde-grupo h4 { color: #e2e8f0 !important; }
+    html[data-theme='dark'] .col-container .col-onde-caminho,
+    body[data-theme='dark'] .col-container .col-onde-caminho { color: #94a3b8 !important; }
+    html[data-theme='dark'] .col-container .col-nivel,
+    body[data-theme='dark'] .col-container .col-nivel { background: #0f172a !important; border-color: #334155 !important; border-left-color: #34d399 !important; }
+    html[data-theme='dark'] .col-container .col-nivel b,
+    body[data-theme='dark'] .col-container .col-nivel b { color: #e2e8f0 !important; }
+    html[data-theme='dark'] .col-container .col-nivel .qtd,
+    body[data-theme='dark'] .col-container .col-nivel .qtd { color: #6ee7b7 !important; }
+    html[data-theme='dark'] .col-container .col-nivel small,
+    html[data-theme='dark'] .col-container .col-nivel code,
+    body[data-theme='dark'] .col-container .col-nivel small,
+    body[data-theme='dark'] .col-container .col-nivel code { color: #94a3b8 !important; background: transparent; }
+    html[data-theme='dark'] .col-container .calculando-content,
+    body[data-theme='dark'] .col-container .calculando-content { background: #1e293b !important; color: #e2e8f0 !important; }
+    html[data-theme='dark'] .col-container .calculando-detalhe,
+    body[data-theme='dark'] .col-container .calculando-detalhe { color: #94a3b8 !important; }
+  </style>
+</head>
+<body>
+  <div class="col-container">
+    <div id="loadingOverlay" class="calculando-overlay" aria-live="polite">
+      <div class="calculando-content">
+        <div class="calculando-spinner"></div>
+        <h3 id="loadingTitle">Carregando</h3>
+        <p id="loadingText">Aguarde...</p>
+        <p id="loadingDetalhe" class="calculando-detalhe">Isso pode levar alguns segundos.</p>
+      </div>
+    </div>
+
+    <div class="col-header">
+      <h2><i class="bx bx-barcode"></i> Coletor</h2>
+      <p>Lê o código como teclado, confirma o produto, mostra em qual depósito e posição ele está e a sugestão FEFO. Não reserva, não baixa e não movimenta o estoque.</p>
+    </div>
+
+    <div class="tabs tabs-com-icones">
+      <button type="button" class="tab-btn active" data-tab="filtros"><i class="bx bx-filter-alt"></i> Filtros</button>
+      <button type="button" class="tab-btn" data-tab="grid"><i class="bx bx-grid-alt"></i> Grid</button>
+      <button type="button" class="tab-btn" data-tab="dados"><i class="bx bx-barcode-reader"></i> Dados</button>
+      <button type="button" class="tab-btn" data-tab="memorial"><i class="bx bx-book-open"></i> Memorial</button>
+    </div>
+
+    <div class="tab-content active" id="tab-filtros">
+      <div class="filtros-box">
+        <h3><i class="bx bx-filter-alt"></i> Filtros</h3>
+        <form id="filtroForm" onsubmit="return false;">
+          <div class="filtros-grid">
+            <div>
+              <label for="filtroDono">Dono do estoque</label>
+              <select id="filtroDono" class="form-control">
+                <option value="">Selecione...</option>
+              </select>
+            </div>
+          </div>
+          <div class="filtros-actions">
+            <button type="button" id="btnLimpar" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Limpar</button>
+            <button type="submit" id="btnFiltrar" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Filtrar</button>
+            <button type="button" id="btnNovo" class="btn-filtro btn-filtro-novo"><i class="bx bx-plus"></i> Novo</button>
+          </div>
+          <p class="hint">Escolha o dono e filtre para abrir a leitura. A consulta usa só o estoque desse dono, nesta empresa.</p>
+        </form>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-grid">
+      <div class="filtros-box lista-box">
+        <h3><i class="bx bx-grid-alt"></i> Leituras desta tela</h3>
+        <p class="hint" id="leiturasMeta">Nenhuma leitura nesta sessão.</p>
+        <div style="overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Hora</th>
+                <th>Código</th>
+                <th>SKU</th>
+                <th>Descrição</th>
+                <th>Unidade</th>
+                <th>Disponível</th>
+                <th>Onde</th>
+              </tr>
+            </thead>
+            <tbody id="leiturasBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-dados">
+      <div class="filtros-box">
+        <h3><i class="bx bx-barcode-reader"></i> Leitura</h3>
+        <div class="col-leitura">
+          <label for="colCodigo">Código de barras ou código do produto</label>
+          <input type="text" id="colCodigo" class="form-control" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Aponte o leitor ou digite e pressione Enter" />
+          <p class="hint">Enter confirma. Tab segue para o próximo campo. Leitura repetida imediata é ignorada.</p>
+        </div>
+        <div id="colConfirma" class="col-confirma" hidden>
+          <span>Descrição</span><strong data-k="descricao"></strong>
+          <span>SKU</span><strong data-k="sku"></strong>
+          <span>Unidade</span><strong data-k="unidade"></strong>
+          <span>Disponível</span><strong data-k="qtd"></strong>
+          <span>Dono</span><strong data-k="dono"></strong>
+        </div>
+        <div id="colOnde" class="col-onde" hidden></div>
+        <div id="colFefo" class="col-fefo" hidden></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-memorial">
+      <div class="filtros-box col-memorial">
+        <h3>Para que serve</h3>
+        <p>O coletor localiza o produto pelo código que o leitor digita e mostra, em seguida, a ordem sugerida de separação por validade. A tela não grava conferência, picking, reserva nem movimento.</p>
+        <h3>O que o operador faz</h3>
+        <ol>
+          <li>Escolhe o dono do estoque e filtra.</li>
+          <li>Lê ou digita o código e confirma com Enter.</li>
+          <li>Confere descrição, dono, saldo oficial e as posições: depósito, área, rua, prédio, nível e lote.</li>
+          <li>Usa a lista FEFO só como orientação: validade mais próxima primeiro. Lote vencido não aparece. Lote sem validade fica por último.</li>
+        </ol>
+        <h3>O que não muda</h3>
+        <ul>
+          <li>Recebimento, separação, carga, expedição, baixa e transferência continuam nas telas de sempre.</li>
+          <li>O saldo oficial não é recalculado aqui. A quantidade na posição é outra conta e não altera esse saldo.</li>
+          <li>Produto de outro dono ou de outra empresa não entra na leitura nem na sugestão.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div id="message" class="message" role="status"></div>
+  </div>
+  <script src="/js/wms-coletor-leitura.js?v=20261203-coletor-menu"></script>
+  <script src="js/script.js?v=20261204-onde"></script>
+</body>
+</html>

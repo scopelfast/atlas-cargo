@@ -199,6 +199,22 @@
 
   // Contexto (locale/timezone) para formatação de datas (Fase 4)
   let contextoViagens = { locale: 'pt-BR', timezone: 'America/Sao_Paulo' };
+
+  function formatarDataHoraViagem(dataHora) {
+    if (!dataHora) return 'Não informado';
+    const d = dataHora instanceof Date ? dataHora : new Date(dataHora);
+    if (Number.isNaN(d.getTime())) return 'Data inválida';
+    if (typeof window.formatarDataHoraComFuso === 'function') {
+      const txt = window.formatarDataHoraComFuso(
+        d,
+        contextoViagens.locale || 'pt-BR',
+        contextoViagens.timezone || 'America/Sao_Paulo',
+        { dateStyle: 'short', timeStyle: 'short' }
+      );
+      return String(txt || '').replace(',', '').trim() || 'Data inválida';
+    }
+    return 'Data inválida';
+  }
   async function loadContextoViagens() {
     try {
       const r = await fetch('/api/contexto');
@@ -431,12 +447,12 @@
       filtroDataInicio.value = dataInicioFormatada;
     }
 
-    // Data Fim = hoje + 7 dias (getdate() + 7)
+    // Data Fim = hoje + 30 dias. +7 escondia viagem marcada para a semana seguinte.
     const filtroDataFim = document.getElementById('filtroDataFim');
     if (filtroDataFim) {
       const hoje = new Date();
       const dataFim = new Date(hoje);
-      dataFim.setDate(dataFim.getDate() + 7);
+      dataFim.setDate(dataFim.getDate() + 30);
       // Formatar como YYYY-MM-DD para input type="date"
       const dataFimFormatada = (typeof window.dataApiParaInputDate === 'function')
         ? window.dataApiParaInputDate(dataFim, contextoViagens.timezone)
@@ -1375,7 +1391,7 @@
       // Buscar dados
       const tiposResponse = await fetch('/api/tipos-viagem-combo', { headers: getAuthHeaders() });
       const situacoesResponse = await fetch('/api/situacoes-viagem-combo', { headers: getAuthHeaders() });
-      const classesResponse = await fetch('/api/classes-frota-combo', { headers: getAuthHeaders() });
+      const classesResponse = await fetch('/api/classes-frota-combo', { headers: getAuthHeaders(), cache: 'no-store' });
       let contratadoresResponse = await fetch('/api/contratadores-combo');
       let contratadores = contratadoresResponse.ok ? await contratadoresResponse.json() : [];
       if (!Array.isArray(contratadores) || contratadores.length === 0) {
@@ -1465,6 +1481,7 @@
       // Preencher campos do formulário de dados (usam "Selecione")
       fillSelect('viagemTipoViagem', tipos, 'CDTIPOVIAGEM', 'DSTIPOVIAGEM', 'Selecione');
       fillSelect('viagemSituacao', situacoes, 'CDSITUACAOVIAGEM', 'DSSITUACAOVIAGEM', 'Selecione');
+      aplicarPadraoNovaViagem();
       fillSelect('viagemClasseFrota', classes, 'CDCLASSEFROTA', 'DSCLASSEFROTA', 'Selecione');
       fillSelect('viagemContratador', contratadores, 'CDCADASTRO', 'RZSOCIAL', 'Selecione');
       
@@ -1990,25 +2007,21 @@
         document.getElementById('viagemId').value = viagem.IDVIAGEM || '';
         document.getElementById('viagemIdViagem').value = viagem.IDVIAGEM || '';
         document.getElementById('viagemUsuario').value = viagem.SGUSERINCLUSAO || '';
-        document.getElementById('viagemDataInclusao').value = formatarDataParaInput(viagem.DHINCLUSAO);
-        document.getElementById('viagemDataInicio').value = formatarDataParaInput(viagem.DTPREVINICIO);
-        document.getElementById('viagemDataFim').value = formatarDataParaInput(viagem.DTPREVFINAL);
-        document.getElementById('viagemDistancia').value = viagem.DISTANCIAKM || '';
-        // Formatar Frete com 2 casas decimais
-        const freteValue = viagem.VLFRETE ? parseFloat(viagem.VLFRETE).toFixed(2) : '';
-        document.getElementById('viagemFrete').value = freteValue;
+        document.getElementById('viagemDataInclusao').value = exibirDataHoraCampo(viagem.DHINCLUSAO);
+        document.getElementById('viagemDataInicio').value = exibirDataHoraCampo(viagem.DTPREVINICIO);
+        document.getElementById('viagemDataFim').value = exibirDataHoraCampo(viagem.DTPREVFINAL);
+        sincronizarPickerDataHora('viagemDataInicio');
+        sincronizarPickerDataHora('viagemDataFim');
+        document.getElementById('viagemDistancia').value = numeroParaCampo(viagem.DISTANCIAKM, 2);
+        document.getElementById('viagemFrete').value = numeroParaCampo(viagem.VLFRETE, 2);
         const moedaViagem = (viagem.MOEDA && String(viagem.MOEDA).trim()) || 'BRL';
         const selMoeda = document.getElementById('viagemMoeda');
         if (selMoeda) {
           selMoeda.value = moedaViagem;
           if (!selMoeda.querySelector('option[value="' + moedaViagem + '"]')) selMoeda.value = 'BRL';
         }
-        // Formatar Peso com 3 casas decimais
-        const pesoValue = viagem.PESO ? parseFloat(viagem.PESO).toFixed(3) : '';
-        document.getElementById('viagemPeso').value = pesoValue;
-        // Formatar Cubagem com 3 casas decimais
-        const cubagemValue = viagem.CUBAGEM ? parseFloat(viagem.CUBAGEM).toFixed(3) : '';
-        document.getElementById('viagemCubagem').value = cubagemValue;
+        document.getElementById('viagemPeso').value = numeroParaCampo(viagem.PESO, 3);
+        document.getElementById('viagemCubagem').value = numeroParaCampo(viagem.CUBAGEM, 3);
         preencherLoteViagem(viagem);
         document.getElementById('viagemObserv').value = viagem.OBSERV || '';
         
@@ -2232,8 +2245,84 @@
     }
   }
 
-  // Formatar data para input datetime-local.
-  // JSON costuma trazer instante em ISO UTC (...Z): converter para hora local do navegador (evita +3h em Brasília).
+  function numeroDeCampo(valor) {
+    if (typeof valor === 'number') return valor;
+    const s = String(valor ?? '').trim().replace(/\s/g, '');
+    if (!s) return NaN;
+    if (s.includes(',')) return parseFloat(s.replace(/\./g, '').replace(',', '.'));
+    return parseFloat(s);
+  }
+
+  function numeroParaCampo(valor, casas) {
+    const n = numeroDeCampo(valor);
+    if (!Number.isFinite(n)) return '';
+    return n.toFixed(casas).replace('.', ',');
+  }
+
+  function mascaraDecimalVirgula(el) {
+    let s = String(el.value || '').replace(/\./g, ',');
+    s = s.replace(/[^\d,]/g, '');
+    const i = s.indexOf(',');
+    if (i >= 0) s = s.slice(0, i + 1) + s.slice(i + 1).replace(/,/g, '');
+    el.value = s;
+  }
+
+  function isoLocalParaCampo(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+    if (!m) return '';
+    return `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}`;
+  }
+
+  function exibirDataHoraCampo(data) {
+    return isoLocalParaCampo(formatarDataParaInput(data));
+  }
+
+  function dataCampoParaIsoLocal(valor) {
+    const bruto = String(valor || '').trim();
+    const pronto = bruto.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+    const m = pronto
+      ? [null, pronto[3], pronto[2], pronto[1], pronto[4], pronto[5]]
+      : bruto.match(/^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/);
+    if (!m) return '';
+    const dia = Number(m[1]);
+    const mes = Number(m[2]);
+    const ano = Number(m[3]);
+    const hora = Number(m[4]);
+    const minuto = Number(m[5]);
+    if (mes < 1 || mes > 12 || dia < 1 || dia > 31 || hora > 23 || minuto > 59) return '';
+    const dt = new Date(ano, mes - 1, dia, hora, minuto, 0, 0);
+    if (dt.getFullYear() !== ano || dt.getMonth() !== mes - 1 || dt.getDate() !== dia) return '';
+    const p = (n) => String(n).padStart(2, '0');
+    return `${ano}-${p(mes)}-${p(dia)}T${p(hora)}:${p(minuto)}`;
+  }
+
+  function mascaraDataHora24(el) {
+    const raw = String(el.value || '').trim();
+    const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+    if (iso) {
+      el.value = `${iso[3]}/${iso[2]}/${iso[1]} ${iso[4]}:${iso[5]}`;
+      return;
+    }
+    const d = raw.replace(/\D/g, '').slice(0, 12);
+    let out = '';
+    if (d.length) out = d.slice(0, 2);
+    if (d.length > 2) out += '/' + d.slice(2, 4);
+    if (d.length > 4) out += '/' + d.slice(4, 8);
+    if (d.length > 8) out += ' ' + d.slice(8, 10);
+    if (d.length > 10) out += ':' + d.slice(10, 12);
+    el.value = out;
+    sincronizarPickerDataHora(el.id);
+  }
+
+  function sincronizarPickerDataHora(id) {
+    const visivel = document.getElementById(id);
+    const nativo = document.querySelector(`.data-hora-nativo[data-alvo="${id}"]`);
+    if (!visivel || !nativo) return;
+    nativo.value = dataCampoParaIsoLocal(visivel.value) || '';
+  }
+
+  // Formatar data para o relógio da viagem (dd/mm/aaaa hh:mm, hora 00–23).
+  // JSON costuma trazer instante em ISO UTC (...Z): converter para o fuso da instalação.
   // String SQL sem fuso ("2026-03-30 17:00:00"): usar dígitos como relógio de negócio, sem deslocar.
   function formatarDataParaInput(data) {
     if (typeof window.dataApiParaDatetimeLocal === 'function') {
@@ -2645,13 +2734,28 @@
       }
     }
     
-    // Validar datas (data fim deve ser maior que data início)
+    // Validar datas (dd/mm/aaaa hh:mm, hora 00–23; fim depois do início)
     const dataInicio = document.getElementById('viagemDataInicio')?.value;
     const dataFim = document.getElementById('viagemDataFim')?.value;
-    if (dataInicio && dataFim) {
-      const inicio = new Date(dataInicio);
-      const fim = new Date(dataFim);
-      if (fim < inicio) {
+    const isoInicio = dataCampoParaIsoLocal(dataInicio);
+    const isoFim = dataCampoParaIsoLocal(dataFim);
+    if (!String(dataInicio || '').trim() || !isoInicio) {
+      erros.push('Data de início: use dd/mm/aaaa hh:mm, com hora de 00 a 23');
+      const campoInicio = document.getElementById('viagemDataInicio');
+      if (campoInicio) {
+        campoInicio.style.borderColor = '#dc3545';
+        setTimeout(() => { campoInicio.style.borderColor = ''; }, 3000);
+      }
+    }
+    if (!String(dataFim || '').trim() || !isoFim) {
+      erros.push('Data de término: use dd/mm/aaaa hh:mm, com hora de 00 a 23');
+      const campoFim = document.getElementById('viagemDataFim');
+      if (campoFim) {
+        campoFim.style.borderColor = '#dc3545';
+        setTimeout(() => { campoFim.style.borderColor = ''; }, 3000);
+      }
+    }
+    if (isoInicio && isoFim && isoFim < isoInicio) {
         erros.push('Data de término deve ser maior que data de início');
         const campoInicio = document.getElementById('viagemDataInicio');
         const campoFim = document.getElementById('viagemDataFim');
@@ -2663,12 +2767,11 @@
           campoFim.style.borderColor = '#dc3545';
           setTimeout(() => { campoFim.style.borderColor = ''; }, 3000);
         }
-      }
     }
     
     // Validar valores numéricos
     const distancia = document.getElementById('viagemDistancia')?.value;
-    if (distancia && (isNaN(parseFloat(distancia)) || parseFloat(distancia) < 0)) {
+    if (distancia && (!Number.isFinite(numeroDeCampo(distancia)) || numeroDeCampo(distancia) < 0)) {
       erros.push('Distância deve ser um número positivo');
       const campo = document.getElementById('viagemDistancia');
       if (campo) {
@@ -2678,7 +2781,7 @@
     }
     
     const frete = document.getElementById('viagemFrete')?.value;
-    if (frete && (isNaN(parseFloat(frete)) || parseFloat(frete) < 0)) {
+    if (frete && (!Number.isFinite(numeroDeCampo(frete)) || numeroDeCampo(frete) < 0)) {
       erros.push('Valor do frete deve ser um número positivo');
       const campo = document.getElementById('viagemFrete');
       if (campo) {
@@ -2688,7 +2791,7 @@
     }
     
     const peso = document.getElementById('viagemPeso')?.value;
-    if (peso && (isNaN(parseFloat(peso)) || parseFloat(peso) < 0)) {
+    if (peso && (!Number.isFinite(numeroDeCampo(peso)) || numeroDeCampo(peso) < 0)) {
       erros.push('Peso deve ser um número positivo');
       const campo = document.getElementById('viagemPeso');
       if (campo) {
@@ -2698,7 +2801,7 @@
     }
     
     const cubagem = document.getElementById('viagemCubagem')?.value;
-    if (cubagem && (isNaN(parseFloat(cubagem)) || parseFloat(cubagem) < 0)) {
+    if (cubagem && (!Number.isFinite(numeroDeCampo(cubagem)) || numeroDeCampo(cubagem) < 0)) {
       erros.push('Cubagem deve ser um número positivo');
       const campo = document.getElementById('viagemCubagem');
       if (campo) {
@@ -2768,14 +2871,10 @@
     let dataInicio = document.getElementById('viagemDataInicio')?.value;
     let dataFim = document.getElementById('viagemDataFim')?.value;
     
-    // Converter datetime-local para formato SQL Server (YYYY-MM-DD HH:mm:ss)
-    // datetime-local retorna "YYYY-MM-DDTHH:mm", precisamos converter para "YYYY-MM-DD HH:mm:ss"
-    if (dataInicio) {
-      dataInicio = dataInicio.replace('T', ' ') + ':00';
-    }
-    if (dataFim) {
-      dataFim = dataFim.replace('T', ' ') + ':00';
-    }
+    const isoInicioSql = dataCampoParaIsoLocal(dataInicio);
+    const isoFimSql = dataCampoParaIsoLocal(dataFim);
+    if (isoInicioSql) dataInicio = isoInicioSql.replace('T', ' ') + ':00';
+    if (isoFimSql) dataFim = isoFimSql.replace('T', ' ') + ':00';
     
     const rastreado = document.getElementById('viagemRastreado')?.value;
     
@@ -2808,15 +2907,22 @@
         DTPREVFINAL: dataFim,
         IDROTEIRO: document.getElementById('viagemRoteiro')?.value || null,
         DISTANCIAKM: (() => {
-          const raw = document.getElementById('viagemDistancia')?.value;
-          if (raw == null || String(raw).trim() === '') return null;
-          const n = parseFloat(String(raw).trim().replace(/\s/g, '').replace(',', '.'));
+          const n = numeroDeCampo(document.getElementById('viagemDistancia')?.value);
           return Number.isFinite(n) ? n : null;
         })(),
-        VLFRETE: document.getElementById('viagemFrete')?.value ? parseFloat(String(document.getElementById('viagemFrete').value).replace(',', '.')) : null,
+        VLFRETE: (() => {
+          const n = numeroDeCampo(document.getElementById('viagemFrete')?.value);
+          return Number.isFinite(n) ? n : null;
+        })(),
         MOEDA: document.getElementById('viagemMoeda')?.value || 'BRL',
-        PESO: document.getElementById('viagemPeso')?.value ? parseFloat(String(document.getElementById('viagemPeso').value).replace(',', '.')) : null,
-        CUBAGEM: document.getElementById('viagemCubagem')?.value ? parseFloat(String(document.getElementById('viagemCubagem').value).replace(',', '.')) : null,
+        PESO: (() => {
+          const n = numeroDeCampo(document.getElementById('viagemPeso')?.value);
+          return Number.isFinite(n) ? n : null;
+        })(),
+        CUBAGEM: (() => {
+          const n = numeroDeCampo(document.getElementById('viagemCubagem')?.value);
+          return Number.isFinite(n) ? n : null;
+        })(),
         TIPO_SALDO: (document.getElementById('viagemTipoSaldo')?.value || '') || null,
         SALDO_EMBARQUES: document.getElementById('viagemTipoSaldo')?.value === 'EMBARQUES'
           ? parseInt(document.getElementById('viagemLoteQtd')?.value, 10)
@@ -3016,16 +3122,96 @@
     e?.stopPropagation?.();
     await showTab('filtros');
   });
+  function limparSelecoesNovaViagem() {
+    ['viagemTipoViagem', 'viagemContratador', 'viagemClasseFrota', 'viagemRastreado'].forEach((id) => {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      Array.from(sel.options).forEach((opt) => { opt.defaultSelected = opt.value === ''; });
+      sel.value = '';
+    });
+  }
+
+  function marcarOpcao(sel, opt) {
+    if (!sel || !opt) return;
+    Array.from(sel.options).forEach((o) => { o.defaultSelected = o === opt; });
+    sel.value = opt.value;
+  }
+
+  function aplicarPadraoNovaViagem() {
+    if (document.getElementById('viagemId')?.value) return;
+    const sitV = document.getElementById('viagemSituacaoViagem');
+    if (sitV) {
+      const opt = Array.from(sitV.options).find((o) => o.value === 'D')
+        || Array.from(sitV.options).find((o) => /prepar/i.test(o.textContent || ''));
+      marcarOpcao(sitV, opt);
+    }
+    const sit = document.getElementById('viagemSituacao');
+    if (sit) {
+      const opts = Array.from(sit.options).filter((o) => o.value);
+      const pref = opts.find((o) => /^\s*1\.1\b/i.test(o.textContent || ''))
+        || opts.find((o) => /prepar/i.test(o.textContent || ''));
+      marcarOpcao(sit, pref);
+    }
+  }
+
+  function valorInclusaoAgora() {
+    const iso = (typeof window.agoraParaDatetimeLocal === 'function')
+      ? window.agoraParaDatetimeLocal(contextoViagens.timezone)
+      : new Date().toISOString().slice(0, 16);
+    return isoLocalParaCampo(iso);
+  }
+
+  ['viagemDataInicio', 'viagemDataFim'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.mascara24 === '1') return;
+    el.dataset.mascara24 = '1';
+    el.addEventListener('input', () => mascaraDataHora24(el));
+    const nativo = document.querySelector(`.data-hora-nativo[data-alvo="${id}"]`);
+    if (nativo && nativo.dataset.ligado !== '1') {
+      nativo.dataset.ligado = '1';
+      nativo.addEventListener('change', () => {
+        el.value = isoLocalParaCampo(nativo.value);
+      });
+      const botao = nativo.closest('.btn-data-hora');
+      if (botao) {
+        botao.addEventListener('click', () => {
+          sincronizarPickerDataHora(id);
+          if (typeof nativo.showPicker === 'function') {
+            try { nativo.showPicker(); } catch (_) { nativo.focus(); }
+          } else {
+            nativo.focus();
+          }
+        });
+      }
+    }
+  });
+  [
+    ['viagemDistancia', 2],
+    ['viagemFrete', 2],
+    ['viagemPeso', 3],
+    ['viagemCubagem', 3]
+  ].forEach(([id, casas]) => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.virgula === '1') return;
+    el.dataset.virgula = '1';
+    el.addEventListener('input', () => mascaraDecimalVirgula(el));
+    el.addEventListener('blur', () => {
+      if (String(el.value || '').trim() === '') return;
+      el.value = numeroParaCampo(el.value, casas);
+    });
+  });
+  aplicarPadraoNovaViagem();
+
   document.getElementById('btnNovoRegistro')?.addEventListener('click', (e) => {
     e?.preventDefault?.();
     e?.stopPropagation?.();
     viagemForm?.reset();
+    limparSelecoesNovaViagem();
     document.getElementById('viagemId').value = '';
+    aplicarPadraoNovaViagem();
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     document.getElementById('viagemUsuario').value = user.login || 'SYSTEM';
-    document.getElementById('viagemDataInclusao').value = (typeof window.agoraParaDatetimeLocal === 'function')
-      ? window.agoraParaDatetimeLocal(contextoViagens.timezone)
-      : new Date().toISOString().slice(0, 16);
+    document.getElementById('viagemDataInclusao').value = valorInclusaoAgora();
     document.getElementById('formTitle').textContent = t('web.modulos.viagens.novaViagem');
     const selOrigemPais = document.getElementById('viagemOrigemPais');
     const selDestinoPais = document.getElementById('viagemDestinoPais');
@@ -3049,12 +3235,12 @@
     e?.preventDefault?.();
     e?.stopPropagation?.();
     viagemForm?.reset();
+    limparSelecoesNovaViagem();
     document.getElementById('viagemId').value = '';
+    aplicarPadraoNovaViagem();
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     document.getElementById('viagemUsuario').value = user.login || 'SYSTEM';
-    document.getElementById('viagemDataInclusao').value = (typeof window.agoraParaDatetimeLocal === 'function')
-      ? window.agoraParaDatetimeLocal(contextoViagens.timezone)
-      : new Date().toISOString().slice(0, 16);
+    document.getElementById('viagemDataInclusao').value = valorInclusaoAgora();
     document.getElementById('formTitle').textContent = t('web.modulos.viagens.novaViagem');
     const selOrigemPais = document.getElementById('viagemOrigemPais');
     const selDestinoPais = document.getElementById('viagemDestinoPais');
@@ -3153,7 +3339,7 @@
         if (obj[key] != null && obj[key] !== '') return String(obj[key]).trim();
         return '';
       }
-      document.getElementById('viagemDistancia').value = v(roteiro, 'DISTANCIAKM') || '';
+      document.getElementById('viagemDistancia').value = numeroParaCampo(v(roteiro, 'DISTANCIAKM'), 2);
       const origemPaisRaw = v(roteiro, 'ORIGEM_PAIS');
       const destinoPaisRaw = v(roteiro, 'DESTINO_PAIS');
       const origemPais = origemPaisRaw !== '' ? origemPaisRaw.toUpperCase() : 'BR';
@@ -3630,8 +3816,8 @@
               
               if (distancia) {
                 if (campoDistancia) {
-                  campoDistancia.value = distancia;
-                  showMessage(`Distância calculada pelo roteiro: ${distancia} km`, 'success');
+                  campoDistancia.value = numeroParaCampo(distancia, 2);
+                  showMessage(`Distância calculada pelo roteiro: ${numeroParaCampo(distancia, 2)} km`, 'success');
                 }
               } else {
                 // Fallback: usar Haversine se OSRM falhar
@@ -3644,8 +3830,8 @@
                   ultima.LONGITUDE
                 );
                 if (campoDistancia) {
-                  campoDistancia.value = distancia;
-                  showMessage(`Distância calculada (aproximada): ${distancia} km`, 'success');
+                  campoDistancia.value = numeroParaCampo(distancia, 2);
+                  showMessage(`Distância calculada (aproximada): ${numeroParaCampo(distancia, 2)} km`, 'success');
                 }
               }
             } else {
@@ -3696,8 +3882,8 @@
         
         if (distancia) {
           if (campoDistancia) {
-            campoDistancia.value = distancia;
-            showMessage(`Distância calculada pela rota real: ${distancia} km`, 'success');
+            campoDistancia.value = numeroParaCampo(distancia, 2);
+            showMessage(`Distância calculada pela rota real: ${numeroParaCampo(distancia, 2)} km`, 'success');
           }
         } else {
           // Fallback: usar Haversine se OSRM falhar
@@ -3708,8 +3894,8 @@
             coordsDestino.lon
           );
           if (campoDistancia) {
-            campoDistancia.value = distancia;
-            showMessage(`Distância calculada (aproximada): ${distancia} km`, 'success');
+            campoDistancia.value = numeroParaCampo(distancia, 2);
+            showMessage(`Distância calculada (aproximada): ${numeroParaCampo(distancia, 2)} km`, 'success');
           }
         }
       }
@@ -4447,7 +4633,7 @@
                   }
                   
                   linhaRota = L.polyline(routeLatLngs, {
-                    color: '#3498db',
+                    color: (window.AtlasRoteiroMapMarkers && window.AtlasRoteiroMapMarkers.corRota) ? window.AtlasRoteiroMapMarkers.corRota() : '#506d48',
                     weight: 4,
                     opacity: 0.7
                   }).addTo(mapa);
@@ -4765,7 +4951,7 @@
           const coordenadasRota = rotaData.routes[0].geometry.coordinates.map(coord => [coord[1], coord[0]]); // OSRM retorna [lon, lat], Leaflet precisa [lat, lon]
           
           linhaRota = L.polyline(coordenadasRota, {
-            color: '#3498db',
+            color: (window.AtlasRoteiroMapMarkers && window.AtlasRoteiroMapMarkers.corRota) ? window.AtlasRoteiroMapMarkers.corRota() : '#506d48',
             weight: 4,
             opacity: 0.8,
             smoothFactor: 1
@@ -6939,45 +7125,22 @@
         return;
       }
 
-      // Atualizar título e mensagem
       const modalTitle = modal.querySelector('h3');
       if (modalTitle) {
-        // Se o título contém HTML (ícones Boxicons) ou WhatsApp, usar innerHTML
-        const isHtmlTitle = /<i class="bx /i.test(title) || title.includes('bx-logo-whatsapp') || title.includes('bx-stats') || title.includes('WhatsApp');
-        if (isHtmlTitle) {
-          modalTitle.innerHTML = title;
-          modalTitle.style.color = title.includes('WhatsApp') ? '#25D366' : '';
-          modalTitle.style.fontSize = title.includes('WhatsApp') ? '22px' : '';
-          modalTitle.style.fontWeight = title.includes('WhatsApp') ? '600' : '';
-        } else {
-          modalTitle.textContent = title;
-          modalTitle.style.color = '';
-          modalTitle.style.fontSize = '';
-          modalTitle.style.fontWeight = '';
+        modalTitle.textContent = String(title || 'Confirmar ação').replace(/<[^>]*>/g, '').trim() || 'Confirmar ação';
+        if (!modalTitle.querySelector('.bx-error-circle')) {
+          const icone = document.createElement('i');
+          icone.className = 'bx bx-error-circle';
+          icone.setAttribute('aria-hidden', 'true');
+          modalTitle.prepend(icone);
         }
       }
       modalMessage.innerHTML = message;
 
-      // Ajustar estilo dos botões se for modal de WhatsApp
-      if (title.includes('WhatsApp') || title.includes('bx-logo-whatsapp')) {
-        const btnYes = modal.querySelector('#confirmYes');
-        if (btnYes) {
-          btnYes.style.background = '#25D366';
-          btnYes.style.color = 'white';
-          btnYes.style.border = 'none';
-          btnYes.style.padding = '10px 30px';
-          btnYes.textContent = 'Continuar';
-        }
-      } else {
-        const btnYes = modal.querySelector('#confirmYes');
-        if (btnYes) {
-          btnYes.style.background = '';
-          btnYes.style.color = '';
-          btnYes.style.border = '';
-          btnYes.style.padding = '';
-          btnYes.textContent = 'Sim';
-        }
-      }
+      const btnYes = modal.querySelector('#confirmYes');
+      const btnNo = modal.querySelector('#confirmNo');
+      if (btnYes) btnYes.innerHTML = '<i class="bx bx-check"></i> Confirmar';
+      if (btnNo) btnNo.innerHTML = '<i class="bx bx-x"></i> Cancelar';
 
       // Mostrar modal
       modal.style.display = 'block';
@@ -7061,9 +7224,10 @@
     viagemSelecionada = idViagemLocal;
 
     // Usar modal de confirmação estilizado
+    const qtdDisparo = selecionados.length;
     const confirmar = await showConfirmModal(
       'Confirmar Disparo de Convocações',
-      `Deseja realmente disparar <strong>${selecionados.length}</strong> convocação(ões) para esta viagem?<br><br><small style="color: #b8c5d6;">As convocações serão criadas e os campos de celular, texto e link serão preenchidos automaticamente.</small>`
+      `Deseja realmente disparar <strong>${qtdDisparo}</strong> ${qtdDisparo === 1 ? 'convocação' : 'convocações'} para esta viagem?<br><br><small style="color: #b8c5d6;">O celular e o link são preenchidos automaticamente. O texto segue o modelo de convocação.</small>`
     );
     if (!confirmar) return;
 
@@ -7085,78 +7249,9 @@
         throw new Error('Dados da viagem não encontrados');
       }
       
-      // Função para formatar data/hora
-      const formatarDataHora = (dataHora) => {
-        if (!dataHora) return 'Não informado';
-        
-        if (typeof dataHora === 'string') {
-          let dataStr = dataHora.replace('Z', '');
-          if (dataStr.includes('T')) {
-            dataStr = dataStr.replace('T', ' ');
-          }
-          
-          const match = dataStr.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);
-          if (match) {
-            const [, year, month, day, hour, minute] = match;
-            const diaStr = String(day).padStart(2, '0');
-            const mesStr = String(month).padStart(2, '0');
-            const anoStr = year;
-            const horaStr = String(hour).padStart(2, '0');
-            const minutoStr = String(minute).padStart(2, '0');
-            
-            return `${diaStr}/${mesStr}/${anoStr} ${horaStr}:${minutoStr}`;
-          }
-        }
-        
-        try {
-          const date = new Date(dataHora);
-          if (isNaN(date.getTime())) return 'Data inválida';
-          
-          const ano = date.getUTCFullYear();
-          const mes = date.getUTCMonth();
-          const dia = date.getUTCDate();
-          const hora = date.getUTCHours();
-          const minuto = date.getUTCMinutes();
-          
-          const diaStr = String(dia).padStart(2, '0');
-          const mesStr = String(mes + 1).padStart(2, '0');
-          const anoStr = ano;
-          const horaStr = String(hora).padStart(2, '0');
-          const minutoStr = String(minuto).padStart(2, '0');
-          
-          return `${diaStr}/${mesStr}/${anoStr} ${horaStr}:${minutoStr}`;
-        } catch (err) {
-          return 'Data inválida';
-        }
-      };
+      const formatarDataHora = (dataHora) => formatarDataHoraViagem(dataHora);
       
-      // Gerar texto base formatado (sem emojis para evitar ? no WhatsApp)
-      let textoBase = `*CARGA DISPONÍVEL*\n\n`;
-      textoBase += `*ID:* ${viagemAtual.IDVIAGEM || 'N/A'}\n`;
-      textoBase += `*Tipo:* ${viagemAtual.DSTIPOVIAGEM || viagemAtual.CDTIPOVIAGEM || 'Não informado'}\n`;
-      textoBase += `*Classe:* ${viagemAtual.DSCLASSEFROTA || viagemAtual.CDCLASSEFROTA || 'Não informado'}\n`;
-      textoBase += `*Rota:* ${viagemAtual.DSROTEIRO ? `${viagemAtual.IDROTEIRO || ''} - ${viagemAtual.DSROTEIRO}` : (viagemAtual.IDROTEIRO ? `${viagemAtual.IDROTEIRO} - ` : '') + `${viagemAtual.ORIGEM_CIDADE || 'N/A'}/${viagemAtual.ORIGEM_ESTADO || 'N/A'} -> ${viagemAtual.DESTINO_CIDADE || 'N/A'}/${viagemAtual.DESTINO_ESTADO || 'N/A'}`}\n\n`;
-      textoBase += `*HORÁRIOS*\n`;
-      textoBase += `*Carregamento:* ${formatarDataHora(viagemAtual.DTPREVINICIO)}\n`;
-      textoBase += `*Descarga:* ${formatarDataHora(viagemAtual.DTPREVFINAL)}\n\n`;
-      
-      if (viagemAtual.FGRASTREADO === 'S') {
-        textoBase += `*REQUISITOS*\n`;
-        textoBase += `*Exige Veículo Rastreado:* SIM\n\n`;
-      }
-      
-      textoBase += `*CONTRATADOR*\n`;
-      textoBase += `${viagemAtual.CONTRATADOR_NOME || viagemAtual.CDCONTRATADOR || 'Não informado'}\n\n`;
-      textoBase += `*VALORES*\n`;
-      textoBase += `*Frete:* R$ ${viagemAtual.VLFRETE ? parseFloat(viagemAtual.VLFRETE).toFixed(2).replace('.', ',') : '0,00'}\n`;
-      textoBase += `*Peso:* ${viagemAtual.PESO ? parseFloat(viagemAtual.PESO).toFixed(3).replace('.', ',') : '0,000'} ton\n`;
-      textoBase += `*Cubagem:* ${viagemAtual.CUBAGEM ? parseFloat(viagemAtual.CUBAGEM).toFixed(3).replace('.', ',') : '0,000'} m³\n`;
-      
-      if (viagemAtual.OBSERV) {
-        textoBase += `\n*DETALHES DA VIAGEM*\n`;
-        textoBase += `${viagemAtual.OBSERV}\n`;
-      }
-      
+      // O texto da mensagem é o modelo de convocação, montado no envio.
       // Obter URL base pública
       const urlBase = await obterUrlPublica();
       
@@ -7227,22 +7322,7 @@
         const celularFormatado = motorista.CELULAR ? motorista.CELULAR.toString().replace(/\D/g, '') : '';
         const idConvocacao = convocacao.IDCONVOCACAO;
         const linkConvocacao = `${urlBase}/convocacao/${idConvocacao}`;
-        
-        // Personalizar mensagem para cada motorista
         const nomeMotoristaConvocacao = motorista.NOME_MOTORISTA || 'Motorista';
-        const mensagemPersonalizada = `Olá *${nomeMotoristaConvocacao.toUpperCase()}*! Você foi convocado para uma viagem.\n\n${textoBase}`;
-        
-        // Verificar se é IP local (HTTP) - WhatsApp não torna clicável
-        const isLocalIP = urlBase.includes('192.168.') || urlBase.includes('localhost') || urlBase.includes('127.0.0.1');
-        
-        let textoComLink;
-        if (isLocalIP) {
-          // Para IPs locais, formatar o link de forma destacada para facilitar cópia
-          textoComLink = `${mensagemPersonalizada}\n\n*Acesse o link para mais detalhes:*\n\n${linkConvocacao}\n\n*Importante:*\n- Links locais não são clicáveis no WhatsApp\n- Copie o link acima (toque e segure)\n- Cole no navegador do celular\n- Certifique-se de estar na mesma rede Wi-Fi`;
-        } else {
-          // Para domínios públicos, link clicável
-          textoComLink = `${mensagemPersonalizada}\n\n*Acesse o link para mais detalhes:*\n\n${linkConvocacao}`;
-        }
         
         // Formatar rota (exatamente como no textoBase linha 3999)
         const rotaFormatada = viagemAtual.DSROTEIRO 
@@ -7262,7 +7342,6 @@
           CDCADASTRO_MOTORISTA: motorista.CDCADASTRO_MOTORISTA,
           NOME_MOTORISTA: nomeMotoristaConvocacao,
           NRCELULAR: celularFormatado && celularFormatado.length >= 10 ? celularFormatado : null,
-          TXTCONVOCACAO: textoComLink,
           LINKCONVOCACAO: linkConvocacao,
           // Campos adicionais (11 campos) - usando os mesmos dados que montam a mensagem
           ID: viagemAtual.IDVIAGEM || null,
@@ -7278,10 +7357,7 @@
           DETALHES: viagemAtual.OBSERV || ''
         });
         
-        // Preparar dados para atualização
-        // SEMPRE enviar TXTCONVOCACAO e LINKCONVOCACAO
         const dadosAtualizacao = {
-          TXTCONVOCACAO: textoComLink,
           LINKCONVOCACAO: linkConvocacao
         };
         
@@ -7292,7 +7368,7 @@
         }
         
         // Validar que temos pelo menos texto e link
-        if (!dadosAtualizacao.TXTCONVOCACAO || !dadosAtualizacao.LINKCONVOCACAO) {
+        if (!dadosAtualizacao.LINKCONVOCACAO) {
           console.error(`[DISPARAR] Dados incompletos para convocação ${idConvocacao}:`, dadosAtualizacao);
           atualizacoesErro++;
           continue;
@@ -7300,7 +7376,6 @@
         
         _log(`[DISPARAR] Atualizando convocação ${idConvocacao} com dados:`, {
           NRCELULAR: dadosAtualizacao.NRCELULAR || 'não informado',
-          TXTCONVOCACAO: dadosAtualizacao.TXTCONVOCACAO ? `${dadosAtualizacao.TXTCONVOCACAO.substring(0, 50)}...` : 'vazio',
           LINKCONVOCACAO: dadosAtualizacao.LINKCONVOCACAO || 'vazio'
         });
         
@@ -7339,38 +7414,13 @@
       
       _log(`[DISPARAR] Resultado das atualizações: ${sucessos} sucesso(s), ${erros} erro(s) de ${atualizacoesPromises.length} total`);
       
-      // Preparar dados para envio ao webhook (reutilizar dados já gerados)
-      // Primeiro, buscar convocações do banco para verificar DHENVIOMETA
+      // Quem foi selecionado em Disparar entra na fila de novo, mesmo se o WhatsApp já tiver saído antes.
       const convocacoesParaEnviar = [];
       
       for (const resultado of resultados) {
         if (resultado.status === 'fulfilled' && resultado.value && resultado.value.success) {
-          const idConvocacao = resultado.value.id;
-          const dadosGerados = dadosGeradosMap.get(idConvocacao);
-          
-          if (dadosGerados) {
-            // Buscar convocação do banco para verificar DHENVIOMETA (PG pode devolver dhenviometa)
-            try {
-              const responseConvocacao = await fetch(`/api/convocacoes/${idConvocacao}`);
-              if (responseConvocacao.ok) {
-                const convocacaoCompleta = await responseConvocacao.json();
-                const dhMeta = convocacaoCompleta.DHENVIOMETA ?? convocacaoCompleta.dhenviometa;
-                const jaEnviado = dhMeta != null && String(dhMeta).trim() !== '';
-                if (!jaEnviado) {
-                  convocacoesParaEnviar.push(dadosGerados);
-                } else {
-                  _log(`[SWITCH DIGITAL] Convocação ${idConvocacao} já tem DHENVIOMETA — pulando fila em massa (fallback tentará envio se necessário).`);
-                }
-              } else {
-                // Sem confirmação no servidor: não bloquear o disparo
-                _log(`[SWITCH DIGITAL] Não foi possível ler convocação ${idConvocacao} (${responseConvocacao.status}); incluindo na fila mesmo assim.`);
-                convocacoesParaEnviar.push(dadosGerados);
-              }
-            } catch (err) {
-              _log(`[SWITCH DIGITAL] Erro ao verificar DHENVIOMETA da convocação ${idConvocacao}:`, err.message || err);
-              convocacoesParaEnviar.push(dadosGerados);
-            }
-          }
+          const dadosGerados = dadosGeradosMap.get(resultado.value.id);
+          if (dadosGerados) convocacoesParaEnviar.push(dadosGerados);
         }
       }
       
@@ -7385,6 +7435,7 @@
       
       // Enviar dados para o webhook (Backend vai cuidar do Switch Digital)
       let envioJaFeitoViaEmMassa = false;
+      let avisoWhatsApp = null;
       if (convocacoesParaEnviar.length > 0) {
         try {
           await validarSaudeSwitchDigitalAntesDoDisparo(idViagemLocal, convocacoesParaEnviar.length);
@@ -7466,9 +7517,19 @@
           }
 
           if (resultData.erros > 0) {
-             showMessage(`Atenção: A fila foi processada, mas houve erro no envio de ${resultData.erros} de ${resultData.total} mensagens. Verifique a aba de Integração Switch.`, 'warning');
+             const detalhesErro = (Array.isArray(resultData.detalhes) ? resultData.detalhes : [])
+               .map(function (d) { return d && (d.mensagemAmigavel || d.mensagem); })
+               .filter(Boolean);
+             avisoWhatsApp = {
+               tipo: 'warning',
+               texto: 'A Switch Digital não enviou ' + resultData.erros + ' de ' + resultData.total + ' mensagem(ns).'
+                 + (detalhesErro.length ? ' ' + detalhesErro.join(' ') : ' Verifique a aba Integração Switch.')
+             };
           } else {
-             showMessage(`${resultData.sucessos} mensagem(ns) de WhatsApp enfileirada(s) e enviada(s) com sucesso via Switch Digital!`, 'success');
+             avisoWhatsApp = {
+               tipo: 'success',
+               texto: resultData.sucessos + ' mensagem(ns) de WhatsApp enviada(s) via Switch Digital.'
+             };
           }
           
           envioJaFeitoViaEmMassa = true; // Evitar chamar dispararWhatsAppSwitchDigital de novo (duplicava envio e mensagens)
@@ -7494,24 +7555,29 @@
               idViagem: idViagemLocal
             });
           }
-          showMessage(`Erro ao disparar WhatsApp: ${webhookErr.message}`, tipoMensagemErroHttp(webhookErr));
+          avisoWhatsApp = {
+            tipo: tipoMensagemErroHttp(webhookErr),
+            texto: 'Erro ao disparar WhatsApp: ' + webhookErr.message
+          };
         }
       }
       
-      if (erros > 0) {
+      if (avisoWhatsApp) {
+        const extraGravacao = erros > 0 ? ' A gravação da convocação teve ' + erros + ' erro(s).' : '';
+        showMessage(avisoWhatsApp.texto + extraGravacao, avisoWhatsApp.tipo);
+      } else if (erros > 0) {
         showMessage(`${result.message || 'Convocações criadas'} | ${sucessos} atualizada(s) com sucesso, ${erros} com erro(s). Verifique o console para detalhes.`, erros === atualizacoesPromises.length ? 'error' : 'warning');
       } else {
         showMessage(`${result.message || 'Convocações disparadas com sucesso!'} | Todos os campos foram atualizados.`, 'success');
-        
-        // Log de envio WhatsApp automático
-        if (window.logWhatsAppAutomatico && sucessos > 0) {
-          window.logWhatsAppAutomatico(idParaBuscar, sucessos, {
-            totalAtualizacoes: atualizacoesPromises.length,
-            sucessos: sucessos,
-            erros: erros,
-            convocoesEnviadasWebhook: convocacoesParaEnviar.length
-          });
-        }
+      }
+
+      if (window.logWhatsAppAutomatico && sucessos > 0 && erros === 0) {
+        window.logWhatsAppAutomatico(idParaBuscar, sucessos, {
+          totalAtualizacoes: atualizacoesPromises.length,
+          sucessos: sucessos,
+          erros: erros,
+          convocoesEnviadasWebhook: convocacoesParaEnviar.length
+        });
       }
       
       // Limpar seleções
@@ -7755,21 +7821,41 @@
       // 1. Chamar o backend
       await validarSaudeSwitchDigitalAntesDoDisparo(idViagem, convocacoesFormatadas.length);
 
-      console.log('[SWITCH DIGITAL] Disparando requisição para:', urlApiViagens('/webhook/switch-digital'));
-      const response = await fetchApiViagens('/webhook/switch-digital', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          viagemId: idViagem,
-          convocacoes: convocacoesFormatadas,
-          baseUrl: baseUrl
-        })
-      });
-
-      console.log('[SWITCH DIGITAL] Resposta recebida:', response.status);
-      const errSwitch = await rejeicaoSeRespostaNaoOk(response, `Erro ao enviar fila Switch Digital (${response.status})`);
-      if (errSwitch) throw errSwitch;
-      const resultData = await response.json();
+      console.log('[SWITCH DIGITAL] Disparando fila, um envio por vez:', convocacoesFormatadas.length);
+      const detalhesFila = [];
+      let sucessosFila = 0;
+      let errosFila = 0;
+      for (let i = 0; i < convocacoesFormatadas.length; i += 1) {
+        if (btnDisparar) {
+          btnDisparar.innerHTML = `<i class='bx bx-loader-alt bx-spin'></i> Enviando ${i + 1} de ${convocacoesFormatadas.length}...`;
+        }
+        const response = await fetchApiViagens('/webhook/switch-digital', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            viagemId: idViagem,
+            convocacoes: [convocacoesFormatadas[i]],
+            baseUrl: baseUrl
+          })
+        });
+        const errSwitch = await rejeicaoSeRespostaNaoOk(response, `Erro ao enviar fila Switch Digital (${response.status})`);
+        if (errSwitch) throw errSwitch;
+        const itemData = await response.json();
+        sucessosFila += Number(itemData.sucessos) || 0;
+        errosFila += Number(itemData.erros) || 0;
+        if (Array.isArray(itemData.detalhes)) detalhesFila.push.apply(detalhesFila, itemData.detalhes);
+        const textoParada = JSON.stringify(itemData.detalhes || []);
+        if (/restring|WAPP_NOT_INITIALIZED|sem sessão ativa/i.test(textoParada)) break;
+        if (i < convocacoesFormatadas.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 8000));
+        }
+      }
+      const resultData = {
+        sucessos: sucessosFila,
+        erros: errosFila,
+        total: convocacoesFormatadas.length,
+        detalhes: detalhesFila
+      };
       
       const motoristasFormatados = resultData.detalhes || [];
       
@@ -7880,6 +7966,7 @@
         '• Clique em <strong>Atualizar Logs</strong> para carregar do servidor.<br>' +
         '• Inclui envios da <strong>fila Switch</strong> na aba Convocações, da <strong>campanha de oportunidades</strong> e registros antigos em <strong>LOG_ENVIO_WHATSAPP</strong> (unificados na mesma lista).<br>' +
         '• Se ainda não vê nada, confira convocações para a viagem e a integração Switch em Configurações do Sistema.</div>';
+      aplicarFaixaFalhaWhatsapp(container);
       return;
     }
     const cabecalhoViagem = idViagemAtual ? `<div style="margin-bottom: 12px; padding: 8px 10px; background: rgba(0,0,0,0.25); border-radius: 4px; font-size: 12px; color: #94a3b8;"><strong>Exibindo logs da Viagem ${idViagemAtual}</strong> (viagem selecionada na aba Dados / Grid / Convocações)</div>` : '';
@@ -7918,6 +8005,7 @@
       </div>`;
     }).join('');
     container.innerHTML = html;
+    aplicarFaixaFalhaWhatsapp(container);
   }
 
   window.adicionarLogSwitch = function(entry) {
@@ -8361,33 +8449,7 @@
           : `${urlBase}/convocacao/${conv.IDCONVOCACAO}`;
         const nomeMotoristaConvocacao = conv.NOME_MOTORISTA || 'Motorista';
         
-        // Função para formatar data/hora (mesma lógica do prepararAnuncioCarga)
-        const formatarDataHora = (dataHora) => {
-          if (!dataHora) return 'Não informado';
-          if (typeof dataHora === 'string') {
-            let dataStr = dataHora.replace('Z', '');
-            if (dataStr.includes('T')) {
-              dataStr = dataStr.replace('T', ' ');
-            }
-            const match = dataStr.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);
-            if (match) {
-              const [, year, month, day, hour, minute] = match;
-              return `${day}/${month}/${year} ${hour}:${minute}`;
-            }
-          }
-          try {
-            const date = new Date(dataHora);
-            if (isNaN(date.getTime())) return 'Data inválida';
-            const dia = String(date.getUTCDate()).padStart(2, '0');
-            const mes = String(date.getUTCMonth() + 1).padStart(2, '0');
-            const ano = date.getUTCFullYear();
-            const hora = String(date.getUTCHours()).padStart(2, '0');
-            const minuto = String(date.getUTCMinutes()).padStart(2, '0');
-            return `${dia}/${mes}/${ano} ${hora}:${minuto}`;
-          } catch (err) {
-            return 'Data inválida';
-          }
-        };
+        const formatarDataHora = (dataHora) => formatarDataHoraViagem(dataHora);
 
         // Gerar texto base do anúncio (mesmo formato do prepararAnuncioCarga)
         let textoBase = '';
@@ -8578,6 +8640,56 @@
   window.carregarConvocacoes = carregarConvocacoes;
 
   /** Abre aba Convocações, marca filtro de divergência e recarrega (usado pelo dashboard / deep link). */
+  function aplicarFaixaFalhaWhatsapp(container) {
+    const info = window.__switchFalhaAberta;
+    if (!info || !container) return;
+    const idAtual = String(
+      document.getElementById('filtroIdViagem')?.value
+      || document.getElementById('viagemId')?.value
+      || ''
+    ).trim();
+    if (info.idViagem != null && String(info.idViagem) !== '' && idAtual && String(info.idViagem) !== idAtual) return;
+    const faixa = document.createElement('div');
+    faixa.id = 'faixaFalhaWhatsappAberta';
+    faixa.style.cssText = 'margin-bottom:12px;padding:12px 14px;background:#f8d7da;border:1px solid #f5c2c7;border-radius:8px;color:#842029;text-align:left;';
+    const titulo = document.createElement('strong');
+    titulo.textContent = info.rotulo || 'Falha de WhatsApp';
+    const onde = document.createElement('div');
+    const partes = [];
+    if (info.idViagem != null && String(info.idViagem) !== '') partes.push('Viagem ' + info.idViagem);
+    if (info.idConvocacao != null && String(info.idConvocacao) !== '') partes.push('Convocação ' + info.idConvocacao);
+    if (info.idCobranca != null && String(info.idCobranca) !== '') partes.push('Cobrança ' + info.idCobranca);
+    onde.textContent = partes.join(' · ');
+    onde.style.marginTop = '4px';
+    const erro = document.createElement('div');
+    erro.textContent = info.erro || 'Falha no envio';
+    erro.style.marginTop = '4px';
+    faixa.append(titulo, onde, erro);
+    container.prepend(faixa);
+  }
+
+  window.__aplicarAbrirIntegracaoSwitch = function __aplicarAbrirIntegracaoSwitch(opts) {
+    try {
+      const o = opts || {};
+      const id = o.idViagem != null && String(o.idViagem).trim() !== '' ? String(o.idViagem).trim() : '';
+      window.__switchFalhaAberta = o.erro ? o : null;
+      if (id) {
+        ['filtroIdViagem', 'viagemId', 'filtroConvocacaoViagem'].forEach((elId) => {
+          const el = document.getElementById(elId);
+          if (el) el.value = id;
+        });
+      }
+      const vc = document.querySelector('.viagens-container');
+      const tabBtn = vc && vc.querySelector('.tab-btn[data-tab="integracao-switch"]');
+      if (tabBtn) tabBtn.click();
+      setTimeout(() => {
+        if (typeof window.carregarLogsSwitch === 'function') window.carregarLogsSwitch();
+      }, 350);
+    } catch (e) {
+      console.warn('[switch] abrir aba:', e);
+    }
+  };
+
   window.__aplicarAbrirConvocacoesDivergenciaPlacas = function __aplicarAbrirConvocacoesDivergenciaPlacas() {
     try {
       const vc = document.querySelector('.viagens-container');
@@ -8603,7 +8715,8 @@
   // Renderizar grid de convocações
   async function renderizarConvocacoes() {
     const container = document.getElementById('convocacoesGrid');
-    
+    if (!container) return;
+
     // Atualizar contador de registros
     const countEl = document.getElementById('convocacoesGridCountText');
     if (countEl) {
@@ -9404,7 +9517,6 @@
         showMessage(result.warning.message, 'warning');
       }
       
-      // Sucesso da confirmação + canal da mensagem: Switch Digital primeiro; wa.me só se a API do Switch falhar.
       const webhook = result.mensagensEnviadasViaWebhook || {};
       let msgSucesso = result.message || 'Convocação confirmada com sucesso!';
       let tipoToast = 'success';
@@ -9413,30 +9525,19 @@
         if (webhook.naoSelecionados > 0) {
           msgSucesso += ` ${webhook.naoSelecionados} aviso(s) enviado(s) aos que aceitaram e não foram escolhidos.`;
         }
-      } else if (result.whatsappLink) {
+      } else {
         tipoToast = 'warning';
-        msgSucesso += ' O envio automático pelo Switch Digital não foi concluído.';
+        msgSucesso += ' O envio pelo Switch Digital não foi concluído.';
         if (webhook.erroSelecionado) {
           msgSucesso += ` Detalhe: ${webhook.erroSelecionado}`;
         }
-        msgSucesso += ' Abrindo o WhatsApp com o texto pré-preenchido (envio manual de reserva). Corrija o ticket/fila no Switch ou feche o atendimento em aberto para esse número.';
+        msgSucesso += ' Feche o atendimento em aberto desse número no Switch e confirme de novo.';
       }
       const nVeicVinc = Number(result.veiculosVinculadosConfirmacao);
       if (Number.isFinite(nVeicVinc) && nVeicVinc > 0) {
         msgSucesso += ` ${nVeicVinc} veículo(s) vinculado(s) à viagem (aba Gerenciar Veículo).`;
       }
       showMessage(msgSucesso, tipoToast);
-
-      // Se o Switch não enviou para o selecionado, abrir link wa.me como fallback
-      if (result.whatsappLink && !webhook.selecionado) {
-        setTimeout(() => {
-          const opened = window.open(result.whatsappLink, '_blank');
-          if (!opened) {
-            console.warn('Falha ao abrir WhatsApp. Pode estar bloqueado pelo navegador.');
-            showMessage('Convocação confirmada! Use o link da convocação para enviar a mensagem manualmente.', 'info');
-          }
-        }, 500);
-      }
 
       // Log de confirmação
       if (window.logConfirmacao && result) {
@@ -9748,38 +9849,6 @@
       return;
     }
 
-    // Validação: Não permitir reativar se já houver motorista ou veículo atrelado à viagem
-    try {
-      const idViagem = convocacao.IDVIAGEM;
-      const resVeiculo = await fetchApiViagens(`/${idViagem}/veiculo`);
-      const resMotorista = await fetchApiViagens(`/${idViagem}/motorista`);
-      
-      let temVeiculo = false;
-      let temMotorista = false;
-      
-      if (resVeiculo.ok) {
-        const veiculos = await resVeiculo.json();
-        temVeiculo = Array.isArray(veiculos) && veiculos.length > 0;
-      }
-      
-      if (resMotorista.ok) {
-        const motoristas = await resMotorista.json();
-        temMotorista = Array.isArray(motoristas) && motoristas.length > 0;
-      }
-      
-      if (temVeiculo || temMotorista) {
-        const msgPartes = [];
-        if (temMotorista) msgPartes.push(t('web.modulos.viagens.motorista') || 'um Motorista');
-        if (temVeiculo) msgPartes.push(t('web.modulos.viagens.veiculo') || 'um Veículo');
-        
-        const partesTexto = msgPartes.join(' e ');
-        showMessage(t('web.modulos.viagens.mensagens.erro_reativar_vinculos') || `Não é possível reativar a convocação, pois esta viagem já possui ${partesTexto} atrelado(s). Remova-os primeiro.`, 'error');
-        return;
-      }
-    } catch (err) {
-      console.error('Erro ao verificar vínculos da viagem:', err);
-    }
-
     try {
       // Carregar motivos de reabertura
       const responseMotivos = await fetch('/api/motivos-reabertura-combo');
@@ -9809,8 +9878,8 @@
               <i class="bx bx-error-circle" aria-hidden="true"></i> ATENÇÃO:
             </p>
             <p class="convocacao-modal-alerta__texto" style="margin-bottom: 0;">
-              Esta convocação será reativada e o status voltará para <strong>ACEITA</strong>.<br>
-              <strong>As outras convocações ACEITA (Não Selecionada) da mesma viagem também serão reativadas automaticamente.</strong>
+              Esta convocação volta para <strong>ACEITA</strong> e fica aguardando nova confirmação.<br>
+              <strong>As que estavam como não selecionadas voltam para pendente: o motorista pode aceitar de novo pelo link. O aviso sai pela Switch Digital.</strong>
             </p>
           </div>
           <div style="margin-top: 20px;">
@@ -9907,218 +9976,18 @@
         );
       }
       
-      // Verificar se o motivo foi "Motorista Desistiu da Carga"
-      const motivoDesistiu = result.motivo === 'Motorista Desistiu da Carga';
-      
-      // Buscar todas as convocações da mesma viagem para filtrar quais devem receber mensagem
-      const responseConvocacoes = await fetch(`/api/convocacoes?idViagem=${result.idViagem}`);
-      if (!responseConvocacoes.ok) {
-        throw new Error('Erro ao buscar convocações da viagem');
-      }
-      const todasConvocacoes = await responseConvocacoes.json();
-      
-      // Filtrar convocações que devem receber mensagem novamente
-      const convocacoesParaEnviar = todasConvocacoes.filter(conv => {
-        // Excluir RECUSADAS
-        if (conv.STATUS === 'RECUSADA') {
-          return false;
+      showMessage(result.message || 'Convocação reativada com sucesso!', 'success');
+
+      const idsReenvio = Array.isArray(result.idsParaReenvio) ? result.idsParaReenvio : [];
+      if (idsReenvio.length > 0 && result.idViagem) {
+        try {
+          await dispararWhatsAppSwitchDigital(result.idViagem, idsReenvio);
+        } catch (eReenvio) {
+          console.error('[REATIVAR] Reenvio Switch:', eReenvio);
+          showMessage('Convocação reativada, mas o reenvio pela Switch falhou: ' + (eReenvio.message || eReenvio), 'warning');
         }
-        
-        // Se o motivo da reativação atual foi "Motorista Desistiu da Carga", 
-        // excluir a convocação que foi reativada (agora está ACEITA)
-        if (motivoDesistiu && conv.IDCONVOCACAO === idConvocacao && conv.STATUS === 'ACEITA') {
-          return false;
-        }
-        
-        // Incluir ACEITA_DESCARTADA (aceitaram mas não foram selecionados)
-        if (conv.STATUS === 'ACEITA_DESCARTADA' || conv.STATUS === 'ACEITA') {
-          return true;
-        }
-        
-        // Incluir PENDENTE (nem viram ainda)
-        if (conv.STATUS === 'PENDENTE') {
-          return true;
-        }
-        
-        // Para CONFIRMADA: verificar o motivo de reabertura individual
-        if (conv.STATUS === 'CONFIRMADA') {
-          // Se tem motivo de reabertura e é "Motorista Desistiu da Carga", excluir
-          if (conv.MOTIVO_REABERTURA === 'Motorista Desistiu da Carga') {
-            return false;
-          }
-          // Se não tem motivo ou o motivo é outro, incluir
-          return true;
-        }
-        
-        return false;
-      });
-      
-      // Se houver convocações para enviar, abrir modal de links
-      if (convocacoesParaEnviar.length > 0) {
-        // Buscar dados completos da viagem para gerar mensagem formatada
-        const responseViagem = await fetchApiViagens(`/${result.idViagem}`);
-        if (!responseViagem.ok) {
-          throw new Error('Erro ao buscar dados da viagem');
-        }
-        const viagemAtual = await responseViagem.json();
-        
-        if (!viagemAtual) {
-          throw new Error('Dados da viagem não encontrados');
-        }
-        
-        // Função para formatar data/hora (mesma lógica do prepararAnuncioCarga)
-        const formatarDataHora = (dataHora) => {
-          if (!dataHora) return 'Não informado';
-          
-          if (typeof dataHora === 'string') {
-            let dataStr = dataHora.replace('Z', '');
-            if (dataStr.includes('T')) {
-              dataStr = dataStr.replace('T', ' ');
-            }
-            
-            const match = dataStr.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);
-            if (match) {
-              const [, year, month, day, hour, minute] = match;
-              const diaStr = String(day).padStart(2, '0');
-              const mesStr = String(month).padStart(2, '0');
-              const anoStr = year;
-              const horaStr = String(hour).padStart(2, '0');
-              const minutoStr = String(minute).padStart(2, '0');
-              
-              return `${diaStr}/${mesStr}/${anoStr} ${horaStr}:${minutoStr}`;
-            }
-          }
-          
-          try {
-            const date = new Date(dataHora);
-            if (isNaN(date.getTime())) return 'Data inválida';
-            
-            const ano = date.getUTCFullYear();
-            const mes = date.getUTCMonth();
-            const dia = date.getUTCDate();
-            const hora = date.getUTCHours();
-            const minuto = date.getUTCMinutes();
-            
-            const diaStr = String(dia).padStart(2, '0');
-            const mesStr = String(mes + 1).padStart(2, '0');
-            const anoStr = ano;
-            const horaStr = String(hora).padStart(2, '0');
-            const minutoStr = String(minuto).padStart(2, '0');
-            
-            return `${diaStr}/${mesStr}/${anoStr} ${horaStr}:${minutoStr}`;
-          } catch (err) {
-            return 'Data inválida';
-          }
-        };
-        
-        // Gerar texto base formatado (mesma estrutura do prepararAnuncioCarga, sem emojis)
-        let textoBase = `*CARGA DISPONÍVEL*\n\n`;
-        textoBase += `*ID:* ${viagemAtual.IDVIAGEM || 'N/A'}\n`;
-        textoBase += `*Tipo:* ${viagemAtual.DSTIPOVIAGEM || viagemAtual.CDTIPOVIAGEM || 'Não informado'}\n`;
-        textoBase += `*Classe:* ${viagemAtual.DSCLASSEFROTA || viagemAtual.CDCLASSEFROTA || 'Não informado'}\n`;
-        textoBase += `*Rota:* ${viagemAtual.DSROTEIRO ? `${viagemAtual.IDROTEIRO || ''} - ${viagemAtual.DSROTEIRO}` : (viagemAtual.IDROTEIRO ? `${viagemAtual.IDROTEIRO} - ` : '') + `${viagemAtual.ORIGEM_CIDADE || 'N/A'}/${viagemAtual.ORIGEM_ESTADO || 'N/A'} -> ${viagemAtual.DESTINO_CIDADE || 'N/A'}/${viagemAtual.DESTINO_ESTADO || 'N/A'}`}\n\n`;
-        textoBase += `*HORÁRIOS*\n`;
-        textoBase += `*Carregamento:* ${formatarDataHora(viagemAtual.DTPREVINICIO)}\n`;
-        textoBase += `*Descarga:* ${formatarDataHora(viagemAtual.DTPREVFINAL)}\n\n`;
-        
-        if (viagemAtual.FGRASTREADO === 'S') {
-          textoBase += `*REQUISITOS*\n`;
-          textoBase += `*Exige Veículo Rastreado:* SIM\n\n`;
-        }
-        
-        textoBase += `*CONTRATADOR*\n`;
-        textoBase += `${viagemAtual.CONTRATADOR_NOME || viagemAtual.CDCONTRATADOR || 'Não informado'}\n\n`;
-        textoBase += `*VALORES*\n`;
-        textoBase += `*Frete:* R$ ${viagemAtual.VLFRETE ? parseFloat(viagemAtual.VLFRETE).toFixed(2).replace('.', ',') : '0,00'}\n`;
-        textoBase += `*Peso:* ${viagemAtual.PESO ? parseFloat(viagemAtual.PESO).toFixed(3).replace('.', ',') : '0,000'} ton\n`;
-        textoBase += `*Cubagem:* ${viagemAtual.CUBAGEM ? parseFloat(viagemAtual.CUBAGEM).toFixed(3).replace('.', ',') : '0,000'} m³\n`;
-        
-        if (viagemAtual.OBSERV) {
-          textoBase += `\n*DETALHES DA VIAGEM*\n`;
-          textoBase += `${viagemAtual.OBSERV}\n`;
-        }
-        
-        // Obter URL base pública
-        const urlBase = await obterUrlPublica();
-        const linksWhatsApp = [];
-        let semCelular = 0;
-        const motoristasSemCelular = [];
-        
-        for (const conv of convocacoesParaEnviar) {
-          const nomeMotorista = conv.NOME_MOTORISTA || 'Motorista';
-          
-          if (!conv.CELULAR_MOTORISTA) {
-            semCelular++;
-            motoristasSemCelular.push(nomeMotorista);
-            continue;
-          }
-          
-          // Limpar número (apenas dígitos). Internacional: 12+ = já tem DDI; 10-11 = adicionar 55
-          let numeroLimpo = String(conv.CELULAR_MOTORISTA).replace(/\D/g, '');
-          if (numeroLimpo.startsWith('0')) numeroLimpo = numeroLimpo.substring(1);
-          if (numeroLimpo.length < 12 && numeroLimpo.length >= 10) numeroLimpo = '55' + numeroLimpo;
-          if (numeroLimpo.length < 12) {
-            semCelular++;
-            motoristasSemCelular.push(nomeMotorista);
-            continue;
-          }
-          
-          // Usar o link salvo na tabela, se existir. Caso contrário, gerar novo link
-          const linkConvocacao = conv.LINKCONVOCACAO && conv.LINKCONVOCACAO.trim() !== '' 
-            ? conv.LINKCONVOCACAO 
-            : `${urlBase}/convocacao/${conv.IDCONVOCACAO}`;
-          
-          // Personalizar mensagem para cada motorista (mesma lógica do enviarAnuncioWhatsApp)
-          const nomeMotoristaConvocacao = conv.NOME_MOTORISTA || 'Motorista';
-          const mensagemPersonalizada = `Olá *${nomeMotoristaConvocacao.toUpperCase()}*! Você foi convocado para uma viagem.\n\n${textoBase}`;
-          
-          // Verificar se é IP local (HTTP) - WhatsApp não torna clicável
-          const isLocalIP = urlBase.includes('192.168.') || urlBase.includes('localhost') || urlBase.includes('127.0.0.1');
-          
-          let textoComLink;
-          if (isLocalIP) {
-            textoComLink = `${mensagemPersonalizada}\n\n*Acesse o link para mais detalhes:*\n\n${linkConvocacao}\n\n*Importante:*\n- Links locais não são clicáveis no WhatsApp\n- Copie o link acima (toque e segure)\n- Cole no navegador do celular\n- Certifique-se de estar na mesma rede Wi-Fi`;
-          } else {
-            // Verificar se é ngrok (tem página de aviso)
-            const isNgrok = urlBase.includes('ngrok-free.dev') || urlBase.includes('ngrok.io');
-            
-            if (isNgrok) {
-              textoComLink = `${mensagemPersonalizada}\n\n*Acesse o link para mais detalhes:*\n\n${linkConvocacao}\n\n*Toque no link acima para responder*\n\n*Aviso:* Na primeira vez, você verá uma página de segurança. Clique em "Visit Site" para continuar.`;
-            } else {
-              textoComLink = `${mensagemPersonalizada}\n\n*Acesse o link para mais detalhes:*\n\n${linkConvocacao}`;
-            }
-          }
-          
-          const linkWhatsApp = `https://wa.me/${numeroLimpo}?text=${encodeURIComponent(textoComLink)}`;
-          
-          linksWhatsApp.push({
-            idConvocacao: conv.IDCONVOCACAO,
-            motorista: conv.NOME_MOTORISTA || 'Motorista',
-            celular: conv.CELULAR_MOTORISTA,
-            link: linkWhatsApp,
-            status: conv.STATUS
-          });
-        }
-        
-        if (linksWhatsApp.length > 0) {
-          // Mostrar mensagem de sucesso
-          showMessage(result.message || 'Convocação reativada com sucesso!', 'success');
-          
-          // Aguardar um pouco antes de abrir o modal
-          setTimeout(() => {
-            mostrarModalLinksWhatsApp(linksWhatsApp, semCelular, 0, motoristasSemCelular, []);
-          }, 500);
-        } else {
-          showMessage(result.message || 'Convocação reativada com sucesso!', 'success');
-          if (semCelular > 0) {
-            showMessage(`${semCelular} motorista(s) sem celular válido não receberão mensagem.`, 'warning');
-          }
-        }
-      } else {
-        showMessage(result.message || 'Convocação reativada com sucesso!', 'success');
       }
 
-      // Recarregar a lista de convocações
       await carregarConvocacoes();
     } catch (err) {
       console.error('Erro ao reativar convocação:', err);

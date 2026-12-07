@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Mana — Batata palito 9mm 1,5kg: estrutura pela árvore OL
+ * Cliente 01 — Batata palito 9mm 1,5kg: estrutura pela árvore OL
  *
  * Principal (estoque): 6.03.06.051.AA  (PCT 1,5 KG)
  * Derivado (entrada):  60306051AB / CX → AA × 8

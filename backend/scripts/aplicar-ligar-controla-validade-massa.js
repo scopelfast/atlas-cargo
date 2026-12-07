@@ -3,7 +3,7 @@
  * Opção A: liga FG_CONTROLA_VALIDADE = 'S' em massa.
  * Critério: tenant default, FGACTIVE=S, FG_CONTROLA_VALIDADE=N, saldo SKU > 0.
  * Exclui família 6.31.* (limpeza/higiene).
- * Donos: 1 Mana + 2 Nutriville.
+ * Donos: 1 Cliente 01 + 2 Cliente 02.
  */
 const fs = require('fs');
 const path = require('path');
@@ -11,8 +11,8 @@ const { pool } = require('../config/db');
 
 const TENANT = 'default';
 const DONOS = [
-  { cd: 1, nome: 'Mana' },
-  { cd: 2, nome: 'Nutriville' },
+  { cd: 1, nome: 'Cliente 01' },
+  { cd: 2, nome: 'Cliente 02' },
 ];
 
 async function listarCandidatos(client, cdDono) {

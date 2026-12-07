@@ -100,6 +100,15 @@
   /** ---------- estado e dados ---------- */
 
   var donosCache = [];
+  var ntIdempotencyKey = null;
+  var ntConfirmando = false;
+
+  function ntChaveIdempotencia() {
+    if (!ntIdempotencyKey) {
+      ntIdempotencyKey = 'ui-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+    }
+    return ntIdempotencyKey;
+  }
   /** Filtro de status fica do lado cliente: a API só conhece dono/data/limite.
    *  Para evitar duplicar a query no backend, filtramos a lista em memória.
    *  Limite pode ser ajustado se virar problema de volume. */
@@ -131,7 +140,36 @@
     sel.innerHTML = html;
   }
 
-  async function carregarLista() {
+  function showTab(tabId) {
+    var root = document.querySelector('.wms-transf-container');
+    if (!root) return;
+    root.querySelectorAll('.tab-content').forEach(function (c) { c.classList.remove('active'); });
+    root.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+    var content = document.getElementById('tab-' + tabId);
+    var btn = root.querySelector('.tab-btn[data-tab="' + tabId + '"]');
+    if (content) content.classList.add('active');
+    if (btn) btn.classList.add('active');
+  }
+
+  function mostrarPainelDados(qual) {
+    var nova = document.getElementById('painelNovaTransf');
+    var vazio = document.getElementById('painelDadosVazio');
+    if (nova) nova.hidden = qual !== 'nova';
+    if (vazio) vazio.hidden = qual !== 'vazio';
+  }
+
+  function abrirNovaTransferencia() {
+    ntResetForm();
+    mostrarPainelDados('nova');
+    showTab('dados');
+    setTimeout(function () {
+      var origem = document.getElementById('ntDonoOrigem');
+      if (origem) origem.focus();
+    }, 50);
+  }
+
+  async function carregarLista(opcoes) {
+    var irGrid = !!(opcoes && opcoes.irGrid);
     var cdDono = document.getElementById('filtroDono').value;
     var dataInicio = document.getElementById('filtroDataInicio').value;
     var dataFim = document.getElementById('filtroDataFim').value;
@@ -157,6 +195,7 @@
       renderLista();
     } finally {
       hideLoadingOverlay();
+      if (irGrid) showTab('grid');
     }
   }
 
@@ -508,6 +547,7 @@
   }
 
   function ntResetForm() {
+    ntIdempotencyKey = null;
     document.getElementById('ntDonoOrigem').value = '';
     document.getElementById('ntDonoDestino').value = '';
     document.getElementById('ntCodigo').value = '';
@@ -538,14 +578,16 @@
     };
   }
 
-  document.getElementById('btnAbrirNovaTransf').addEventListener('click', function () {
-    ntResetForm();
-    document.getElementById('modalNovaTransf').hidden = false;
-    setTimeout(function () { document.getElementById('ntDonoOrigem').focus(); }, 50);
+  document.querySelectorAll('.wms-transf-container .tab-btn').forEach(function (b) {
+    b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); });
   });
+  document.getElementById('btnAbrirNovaTransf').addEventListener('click', abrirNovaTransferencia);
+  document.getElementById('btnNovaTransfGrid').addEventListener('click', abrirNovaTransferencia);
+  document.getElementById('btnVoltarGrid').addEventListener('click', function () { showTab('filtros'); });
 
   document.getElementById('btnNtCancelar').addEventListener('click', function () {
-    document.getElementById('modalNovaTransf').hidden = true;
+    mostrarPainelDados('vazio');
+    showTab('filtros');
   });
 
   document.getElementById('ntDonoOrigem').addEventListener('change', function () {
@@ -623,8 +665,15 @@
     }
   });
 
+  ['ntDonoOrigem', 'ntDonoDestino', 'ntCodigo', 'ntCodigoDestino', 'ntQtd'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', function () { if (!ntConfirmando) ntIdempotencyKey = null; });
+    el.addEventListener('change', function () { if (!ntConfirmando) ntIdempotencyKey = null; });
+  });
+
   document.getElementById('btnNtConfirmar').addEventListener('click', async function () {
-    if (!ntPreviewCache) return;
+    if (!ntPreviewCache || ntConfirmando) return;
     var p = ntPreviewCache;
     if (p.precisaCadastroDestino) {
       var ok = window.confirm(
@@ -637,22 +686,29 @@
       );
       if (!ok) return;
     }
+    ntConfirmando = true;
     var btn = this;
     btn.disabled = true;
     try {
       var payload = ntColetarPayload();
       payload.autoCadastrarDestino = !!p.precisaCadastroDestino;
+      payload.idempotencyKey = ntChaveIdempotencia();
       var r = await api('/api/wms/transferencias', { method: 'POST', body: JSON.stringify(payload) });
       var data = await r.json();
       if (!r.ok) throw new Error(data.err || data.error || ('HTTP ' + r.status));
-      document.getElementById('modalNovaTransf').hidden = true;
-      showMessage('Transferência #' + data.CD_TRANSFERENCIA + ' efetivada · ' +
-        fmtQtd(data.QTD) + ' de ' + data.NM_DONO_ORIGEM + ' → ' + data.NM_DONO_DESTINO +
-        ' · Saldo origem: ' + fmtQtd(data.saldoOrigemDepois), 'success');
-      await carregarLista();
+      ntIdempotencyKey = null;
+      mostrarPainelDados('vazio');
+      var msgOk = data.repetida
+        ? 'Transferência #' + data.CD_TRANSFERENCIA + ' já estava efetivada (solicitação repetida, sem novo movimento).'
+        : 'Transferência #' + data.CD_TRANSFERENCIA + ' efetivada · ' +
+          fmtQtd(data.QTD) + ' de ' + data.NM_DONO_ORIGEM + ' → ' + data.NM_DONO_DESTINO +
+          ' · Saldo origem: ' + fmtQtd(data.saldoOrigemDepois);
+      showMessage(msgOk, 'success');
+      await carregarLista({ irGrid: true });
     } catch (e) {
       showMessage(e.message || 'Erro ao confirmar transferência.', 'error');
     } finally {
+      ntConfirmando = false;
       btn.disabled = false;
     }
   });
@@ -661,7 +717,7 @@
 
   document.getElementById('formFiltros').addEventListener('submit', function (ev) {
     ev.preventDefault();
-    carregarLista();
+    carregarLista({ irGrid: true });
   });
 
   document.getElementById('btnLimpar').addEventListener('click', function () {

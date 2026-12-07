@@ -51,7 +51,7 @@ UPDATE "TIPOATIVIDADE" t
 SET "CD_MODULO_PRODUTO" = (SELECT m."CD_MODULO" FROM "MODULO_PRODUTO" m WHERE m."CODIGO" = 'estoque' LIMIT 1),
   "FGGRUPO" = 'WMS'
 WHERE TRIM(COALESCE(t."DSPROGRAMA", '')) IN (
-  'estoque', 'estoque-recebimento', 'estoque-separacao', 'estoque-cargas', 'estoque-expedicao', 'estoque-cadastros-wms', 'estoque-inventario', 'estoque-relatorios', 'estoque-valor', 'estoque-transferencias'
+  'estoque', 'estoque-recebimento', 'estoque-crossdock', 'estoque-separacao', 'estoque-cargas', 'estoque-expedicao', 'estoque-cadastros-wms', 'estoque-inventario', 'estoque-relatorios', 'estoque-valor', 'estoque-transferencias'
 )
   AND (
     t."CD_MODULO_PRODUTO" IS DISTINCT FROM (SELECT m."CD_MODULO" FROM "MODULO_PRODUTO" m WHERE m."CODIGO" = 'estoque' LIMIT 1)

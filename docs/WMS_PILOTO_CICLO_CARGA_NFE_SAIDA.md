@@ -1,4 +1,4 @@
-# Piloto Nutriville — Carga, NF-e de saída e expedição
+# Piloto Cliente 02 — Carga, NF-e de saída e expedição
 
 **Pré-requisitos já concluídos no piloto:**
 
@@ -18,7 +18,7 @@
         ↓
 [OPL mínimo encerrado]  →  WMS_RESERVA_ESTOQUE_OPL (compromete o saldo)
         ↓
-[NF saída XML]  →  WMS_NFE_SAIDA  (emitente = Nutriville)
+[NF saída XML]  →  WMS_NFE_SAIDA  (emitente = Cliente 02)
         ↓
 [Carga programada]  →  vincula NF(s), dono 2, validação pedido×produto×qtd
         ↓
@@ -45,11 +45,11 @@
 ### Importar no Atlas
 
 1. **WMS → Cargas programadas** → aba de **NF-e de saída** / importar XML.
-2. Dono: **2 — Nutriville** (ou deixe em branco se o CNPJ do emitente bater com o cadastro do dono).
+2. Dono: **2 — Cliente 02** (ou deixe em branco se o CNPJ do emitente bater com o cadastro do dono).
 3. Envie `nfe-saida-piloto-nf13243-minimo.xml`.
-4. Confira na lista: NF importada, emitente Nutriville, itens com pedido `0069001200`.
+4. Confira na lista: NF importada, emitente Cliente 02, itens com pedido `0069001200`.
 
-**Diferença da NF de entrada:** na **entrada**, Nutriville era **destinatário**; na **saída**, Nutriville é **emitente**.
+**Diferença da NF de entrada:** na **entrada**, Cliente 02 era **destinatário**; na **saída**, Cliente 02 é **emitente**.
 
 **NF 9001 já importada com “RUA TESTE”:** execute `backend/scripts/wms_piloto_atualizar_nfe9001_endereco_entrega_postgres.sql` no pgAdmin **ou** remova a NF da carga e reimporte o XML atualizado. Depois: **Montar paradas** → status `[OK]` (coordenadas do cadastro).
 
@@ -60,7 +60,7 @@
 ## Parte 2 — Carga programada
 
 1. **Nova carga programada**
-   - Dono estoque: **2 — Nutriville** (obrigatório para expedição/reserva).
+   - Dono estoque: **2 — Cliente 02** (obrigatório para expedição/reserva).
    - Preencha data/rota conforme a tela (piloto pode ser mínimo).
 
 2. **Vincular a NF de saída** importada (disponíveis → adicionar à carga).
@@ -102,7 +102,7 @@
 | Item | Doc / ação |
 |------|------------|
 | Consulta “quem reservou / para onde” por SKU | `docs/WMS_BACKLOG_CONSULTA_DISPONIBILIDADE_PRODUTO.md` |
-| Espelho real `nutri 20.05` (24 itens) | Exige estoque + de-para em massa; não é passo deste mini-ciclo |
+| Espelho real `cliente 02 20.05` (24 itens) | Exige estoque + de-para em massa; não é passo deste mini-ciclo |
 | Inventário geral | `docs/WMS_INVENTARIO_MANUAL_OPERADOR.md` |
 | NF-e reais da SEFAZ | Substituir o XML de exemplo quando for produção |
 

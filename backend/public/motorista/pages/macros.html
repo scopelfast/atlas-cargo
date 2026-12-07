@@ -185,7 +185,7 @@
   <script src="../js/notifications.js"></script>
   <script src="../js/auth.js"></script>
   <script src="../js/offline.js"></script>
-  <script src="../js/cache-helper.js"></script>
+  <script src="../js/cache-helper.js?v=20261206-macro-online"></script>
   
   <script>
     if (!verificarAuth()) window.location.href = '../index.html';
@@ -498,11 +498,8 @@
 
         if (response.ok) {
           let raw = await response.json();
-          // Ordenar por data/hora DESC e por ID DESC: mesma data = desempate por ID (última registrada = primeira)
+          // A etapa seguinte segue a última macro registrada, mesmo se o relógio do evento for anterior.
           historico = [...raw].sort((a, b) => {
-            const da = new Date(a.DTOCORRENCIA || a.dtocorrencia || 0).getTime();
-            const db = new Date(b.DTOCORRENCIA || b.dtocorrencia || 0).getTime();
-            if (db !== da) return db - da;
             const ia = a.IDVIAGEM_OCORRENCIA ?? a.idviagem_ocorrencia ?? 0;
             const ib = b.IDVIAGEM_OCORRENCIA ?? b.idviagem_ocorrencia ?? 0;
             return Number(ib) - Number(ia);
@@ -745,6 +742,11 @@
         };
 
         esconderLoading();
+
+        if (resultado && resultado.success === false && resultado.online) {
+          mostrarToast(resultado.erro || 'Não foi possível registrar a macro', 'error');
+          return;
+        }
 
         if (resultado.online) {
           let mensagem = `✅ ${macro.DSTIPOOCORRENCIA}`;

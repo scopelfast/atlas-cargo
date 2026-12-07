@@ -807,12 +807,6 @@
     ev.target.value = '';
     if (f) importarValoresArquivo(f);
   });
-  byId('btnVoltar').addEventListener('click', function () {
-    if (window.parent && typeof window.parent.loadModuleContent === 'function') {
-      window.parent.loadModuleContent('estoque');
-    }
-  });
-
   var btnToggleAvisos = byId('btnToggleAvisos');
   if (btnToggleAvisos) {
     btnToggleAvisos.addEventListener('click', function () {

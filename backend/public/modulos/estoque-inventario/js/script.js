@@ -33,6 +33,29 @@
     return fetch(url, opts);
   }
 
+  function pintarEnderecoInformativo(seletorLinha, seletorCelula) {
+    api('/api/wms/enderecos/mapa')
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) {
+        var map = {};
+        (Array.isArray(rows) ? rows : []).forEach(function (item) {
+          if (item && item.CD_PRODUTO != null && item.ENDERECOS) map[String(item.CD_PRODUTO)] = item.ENDERECOS;
+        });
+        document.querySelectorAll(seletorLinha).forEach(function (tr) {
+          var cd = tr.getAttribute('data-cd-produto');
+          if (!cd || !map[cd] || tr.querySelector('.end-info')) return;
+          var td = seletorCelula ? tr.querySelector(seletorCelula) : tr.querySelector('td');
+          if (!td) return;
+          var s = document.createElement('div');
+          s.className = 'end-info hint';
+          s.title = 'Endereço físico informativo. Não altera a contagem nem o saldo.';
+          s.textContent = 'Endereço: ' + map[cd];
+          td.appendChild(s);
+        });
+      })
+      .catch(function () {});
+  }
+
   function showMessage(text, type) {
     if (typeof window.showMessage === 'function') {
       window.showMessage(text, type, document.getElementById('message'));
@@ -1361,6 +1384,8 @@
         esc(l.CD_LINHA) +
         '" data-codigo-produto="' +
         esc(l.CODIGO_PRODUTO || '') +
+        '" data-cd-produto="' +
+        esc(l.CD_PRODUTO || '') +
         '" data-st-linha="' +
         esc(stLinha) +
         '"' +
@@ -1391,6 +1416,7 @@
         '</td></tr>';
     });
     tl.innerHTML = htmlLinhas;
+    pintarEnderecoInformativo('#tblLinhasBody tr[data-cd-produto]', '.td-produto');
 
     function bindCampoInvTabela(selector, transform, opts) {
       opts = opts || {};
@@ -2168,342 +2194,6 @@
     if (p) preencherSugestaoValidadeDoCodigo(p.CODIGO || v);
   });
 
-  /** -----------------------------------------------------------------
-   *  Transferência entre donos (modal compartilhado)
-   *  ----------------------------------------------------------------- */
-
-  var transfBuscaTimer = null;
-  var transfPreviewCache = null;
-
-  function transfSetStatus(msg, tipo) {
-    var el = document.getElementById('transfCodigoStatus');
-    if (!el) return;
-    el.textContent = msg || '';
-    el.style.color =
-      tipo === 'ok' ? 'var(--cor-sucesso, #15803d)' :
-      tipo === 'erro' ? 'var(--cor-erro, #b91c1c)' : '';
-  }
-
-  function transfAplicarSugestaoValidade(c) {
-    if (!c) return;
-    var elLote = document.getElementById('transfLote');
-    var elVal = document.getElementById('transfValidade');
-    if (!elLote || !elVal) return;
-    if (c.validadeSugerida && !String(elVal.value || '').trim()) {
-      elVal.value = String(c.validadeSugerida).slice(0, 10);
-    }
-    if (c.loteSugerido && !String(elLote.value || '').trim()) {
-      elLote.value = String(c.loteSugerido);
-    }
-  }
-
-  function transfRenderResumo(preview) {
-    var box = document.getElementById('transfResumo');
-    if (!preview) { box.hidden = true; box.innerHTML = ''; return; }
-    var c = preview;
-    var clsSaldo = c.saldoOk ? 'transf-preview-ok' : 'transf-preview-erro';
-    var saldoIcone = c.saldoOk ? '✓' : '✗';
-    var html = '';
-    html += '<div class="transf-preview-titulo">Pré-validação</div>';
-    html += '<div class="transf-preview-linha"><strong>Produto origem:</strong> ' + esc(c.produto.CODIGO) + ' — ' + esc(c.produto.NOME) + '</div>';
-    if (c.produtoDestino) {
-      html += '<div class="transf-preview-linha"><strong>Produto destino:</strong> ' + esc(c.produtoDestino.CODIGO) + ' — ' + esc(c.produtoDestino.NOME) + '</div>';
-    }
-    html += '<div class="transf-preview-linha"><strong>De:</strong> ' + esc(c.donoOrigem.CD_DONO + ' — ' + c.donoOrigem.NOME) +
-            ' · <strong>Para:</strong> ' + esc(c.donoDestino.CD_DONO + ' — ' + c.donoDestino.NOME) + '</div>';
-    html += '<div class="' + clsSaldo + '">' + saldoIcone +
-            ' Saldo origem: ' + fmtQtd(c.saldoOrigem) +
-            ' · Solicitado: ' + fmtQtd(c.qtdSolicitada);
-    if (c.saldoOk) {
-      html += ' · Saldo após: ' + fmtQtd(c.saldoOrigem - c.qtdSolicitada);
-    } else {
-      html += ' · INSUFICIENTE';
-    }
-    html += '</div>';
-    if (c.validadeSugerida || c.loteSugerido) {
-      var fonte =
-        c.fonteValidade === 'saldo_lote' ? 'saldo de lote (FEFO)' :
-        c.fonteValidade === 'nf' ? 'NF de entrada' : 'cadastro';
-      html += '<div class="transf-preview-info">✓ Validade sugerida: <strong>' +
-              esc(c.validadeSugerida || '—') + '</strong>' +
-              (c.loteSugerido ? ' · Lote: <strong>' + esc(c.loteSugerido) + '</strong>' : '') +
-              ' <span style="opacity:.8">(' + esc(fonte) + ')</span></div>';
-    } else {
-      html += '<div class="transf-preview-aviso">⚠ Sem validade/lote com saldo na origem para sugerir (FEFO).</div>';
-    }
-    if (c.precisaCadastroDestino) {
-      html += '<div class="transf-preview-aviso">';
-      html += '<strong>⚠ O destino não tem este SKU cadastrado.</strong><br/>';
-      html += 'Ao confirmar, o sistema vai criar automaticamente o cadastro em ' +
-              esc(c.donoDestino.NOME) + ' copiando: ' +
-              '<em>' + esc(c.cadastroSugerido.CODIGO) + ' — ' + esc(c.cadastroSugerido.NOME) + '</em>.';
-      html += '</div>';
-    } else if (c.produtoDestino) {
-      html += '<div class="transf-preview-info">✓ Destino: ' + esc(c.produtoDestino.CODIGO) +
-              ' — ' + esc(c.produtoDestino.NOME) + ' (CD_PRODUTO ' + esc(c.produtoDestino.CD_PRODUTO) + ').</div>';
-    }
-    box.innerHTML = html;
-    box.hidden = false;
-  }
-
-  async function transfBuscarProdutosOrigem(termo) {
-    var sel = document.getElementById('transfDonoOrigem');
-    var cdOrigem = sel ? parseInt(sel.value, 10) : NaN;
-    if (!Number.isFinite(cdOrigem)) return [];
-    var t = String(termo || '').trim();
-    if (!t || t.length < 2) return [];
-    var url = '/api/wms/produtos-dono?cdDono=' + cdOrigem +
-              '&somenteDono=1&fgactive=S&page=1&pageSize=25';
-    var temDigito = /\d/.test(t);
-    var temLetra = /[a-zA-Z]/.test(t);
-    if (temDigito) url += '&codigo=' + encodeURIComponent(t);
-    if (temLetra) url += '&nome=' + encodeURIComponent(t);
-    try {
-      var r = await api(url);
-      if (!r.ok) return [];
-      var data = await r.json();
-      return data.itens || data.rows || data || [];
-    } catch (_) { return []; }
-  }
-
-  function transfSetStatusDestino(msg, tipo) {
-    var el = document.getElementById('transfCodigoDestinoStatus');
-    if (!el) return;
-    el.textContent = msg || '';
-    el.style.color =
-      tipo === 'ok' ? 'var(--cor-sucesso, #15803d)' :
-      tipo === 'erro' ? 'var(--cor-erro, #b91c1c)' : '';
-  }
-
-  async function transfBuscarProdutosDestino(termo) {
-    var cdDestino = parseInt(document.getElementById('transfDonoDestino').value, 10);
-    if (!Number.isFinite(cdDestino)) return [];
-    var t = String(termo || '').trim();
-    if (!t || t.length < 2) return [];
-    var url = '/api/wms/produtos-dono?cdDono=' + cdDestino +
-              '&somenteDono=1&fgactive=S&page=1&pageSize=25';
-    if (/\d/.test(t)) url += '&codigo=' + encodeURIComponent(t);
-    if (/[a-zA-Z]/.test(t)) url += '&nome=' + encodeURIComponent(t);
-    try {
-      var r = await api(url);
-      if (!r.ok) return [];
-      var data = await r.json();
-      return data.itens || data.rows || data || [];
-    } catch (_) { return []; }
-  }
-
-  function transfAtualizarDatalistDestino(produtos) {
-    var dl = document.getElementById('transfCodigoDestinoSugestoes');
-    if (!dl) return;
-    dl.innerHTML = '';
-    (produtos || []).slice(0, 25).forEach(function (p) {
-      var opt = document.createElement('option');
-      opt.value = p.CODIGO || '';
-      opt.label = (p.NOME || '') + (p.UNIDADE ? ' (' + p.UNIDADE + ')' : '');
-      dl.appendChild(opt);
-    });
-  }
-
-  function transfAtualizarDatalist(produtos) {
-    var dl = document.getElementById('transfCodigoSugestoes');
-    if (!dl) return;
-    dl.innerHTML = '';
-    (produtos || []).slice(0, 25).forEach(function (p) {
-      var opt = document.createElement('option');
-      opt.value = p.CODIGO || '';
-      opt.label = (p.NOME || '') + (p.UNIDADE ? ' (' + p.UNIDADE + ')' : '');
-      dl.appendChild(opt);
-    });
-  }
-
-  function transfResetForm() {
-    /** Preenche os selects de dono usando o cache global de donos. */
-    var selO = document.getElementById('transfDonoOrigem');
-    var selD = document.getElementById('transfDonoDestino');
-    selO.innerHTML = '<option value="">— Selecione —</option>';
-    selD.innerHTML = '<option value="">— Selecione —</option>';
-    (donosCache || []).forEach(function (d) {
-      var label = esc(d.CD_DONO + ' — ' + (d.NOME || d.CODIGO || ''));
-      selO.insertAdjacentHTML('beforeend', '<option value="' + esc(d.CD_DONO) + '">' + label + '</option>');
-      selD.insertAdjacentHTML('beforeend', '<option value="' + esc(d.CD_DONO) + '">' + label + '</option>');
-    });
-    document.getElementById('transfCodigo').value = '';
-    document.getElementById('transfCodigoDestino').value = '';
-    document.getElementById('transfLote').value = '';
-    document.getElementById('transfValidade').value = '';
-    document.getElementById('transfQtd').value = '';
-    document.getElementById('transfMotivo').value = '';
-    transfSetStatus('');
-    transfSetStatusDestino('');
-    transfAtualizarDatalist([]);
-    transfAtualizarDatalistDestino([]);
-    transfRenderResumo(null);
-    transfPreviewCache = null;
-    document.getElementById('btnTransfConfirmar').disabled = true;
-  }
-
-  document.getElementById('btnAbrirTransferencia').addEventListener('click', function () {
-    transfResetForm();
-    var m = document.getElementById('modalTransferencia');
-    m.hidden = false;
-    m.classList.add('aberto');
-    setTimeout(function () { document.getElementById('transfDonoOrigem').focus(); }, 50);
-  });
-
-  document.getElementById('btnTransfCancelar').addEventListener('click', function () {
-    var m = document.getElementById('modalTransferencia');
-    m.classList.remove('aberto');
-    m.hidden = true;
-  });
-
-  /** Quando troca o dono de origem, limpa o código (porque o autocompletar
-   *  depende do dono). */
-  document.getElementById('transfDonoOrigem').addEventListener('change', function () {
-    document.getElementById('transfCodigo').value = '';
-    transfAtualizarDatalist([]);
-    transfSetStatus('');
-    transfPreviewCache = null;
-    transfRenderResumo(null);
-    document.getElementById('btnTransfConfirmar').disabled = true;
-  });
-
-  document.getElementById('transfDonoDestino').addEventListener('change', function () {
-    document.getElementById('transfCodigoDestino').value = '';
-    transfAtualizarDatalistDestino([]);
-    transfSetStatusDestino('');
-    transfPreviewCache = null;
-    transfRenderResumo(null);
-    document.getElementById('btnTransfConfirmar').disabled = true;
-  });
-
-  document.getElementById('transfCodigoDestino').addEventListener('input', function () {
-    var v = this.value;
-    if (transfBuscaTimer) clearTimeout(transfBuscaTimer);
-    transfPreviewCache = null;
-    transfRenderResumo(null);
-    document.getElementById('btnTransfConfirmar').disabled = true;
-    transfSetStatusDestino(v && v.length >= 2 ? 'Procurando…' : '');
-    transfBuscaTimer = setTimeout(async function () {
-      var lista = await transfBuscarProdutosDestino(v);
-      transfAtualizarDatalistDestino(lista);
-      if (!v) transfSetStatusDestino('');
-      else if (!lista.length) transfSetStatusDestino('Nenhum produto encontrado no destino.', 'erro');
-      else if (lista.length === 1) transfSetStatusDestino('✓ ' + (lista[0].CODIGO || '') + ' — ' + (lista[0].NOME || ''), 'ok');
-      else transfSetStatusDestino(lista.length + ' produtos encontrados no destino.', 'ok');
-    }, 250);
-  });
-
-  document.getElementById('transfCodigo').addEventListener('input', function () {
-    var v = this.value;
-    if (transfBuscaTimer) clearTimeout(transfBuscaTimer);
-    transfPreviewCache = null;
-    transfRenderResumo(null);
-    document.getElementById('btnTransfConfirmar').disabled = true;
-    transfSetStatus(v && v.length >= 2 ? 'Procurando…' : '');
-    transfBuscaTimer = setTimeout(async function () {
-      var lista = await transfBuscarProdutosOrigem(v);
-      transfAtualizarDatalist(lista);
-      if (!v) {
-        transfSetStatus('');
-      } else if (!lista.length) {
-        transfSetStatus('Nenhum produto encontrado no dono de origem.', 'erro');
-      } else if (lista.length === 1) {
-        transfSetStatus('✓ ' + (lista[0].CODIGO || '') + ' — ' + (lista[0].NOME || ''), 'ok');
-      } else {
-        transfSetStatus(lista.length + ' produtos encontrados.', 'ok');
-      }
-    }, 250);
-  });
-
-  /** Coleta o payload sem validar nada — service do backend faz as checagens. */
-  function transfColetarPayload() {
-    return {
-      cdDonoOrigem: parseInt(document.getElementById('transfDonoOrigem').value, 10),
-      cdDonoDestino: parseInt(document.getElementById('transfDonoDestino').value, 10),
-      codigoProduto: String(document.getElementById('transfCodigo').value || '').trim(),
-      codigoProdutoDestino: String(document.getElementById('transfCodigoDestino').value || '').trim() || null,
-      lote: String(document.getElementById('transfLote').value || '').trim() || null,
-      validade: String(document.getElementById('transfValidade').value || '').trim() || null,
-      qtd: Number(document.getElementById('transfQtd').value),
-      motivo: String(document.getElementById('transfMotivo').value || '').trim() || null,
-    };
-  }
-
-  document.getElementById('btnTransfPreview').addEventListener('click', async function () {
-    var btn = this;
-    var btnConfirm = document.getElementById('btnTransfConfirmar');
-    btnConfirm.disabled = true;
-    btn.disabled = true;
-    btn.classList.add('btn-acao-loading');
-    try {
-      var r = await api('/api/wms/transferencias/preview', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(transfColetarPayload()),
-      });
-      var data = await r.json().catch(function () { return {}; });
-      if (!r.ok) throw new Error(data.err || data.error || ('HTTP ' + r.status));
-      transfPreviewCache = data;
-      transfAplicarSugestaoValidade(data);
-      transfRenderResumo(data);
-      btnConfirm.disabled = !data.saldoOk; /* só destrava se há saldo */
-    } catch (e) {
-      transfRenderResumo(null);
-      showMessage(e.message || 'Erro na pré-validação.', 'error');
-    } finally {
-      btn.disabled = false;
-      btn.classList.remove('btn-acao-loading');
-    }
-  });
-
-  document.getElementById('btnTransfConfirmar').addEventListener('click', async function () {
-    if (!transfPreviewCache) {
-      showMessage('Clique em Pré-validar antes de confirmar.', 'error');
-      return;
-    }
-    var preview = transfPreviewCache;
-    /** Se precisa cadastrar no destino, pergunta explicitamente. */
-    if (preview.precisaCadastroDestino) {
-      var ok = window.confirm(
-        'O destino "' + preview.donoDestino.NOME + '" NÃO TEM este SKU cadastrado.\n\n' +
-        'Posso CRIAR o cadastro automaticamente, copiando:\n' +
-        '  Código: ' + preview.cadastroSugerido.CODIGO + '\n' +
-        '  Nome:   ' + preview.cadastroSugerido.NOME + '\n' +
-        '  Unid.:  ' + (preview.cadastroSugerido.UNIDADE || '—') + '\n\n' +
-        'Confirmar e efetivar a transferência?'
-      );
-      if (!ok) return;
-    }
-    var btn = this;
-    btn.disabled = true;
-    btn.classList.add('btn-acao-loading');
-    try {
-      var payload = transfColetarPayload();
-      payload.autoCadastrarDestino = !!preview.precisaCadastroDestino;
-      var r = await api('/api/wms/transferencias', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      var data = await r.json().catch(function () { return {}; });
-      if (!r.ok) throw new Error(data.err || data.error || ('HTTP ' + r.status));
-      var mTransf = document.getElementById('modalTransferencia');
-      mTransf.classList.remove('aberto');
-      mTransf.hidden = true;
-      showMessage(
-        'Transferência #' + data.CD_TRANSFERENCIA + ' efetivada · ' +
-        fmtQtd(data.QTD) + ' de ' + data.NM_DONO_ORIGEM + ' → ' + data.NM_DONO_DESTINO +
-        ' · Saldo origem: ' + fmtQtd(data.saldoOrigemDepois),
-        'success'
-      );
-    } catch (e) {
-      showMessage(e.message || 'Erro ao confirmar transferência.', 'error');
-    } finally {
-      btn.disabled = false;
-      btn.classList.remove('btn-acao-loading');
-    }
-  });
-
   document.getElementById('btnAddLinhaSalvar').addEventListener('click', async function () {
     if (!inventarioAtual) return;
     var codigo = String(document.getElementById('addCodigo').value || '').trim();
@@ -3232,7 +2922,7 @@
       var clsVenc =
         diasVenc != null && diasVenc <= 30 ? 'badge-venc-prox' : 'badge-venc-ok';
       html +=
-        '<tr>' +
+        '<tr data-cd-produto="' + esc(r.CD_PRODUTO || '') + '">' +
         '<td>' + idx + '</td>' +
         '<td>' + esc(r.CODIGO_PRODUTO) + '</td>' +
         '<td>' + esc(r.NM_PRODUTO || '') + '</td>' +
@@ -3252,6 +2942,7 @@
         '</tr>';
     });
     body.innerHTML = html;
+    pintarEnderecoInformativo('#cicloPreviewBody tr[data-cd-produto]', 'td:nth-child(3)');
   }
 
   async function previewCiclico() {

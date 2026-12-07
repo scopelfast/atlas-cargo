@@ -2,8 +2,11 @@
 
 const express = require('express');
 const ctrl = require('../controllers/wms-auditoria-saude.controller');
+const { towerAuthAndTenant } = require('../middleware/tower-auth-chain.middleware');
 
 const router = express.Router();
+
+router.use(towerAuthAndTenant);
 
 /** Auditoria de saúde do estoque (varredura de todo o tenant).
  *

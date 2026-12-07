@@ -5,6 +5,7 @@ const router = express.Router();
 const { poolPromise, getFirstNumericValue } = require('../config/db');
 const { towerAuthAndTenant } = require('../middleware/tower-auth-chain.middleware');
 const { tenantIdForRequest } = require('../utils/tenant-context');
+const { invalidateCache } = require('../middleware/cache.middleware');
 
 router.use(towerAuthAndTenant);
 
@@ -23,7 +24,7 @@ router.get('/classes-frota', async (req, res) => {
     const { codigo, descricao, situacao } = req.query;
     const params = [tenantId];
     let next = 2;
-    let where = `("TENANT_ID" = $1 OR "TENANT_ID" = 'default')`;
+    let where = `("TENANT_ID" = $1 OR "TENANT_ID" = 'default' OR "TENANT_ID" IS NULL)`;
     if (codigo) {
       const n = parseInt(codigo, 10);
       if (!isNaN(n) && n > 0) {
@@ -170,6 +171,7 @@ router.post('/classes-frota', async (req, res) => {
         await doInsert(novoId);
       } else throw e;
     }
+    invalidateCache('classes-frota');
     res.status(201).json({ success: true, message: 'Classe de frota cadastrada com sucesso!' });
   } catch (err) {
     console.error('Erro ao inserir classe:', err);
@@ -219,6 +221,7 @@ router.put('/classes-frota/:id', async (req, res) => {
       return res.status(404).json({ error: 'Classe de frota não encontrada ou não pode ser alterada (catálogo compartilhado).' });
     }
 
+    invalidateCache('classes-frota');
     res.json({ success: true, message: 'Classe atualizada com sucesso!' });
   } catch (err) {
     console.error('Erro ao atualizar classe:', err);
@@ -275,6 +278,7 @@ router.delete('/classes-frota/:id', async (req, res) => {
       return res.status(404).json({ error: 'Classe não encontrada.' });
     }
 
+    invalidateCache('classes-frota');
     res.json({ success: true, message: mensagem, newStatus: novaSituacao === 'A' ? 'S' : 'N' });
   } catch (err) {
     console.error('Erro ao alterar status da classe:', err);

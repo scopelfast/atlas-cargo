@@ -389,12 +389,27 @@
   };
 
   /**
-   * Marcadores + popups unificados (Gerenciar Roteiros e Gerenciar Viagens).
-   * Número grande no marcador; 1|13 circular; 2|3 no mesmo GPS; X do popup estilizado.
+   * Marcadores iguais à legenda: origem/destino com bandeira, passagem com pin, parada com pausa.
+   * A linha da rota usa a mesma cor do traço da legenda.
    */
   window.AtlasRoteiroMapMarkers = (function () {
-    const CORES = { O: '#2ecc71', D: '#e74c3c', P: '#3498db', R: '#f39c12' };
     const TIPOS = { O: 'Origem', D: 'Destino', P: 'Passagem', R: 'Parada' };
+    const GLYPH = { O: '🏁', D: '🏁', P: '📍', R: '⏸' };
+
+    function corAcento() {
+      try {
+        const v = getComputedStyle(document.documentElement).getPropertyValue('--ac-accent').trim();
+        if (v) return v;
+      } catch (e) { /* ignore */ }
+      return '#506d48';
+    }
+
+    function corDoTipo(tipo) {
+      if (tipo === 'O') return '#2ecc71';
+      if (tipo === 'D') return '#e74c3c';
+      if (tipo === 'R') return '#f39c12';
+      return corAcento();
+    }
     // closeButton: false — o × nativo do Leaflet fica torto; usamos botão próprio no header
     const POPUP_OPTS = { className: 'atlas-map-popup-wrap', maxWidth: 340, minWidth: 220, closeButton: false };
 
@@ -552,39 +567,35 @@
       return `${Number(lat).toFixed(5)},${Number(lon).toFixed(5)}`;
     }
 
-    function htmlSimples(nSeq, cor, tamanho, borda, titleText) {
-      const fs = nSeq >= 10 ? 13 : 15;
-      const t = esc(titleText || `#${nSeq}`);
+    function htmlMarcador(tipo, tamanho, titleText) {
+      const cor = corDoTipo(tipo);
+      const glyph = GLYPH[tipo] || '•';
+      const fs = Math.round(tamanho * 0.55);
+      const t = esc(titleText || TIPOS[tipo] || 'Ponto');
       return `<div title="${t}" style="
         background:${cor};width:${tamanho}px;height:${tamanho}px;border-radius:50%;
-        border:${borda};box-shadow:0 2px 10px rgba(0,0,0,.45);display:flex;align-items:center;
-        justify-content:center;font-size:${fs}px;font-weight:800;color:#fff;
-        font-family:system-ui,Segoe UI,sans-serif;line-height:1;letter-spacing:-0.5px;
-        text-shadow:0 1px 2px rgba(0,0,0,.35);">${nSeq}</div>`;
+        border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;
+        justify-content:center;font-size:${fs}px;line-height:1;">${glyph}</div>`;
     }
 
-    function htmlCircular(nOrig, nDest) {
-      return `<div title="Origem #${nOrig} ↔ Destino #${nDest} (mesmo local)" style="
-        display:flex;width:52px;height:34px;border-radius:17px;overflow:hidden;
-        border:3px solid #0f172a;box-shadow:0 2px 12px rgba(0,0,0,.5);
-        font-family:system-ui,Segoe UI,sans-serif;font-weight:800;color:#fff;line-height:1;
-        text-shadow:0 1px 2px rgba(0,0,0,.35);">
-        <div style="flex:1;background:#2ecc71;display:flex;align-items:center;justify-content:center;font-size:14px;">${nOrig}</div>
-        <div style="width:1px;background:#0f172a;"></div>
-        <div style="flex:1;background:#e74c3c;display:flex;align-items:center;justify-content:center;font-size:14px;">${nDest}</div>
+    function htmlCircular() {
+      return `<div title="Origem e destino no mesmo local" style="
+        display:flex;width:44px;height:28px;border-radius:14px;overflow:hidden;
+        border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);">
+        <div style="flex:1;background:#2ecc71;display:flex;align-items:center;justify-content:center;font-size:13px;">🏁</div>
+        <div style="width:1px;background:#fff;"></div>
+        <div style="flex:1;background:#e74c3c;display:flex;align-items:center;justify-content:center;font-size:13px;">🏁</div>
       </div>`;
     }
 
-    function htmlGrupo(nums, cor) {
-      const label = nums.join('|');
-      const w = Math.max(36, 14 + nums.length * 16);
-      const fs = label.length > 4 ? 11 : 13;
-      return `<div title="Paradas #${nums.join(', #')} no mesmo local" style="
-        background:${cor};min-width:${w}px;height:32px;padding:0 8px;border-radius:16px;
-        border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.45);display:flex;align-items:center;
-        justify-content:center;font-size:${fs}px;font-weight:800;color:#fff;
-        font-family:system-ui,Segoe UI,sans-serif;line-height:1;letter-spacing:.5px;
-        text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">${label}</div>`;
+    function htmlGrupo(tipo, qtd) {
+      const cor = corDoTipo(tipo);
+      const glyph = GLYPH[tipo] || '•';
+      const nome = TIPOS[tipo] || 'Ponto';
+      return `<div title="${qtd} ${nome} no mesmo local" style="
+        background:${cor};width:36px;height:36px;border-radius:50%;
+        border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);display:flex;align-items:center;
+        justify-content:center;font-size:18px;line-height:1;">${glyph}</div>`;
     }
 
     /**
@@ -659,7 +670,7 @@
         const m = L.marker([orig.lat, orig.lon], {
           icon: L.divIcon({
             className: 'custom-marker roteiro-marker-seq roteiro-marker-circular',
-            html: htmlCircular(orig.nSeq, dest.nSeq),
+            html: htmlCircular(),
             iconSize: [52, 34],
             iconAnchor: [26, 17],
           }),
@@ -684,14 +695,13 @@
 
         if (filtrados.length > 1) {
           const nums = filtrados.map((sp) => sp.nSeq);
-          const cor = CORES[filtrados[0].tipoLocal] || '#3498db';
-          const w = Math.max(36, 14 + nums.length * 16);
+          const cor = corDoTipo(filtrados[0].tipoLocal);
           const m = L.marker([filtrados[0].lat, filtrados[0].lon], {
             icon: L.divIcon({
               className: 'custom-marker roteiro-marker-seq roteiro-marker-grupo',
-              html: htmlGrupo(nums, cor),
-              iconSize: [w, 32],
-              iconAnchor: [w / 2, 16],
+              html: htmlGrupo(filtrados[0].tipoLocal, filtrados.length),
+              iconSize: [36, 36],
+              iconAnchor: [18, 18],
             }),
             zIndexOffset: 500 + nums[0],
           }).addTo(mapaOuGrupo);
@@ -708,14 +718,13 @@
         }
 
         const sp = filtrados[0];
-        const cor = CORES[sp.tipoLocal] || '#95a5a6';
+        const cor = corDoTipo(sp.tipoLocal);
         const desc = TIPOS[sp.tipoLocal] || sp.tipoLocal || 'Não definido';
-        const tam = sp.tipoLocal === 'O' || sp.tipoLocal === 'D' ? 36 : 32;
-        const borda = sp.tipoLocal === 'O' || sp.tipoLocal === 'D' ? '3px solid #0f172a' : '3px solid #fff';
+        const tam = 32;
         const m = L.marker([sp.lat, sp.lon], {
           icon: L.divIcon({
             className: 'custom-marker roteiro-marker-seq',
-            html: htmlSimples(sp.nSeq, cor, tam, borda, `#${sp.nSeq} · ${desc}`),
+            html: htmlMarcador(sp.tipoLocal, tam, desc),
             iconSize: [tam, tam],
             iconAnchor: [tam / 2, tam / 2],
           }),
@@ -739,7 +748,7 @@
       return { markers, latlngs };
     }
 
-    return { ensureStyles, addPontosMarkers };
+    return { ensureStyles, addPontosMarkers, corRota: corAcento, corDoTipo };
   })();
 
   console.log('✅ [MapHelper] Sistema de mapas simplificado carregado!');

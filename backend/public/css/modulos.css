@@ -435,9 +435,8 @@ h3.form-subtitulo-painel > i.bx,
  * que cria um stacking context próprio + `backdrop-filter: none` para
  * neutralizar qualquer filtro "vazado" do modal por trás (bug conhecido do
  * Chromium quando o backdrop-filter de um irmão fixed afeta a pintura do
- * elemento posterior). `will-change: transform` força o navegador a usar
- * uma camada GPU separada, deixando a renderização do toast totalmente
- * independente do conteúdo abaixo. */
+ * elemento posterior). O cartão é claro nos dois temas; color-scheme: light
+ * impede o modo escuro da página de pintar o texto de branco. */
 .toast-message {
     position: fixed;
     top: 20px;
@@ -448,7 +447,9 @@ h3.form-subtitulo-painel > i.bx,
     filter: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    will-change: transform, opacity;
+    /* Cartão claro: sem isso o color-scheme escuro da página pinta o texto de branco. */
+    color-scheme: light;
+    forced-color-adjust: none;
     min-width: 400px;
     max-width: 90%;
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
@@ -476,7 +477,8 @@ h3.form-subtitulo-painel > i.bx,
 .toast-error {
     background: #fff !important;
     border-left: 5px solid #e74c3c;
-    color: #721c24;
+    color: #721c24 !important;
+    -webkit-text-fill-color: #721c24 !important;
 }
 
 .toast-error .toast-content i:first-child {
@@ -496,7 +498,8 @@ h3.form-subtitulo-painel > i.bx,
 .toast-success {
     background: #fff !important;
     border-left: 5px solid #2ecc71;
-    color: #155724;
+    color: #155724 !important;
+    -webkit-text-fill-color: #155724 !important;
 }
 
 .toast-success .toast-content i:first-child {
@@ -516,7 +519,8 @@ h3.form-subtitulo-painel > i.bx,
 .toast-warning {
     background: #fff !important;
     border-left: 5px solid #f59e0b;
-    color: #78350f;
+    color: #78350f !important;
+    -webkit-text-fill-color: #78350f !important;
 }
 
 .toast-warning .toast-content i:first-child {
@@ -535,6 +539,8 @@ h3.form-subtitulo-painel > i.bx,
 
 .toast-content span {
     flex: 1;
+    color: inherit !important;
+    -webkit-text-fill-color: currentColor !important;
 }
 
 .toast-close {
@@ -1755,4 +1761,41 @@ html[data-theme='dark'] .modal.modal--confirm #confirmModalInput:focus {
 .cadastro-geral-container #tab-anexos-motorista .torre-hint-sem-comprovante {
     margin-top: 12px;
     margin-bottom: 0;
+}
+
+/* Escolha de arquivo no padrão dos botões do módulo (esconde o botão nativo do navegador). */
+.wms-file-linha {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-height: 46px;
+}
+.wms-file-nativo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+.wms-file-linha .btn-filtro {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    cursor: pointer;
+}
+.wms-file-nome {
+    font-size: 14px;
+    line-height: 1.3;
+    color: var(--dc-muted, #64748b);
+}
+html[data-theme='dark'] .wms-file-nome,
+body[data-theme='dark'] .wms-file-nome {
+    color: #94a3b8;
 }

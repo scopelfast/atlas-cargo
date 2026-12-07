@@ -8,12 +8,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/modulos.css" />
+  <link rel="stylesheet" href="/css/wms-como-usar.css?v=20261203b" />
   <link rel="stylesheet" href="/css/dark-mode.css" />
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
   <style>
     .wms-sep-container { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; }
-    .wms-sep-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
+    .wms-sep-header { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
     .wms-sep-header h2 { margin: 0; color: var(--ac-primary, #0d2137); font-size: 28px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .wms-sep-header p { margin: 8px 0 0; color: #64748b; font-size: 14px; line-height: 1.5; max-width: 52rem; }
     .wms-sep-container .tabs.tabs-com-icones { display: flex; flex-wrap: wrap; margin-bottom: 25px; border-bottom: 2px solid var(--light-gray, #e2e8f0); gap: 0; }
     .wms-sep-container .tabs.tabs-com-icones .tab-btn {
       display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border: none; background: transparent; color: #94a3b8; font-weight: 600; font-size: 15px; cursor: pointer;
@@ -103,9 +105,37 @@
     .wms-sep-table th { background: #f8fafc; font-weight: 600; color: #334155; }
     .wms-sep-table tr:last-child td { border-bottom: none; }
     tr.opl-pick-hidden { display: none !important; }
+    .wms-coletor-painel { margin: 0 0 12px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: transparent; }
+    .wms-coletor-painel label { font-weight: 600; }
+    .wms-coletor-msg { margin: 8px 0 0; font-size: 13px; min-height: 1.2em; }
+    .wms-coletor-msg.ok { color: #047857; }
+    .wms-coletor-msg.erro { color: #b91c1c; }
+    .wms-fefo-aviso { margin-top: 8px; font-size: 13px; line-height: 1.45; }
+    .wms-coletor-confirma { margin-top: 8px; display: grid; grid-template-columns: 7.5rem 1fr; gap: 2px 12px; font-size: 13px; }
+    .wms-coletor-confirma[hidden] { display: none !important; }
+    .wms-coletor-confirma span { color: #64748b; }
+    .wms-coletor-confirma strong { font-weight: 600; }
+    .wms-fefo-tabela { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+    .wms-fefo-tabela th, .wms-fefo-tabela td { border-bottom: 1px solid #e2e8f0; padding: 4px 6px; text-align: left; }
+    #oplItensTable tr.wms-coletor-alvo { outline: 2px solid #059669; outline-offset: -2px; }
+    html[data-theme='dark'] .wms-sep-container .wms-coletor-painel { background: #0f172a !important; border-color: #334155 !important; color: #e2e8f0; }
+    html[data-theme='dark'] .wms-sep-container .wms-coletor-painel label,
+    html[data-theme='dark'] .wms-sep-container .wms-coletor-painel .hint { color: #94a3b8; }
+    html[data-theme='dark'] .wms-sep-container .wms-coletor-painel .form-control { background: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    html[data-theme='dark'] .wms-sep-container .wms-coletor-msg.ok { color: #6ee7b7; }
+    html[data-theme='dark'] .wms-sep-container .wms-coletor-msg.erro { color: #fca5a5; }
+    html[data-theme='dark'] .wms-sep-container .wms-fefo-aviso { color: #e2e8f0; }
+    html[data-theme='dark'] .wms-sep-container #oplColetorConfirma { background: transparent; color: #e2e8f0; }
+    html[data-theme='dark'] .wms-sep-container #oplColetorConfirma span { color: #94a3b8 !important; }
+    html[data-theme='dark'] .wms-sep-container #oplColetorConfirma strong { color: #e2e8f0 !important; }
+    html[data-theme='dark'] .wms-sep-container .wms-fefo-tabela,
+    html[data-theme='dark'] .wms-sep-container .wms-fefo-tabela th,
+    html[data-theme='dark'] .wms-sep-container .wms-fefo-tabela td { background: #0f172a !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    html[data-theme='dark'] #oplItensTable tr.wms-coletor-alvo { outline-color: #34d399; }
     .wms-sep-table input.pick-qtd { width: 100px; padding: 8px; border-radius: 8px; border: 1px solid #cbd5e1; text-align: right; font-variant-numeric: tabular-nums; }
     html[data-theme='dark'] .wms-sep-header { border-bottom-color: #334155; }
     html[data-theme='dark'] .wms-sep-header h2 { color: #e2e8f0; }
+    html[data-theme='dark'] .wms-sep-header p { color: #94a3b8; }
     html[data-theme='dark'] .wms-sep-container .tabs.tabs-com-icones { border-bottom-color: #334155; }
     html[data-theme='dark'] .wms-sep-container .tabs.tabs-com-icones .tab-btn { color: #94a3b8; }
     html[data-theme='dark'] .wms-sep-container .tabs.tabs-com-icones .tab-btn:hover { color: #cbd5e1; }
@@ -943,7 +973,7 @@
   <div class="wms-sep-container">
     <div class="wms-sep-header">
       <h2><i class="bx bx-list-ul"></i> Separação (OPL)</h2>
-      <button type="button" class="btn-filtro btn-filtro-limpar" id="btnVoltarHub"><i class="bx bx-arrow-back"></i> Estoque</button>
+      <p>Monta a ordem de separação e registra o que foi separado para a carga.</p>
     </div>
 
     <div class="tabs tabs-com-icones">
@@ -951,6 +981,7 @@
       <button type="button" class="tab-btn" data-tab="programacao"><i class="bx bx-truck"></i> Programação</button>
       <button type="button" class="tab-btn" data-tab="import"><i class="bx bx-grid-alt"></i> Grid</button>
       <button type="button" class="tab-btn" data-tab="detalhe" id="tabBtnDetalhe" style="display: none;"><i class="bx bx-edit"></i> Dados</button>
+      <button type="button" class="tab-btn" data-tab="comousar"><i class="bx bx-book-open"></i> Como usar</button>
     </div>
 
     <div class="tab-content active" id="tab-grid">
@@ -986,7 +1017,6 @@
           <div class="filtros-actions" style="margin-bottom: 14px">
             <button type="button" id="btnLimparFiltrosOpl" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Limpar</button>
             <button type="submit" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Filtrar</button>
-            <button type="button" id="btnAtualizarLista" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-refresh"></i> Atualizar</button>
             <button type="button" id="btnIrProgramacaoGrade" class="btn-filtro btn-filtro-novo" title="Estimar peso e veículo pelos espelhos filtrados (antes da NF-e)"><i class="bx bx-truck"></i> Programação antecipada</button>
             <button type="button" id="btnValidarPedidosEntre" class="btn-filtro btn-filtro-aplicar" title="Compara pedido, destino e volume entre os espelhos marcados (mín. 2)"><i class="bx bx-git-compare"></i> Validar entre selecionados</button>
             <button type="button" id="btnValidarPedidosHist" class="btn-filtro btn-filtro-limpar" title="Verifica se os pedidos dos espelhos marcados já existem em outro arquivo do histórico"><i class="bx bx-shield-quarter"></i> Validar × histórico</button>
@@ -1083,7 +1113,11 @@
             </div>
             <div>
               <label for="opl_arquivo">Arquivo *</label>
-              <input type="file" id="opl_arquivo" name="arquivo" accept=".txt,text/plain" class="form-control" required />
+              <div class="wms-file-linha">
+                <input type="file" id="opl_arquivo" name="arquivo" accept=".txt,text/plain" class="wms-file-nativo" required />
+                <label class="btn-filtro btn-filtro-limpar" for="opl_arquivo"><i class="bx bx-folder-open"></i> Escolher arquivo</label>
+                <span class="wms-file-nome" data-wms-file-nome="opl_arquivo">Nenhum arquivo escolhido</span>
+              </div>
             </div>
           </div>
           <div class="filtros-actions">
@@ -1369,6 +1403,19 @@
 
           <section class="opl-det-panel-pick">
             <h4><i class="bx bx-list-check"></i> Itens do espelho</h4>
+            <div id="painelColetorPicking" class="wms-coletor-painel">
+              <label for="oplColetorCodigo">Leitura do coletor (opcional)</label>
+              <input type="text" id="oplColetorCodigo" class="form-control" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Código de barras ou código do produto" />
+              <p id="oplColetorMsg" class="wms-coletor-msg" role="status" aria-live="polite"></p>
+              <div id="oplColetorConfirma" class="wms-coletor-confirma" hidden>
+                <span>Descrição</span><strong data-k="descricao"></strong>
+                <span>SKU</span><strong data-k="sku"></strong>
+                <span>Unidade</span><strong data-k="unidade"></strong>
+                <span>Disponível</span><strong data-k="qtd"></strong>
+              </div>
+              <div id="oplFefoSugestao" class="wms-fefo-aviso" hidden></div>
+              <p class="hint" style="margin:6px 0 0;font-size:12px;color:#64748b;">Enter confirma a leitura. Tab segue para o próximo campo. Leitura repetida imediata é ignorada. A leitura só localiza o item e mostra a sugestão FEFO. Não altera a quantidade coletada e não grava o picking.</p>
+            </div>
             <div class="opl-det-pick-toolbar">
               <div class="opl-pick-filter-pair">
                 <div>
@@ -1422,6 +1469,30 @@
             </div>
           </section>
         </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-comousar">
+      <div class="filtros-box wms-como-usar">
+        <h3>Para que serve</h3>
+        <p>Importa o espelho OPL do dono certo, imprime a lista de separação e grava o que foi coletado. Salvar o picking prepara a reserva que a expedição exige.</p>
+        <h3>O que o operador faz</h3>
+        <ol>
+          <li>No Grid, escolha o dono e importe o arquivo <strong>.txt</strong>. O espelho de um dono não entra no cadastro de outro.</li>
+          <li>Em Filtros, abra o espelho. Confira a cobertura: demanda contra saldo de NF encerrada, já descontando reserva de outros espelhos.</li>
+          <li>Imprima o seco para o picking antecipado. Frio e congelado, na prática, se separam na expedição, com a NF da carga.</li>
+          <li>Informe a quantidade coletada. Em branco, a tela trata como igual ao pedido. Use <strong>Substituir item</strong>, <strong>Marcar 0</strong> ou <strong>Cancelar (cliente)</strong> quando for o caso.</li>
+          <li><strong>Salvar picking</strong>. Se faltar reserva, use <strong>Aplicar reservas de estoque</strong>. Sem saldo, só a liberação do supervisor segue.</li>
+          <li>A aba Programação estima peso e veículo pela entrega. Não espera a NF nem a carga montada.</li>
+        </ol>
+        <h3>O que esta tela não faz</h3>
+        <ul>
+          <li>Não confirma a saída do caminhão. Isso é Expedição.</li>
+          <li>Não importa XML de NF. Entrada é Recebimento. Saída faturada é Cargas.</li>
+          <li>Excluir o espelho só vale com picking ainda pendente.</li>
+          <li>Reabrir picking pede autorizador. Sem isso, a coleta encerrada não se edita.</li>
+          <li>O texto longo está no <a href="/modulos/estoque/manual-operacional-wms.html#separacao" target="_blank" rel="noopener">manual operacional</a>.</li>
+        </ul>
       </div>
     </div>
   </div>
@@ -1499,8 +1570,10 @@
 
   <div id="message" class="message" style="display: none;"></div>
 
+  <script src="/js/wms-coletor-leitura.js?v=20261203-fase3-fefo"></script>
+  <script src="/js/wms-file-escolher.js?v=20261203"></script>
   <script src="/js/cache-buster.js?v=202605211400"></script>
   <script src="/js/utils.js?v=202605201030"></script>
-  <script src="js/script.js?v=202609151400"></script>
+  <script src="js/script.js?v=20261203-dono"></script>
 </body>
 </html>

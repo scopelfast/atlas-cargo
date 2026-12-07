@@ -3,6 +3,7 @@
 const { pool } = require('../config/db');
 const { getSgUser } = require('../utils/audit');
 const { tenantIdForRequest } = require('../utils/tenant-context');
+const cargaCross = require('../services/wms-crossdock-carga.service');
 const {
   validarCargaProgramada,
   persistirValidacao,
@@ -429,6 +430,7 @@ async function detalharCarga(req, res) {
     }
     const permissaoLiberacaoDivergencia = await usuarioPodeLiberarDivergencia(sg, tid);
     const permissaoReabrirExpedicao = await usuarioPodeReabrirExpedicao(sg, tid);
+    const romaneiosCrossdock = await cargaCross.listarRomaneiosSaida(tid, cd);
     const rapido = String(req.query.rapido || '') === '1';
     let validacaoEstoque = null;
     let validacao = null;
@@ -440,6 +442,7 @@ async function detalharCarga(req, res) {
     res.json({
       carga: cargaRow,
       nfes: rN.rows,
+      romaneiosCrossdock,
       donosCarga,
       permissaoLiberacaoDivergencia,
       permissaoReabrirExpedicao,
@@ -929,6 +932,12 @@ async function confirmarSaida(req, res) {
     await client.query('COMMIT');
 
     try {
+      await cargaCross.marcarSaidaPorCargaProgramada(tid, cd);
+    } catch (eSaiu) {
+      console.error('[WMS expedicao] marca SAIU do crossdock:', eSaiu.message || eSaiu);
+    }
+
+    try {
       const sep = separarDivergenciasEConferencias(validacaoSaida.divergencias || []);
       await persistirValidacao(
         tid,
@@ -1243,6 +1252,11 @@ async function reabrirExpedicao(req, res) {
     }
 
     await client.query('COMMIT');
+    try {
+      await cargaCross.desfazerSaidaPorCargaProgramada(tid, cd);
+    } catch (eVolta) {
+      console.error('[WMS expedicao] desfaz SAIU do crossdock:', eVolta.message || eVolta);
+    }
     const avisosReserva = Array.isArray(reservasResult.avisos) ? reservasResult.avisos.filter(Boolean) : [];
     let mensagem =
       'Expedição reaberta. Informe o novo motorista e a placa, depois confirme a saída novamente.';

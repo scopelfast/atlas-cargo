@@ -42,7 +42,8 @@ const APPLICABLE_OPCOES = [
   { cod: 'C', col: 'FGCERTIFICADORA', label: 'Certificadora' },
   { cod: 'E', col: 'FGCLIENTE', label: 'Cliente' },
   { cod: 'U', col: 'FGUNIDADENEGOCIO', label: 'Unidade de Negócio' },
-  { cod: 'L', col: 'FGLICENCIADO', label: 'Empresa licenciada' }
+  { cod: 'L', col: 'FGLICENCIADO', label: 'Empresa licenciada' },
+  { cod: 'B', col: 'FGEMBARCADOR', label: 'Embarcador' }
 ];
 
 let colunaLicenciadoOk = false;
@@ -57,6 +58,18 @@ async function garantirColunaCliente(pool) {
   await pool.query('ALTER TABLE "CADASTROGERAL" ADD COLUMN IF NOT EXISTS "FGCLIENTE" CHAR(1) DEFAULT \'N\'');
   await pool.query(`UPDATE "CADASTROGERAL" SET "FGCLIENTE" = 'S' WHERE "FGTIPOCADASTRO" = 'E' AND COALESCE("FGCLIENTE", 'N') <> 'S'`);
   colunaClienteOk = true;
+}
+let colunaEmbarcadorOk = false;
+async function garantirColunaEmbarcador(pool) {
+  if (colunaEmbarcadorOk) return;
+  await pool.query('ALTER TABLE "CADASTROGERAL" ADD COLUMN IF NOT EXISTS "FGEMBARCADOR" CHAR(1) DEFAULT \'N\'');
+  colunaEmbarcadorOk = true;
+}
+async function gravarMarcaEmbarcador(pool, id, tid, marcar) {
+  await pool.query(
+    `UPDATE "CADASTROGERAL" SET "FGEMBARCADOR" = $3 WHERE "CDCADASTRO" = $1::numeric AND "TENANT_ID" = $2`,
+    [id, tid, marcar ? 'S' : 'N']
+  );
 }
 const APPLICABLE_COL_MAP = Object.fromEntries(APPLICABLE_OPCOES.map(a => [a.cod, a.col]));
 
@@ -461,6 +474,7 @@ const cadastroController = {
       const pool = await poolPromise;
       await garantirColunaLicenciado(pool);
       await garantirColunaCliente(pool);
+      await garantirColunaEmbarcador(pool);
       const tid = tenantIdForRequest(req);
       const tenantDefault = getDefaultTenantId();
       await bolsao.garantirTabela(pool);
@@ -490,7 +504,7 @@ const cadastroController = {
           cg."FGACTIVE",
           cg."FGTIPOCADASTRO",
           cg."FGOPERADOR", cg."FGPROGRAMADOR", cg."FGMOTORISTA", cg."FGTRANSPORTADOR",
-          cg."FGAGENTE", cg."FGGRUPO", cg."FGCERTIFICADORA", cg."FGUNIDADENEGOCIO", cg."FGCLIENTE", cg."FGLICENCIADO",
+          cg."FGAGENTE", cg."FGGRUPO", cg."FGCERTIFICADORA", cg."FGUNIDADENEGOCIO", cg."FGCLIENTE", cg."FGEMBARCADOR", cg."FGLICENCIADO",
           cg."CDTRANSPORTADOR",
           cg."TIPO_TRANSPORTE_BR",
           t."RZSOCIAL" AS "TRANSPORTADOR_NOME",
@@ -515,6 +529,7 @@ const cadastroController = {
         cg."TENANT_ID" = $1
         OR (
           $1 <> $2
+          AND $1 <> 'demo'
           AND cg."TENANT_ID" = $2
           AND COALESCE(cg."FGMOTORISTA", 'N') = 'S'
         )
@@ -608,6 +623,7 @@ const cadastroController = {
           FGCERTIFICADORA: (cg.FGCERTIFICADORA || 'N') === 'S',
           FGUNIDADENEGOCIO: (cg.FGUNIDADENEGOCIO || 'N') === 'S',
           FGCLIENTE: (cg.FGCLIENTE || 'N') === 'S',
+        FGEMBARCADOR: (cg.FGEMBARCADOR || 'N') === 'S',
           FGLICENCIADO: (cg.FGLICENCIADO || 'N') === 'S',
           APLICAVEL_CODIGOS: aplicavel,
           CDTRANSPORTADOR: cg.CDTRANSPORTADOR || null,
@@ -720,7 +736,7 @@ const cadastroController = {
         ENDERECO, NRENDERECO, COMPLEND, BAIRRO, NRCELULAR, ENDEMAIL,
         LATITUDE, LONGITUDE, FGTIPOCADASTRO, FGRASTREADO, CDTRANSPORTADOR,
         FGOPERADOR, FGPROGRAMADOR, FGMOTORISTA, FGTRANSPORTADOR: FGTRANSP,
-        FGAGENTE, FGGRUPO, FGCERTIFICADORA, FGUNIDADENEGOCIO, FGCLIENTE, FGLICENCIADO,
+        FGAGENTE, FGGRUPO, FGCERTIFICADORA, FGUNIDADENEGOCIO, FGCLIENTE, FGEMBARCADOR, FGLICENCIADO,
         PAIS
       } = req.body;
 
@@ -734,6 +750,7 @@ const cadastroController = {
         FGCERTIFICADORA: FGCERTIFICADORA === true || FGCERTIFICADORA === 'S',
         FGUNIDADENEGOCIO: FGUNIDADENEGOCIO === true || FGUNIDADENEGOCIO === 'S',
         FGCLIENTE: FGCLIENTE === true || FGCLIENTE === 'S',
+        FGEMBARCADOR: FGEMBARCADOR === true || FGEMBARCADOR === 'S',
         FGLICENCIADO: FGLICENCIADO === true || FGLICENCIADO === 'S'
       };
       const algumAplicavel = Object.values(flags).some(v => v === true);
@@ -764,6 +781,7 @@ const cadastroController = {
       const pool = await poolPromise;
       await garantirColunaLicenciado(pool);
       await garantirColunaCliente(pool);
+      await garantirColunaEmbarcador(pool);
       const tid = tenantIdForRequest(req);
       const checkDup = await pool.query(
         'SELECT "CDCADASTRO" FROM "CADASTROGERAL" WHERE "CGCCPF" = $1 AND "TENANT_ID" = $2',
@@ -809,6 +827,7 @@ const cadastroController = {
           tid
         ]
       );
+      await gravarMarcaEmbarcador(pool, novoId, tid, flags.FGEMBARCADOR);
 
       // Não inserir classes de frota ao criar: novo cadastro começa com nenhuma classe selecionada.
       // O usuário escolhe na aba "Classes Frota" após salvar.
@@ -843,7 +862,7 @@ const cadastroController = {
         ENDERECO, NRENDERECO, COMPLEND, BAIRRO, NRCELULAR, ENDEMAIL,
         LATITUDE, LONGITUDE, FGACTIVE, FGTIPOCADASTRO, FGRASTREADO, CDTRANSPORTADOR,
         FGOPERADOR, FGPROGRAMADOR, FGMOTORISTA, FGTRANSPORTADOR: FGTRANSP,
-        FGAGENTE, FGGRUPO, FGCERTIFICADORA, FGUNIDADENEGOCIO, FGCLIENTE, FGLICENCIADO,
+        FGAGENTE, FGGRUPO, FGCERTIFICADORA, FGUNIDADENEGOCIO, FGCLIENTE, FGEMBARCADOR, FGLICENCIADO,
         PAIS,
         STATUSAPROVACAO, PAIS_DESTINO_PREF, SIGLA_ESTADO_DESTINO_PREF, CIDADE_DESTINO_PREF,
         PAIS_EMBARQUE_PREF, SIGLA_ESTADO_EMBARQUE_PREF, REGIAO_EMBARQUE_PREF, CIDADE_EMBARQUE_PREF
@@ -859,6 +878,7 @@ const cadastroController = {
         FGCERTIFICADORA: FGCERTIFICADORA === true || FGCERTIFICADORA === 'S',
         FGUNIDADENEGOCIO: FGUNIDADENEGOCIO === true || FGUNIDADENEGOCIO === 'S',
         FGCLIENTE: FGCLIENTE === true || FGCLIENTE === 'S',
+        FGEMBARCADOR: FGEMBARCADOR === true || FGEMBARCADOR === 'S',
         FGLICENCIADO: FGLICENCIADO === true || FGLICENCIADO === 'S'
       };
       const algumAplicavel = Object.values(flags).some(v => v === true);
@@ -891,6 +911,7 @@ const cadastroController = {
       const pool = await poolPromise;
       await garantirColunaLicenciado(pool);
       await garantirColunaCliente(pool);
+      await garantirColunaEmbarcador(pool);
       const tid = tenantIdForRequest(req);
       const idNumerico = parseFloat(id);
 
@@ -954,6 +975,7 @@ const cadastroController = {
       if ((updCg.rowCount ?? 0) === 0) {
         return res.status(404).json({ error: 'Cadastro não encontrado.' });
       }
+      await gravarMarcaEmbarcador(pool, idNumerico, tid, flags.FGEMBARCADOR);
 
       if (flags.FGMOTORISTA) {
         const statusAprov = (STATUSAPROVACAO && ['P', 'A', 'R'].includes(String(STATUSAPROVACAO).trim().toUpperCase()))
@@ -999,6 +1021,7 @@ const cadastroController = {
       const pool = await poolPromise;
       await garantirColunaLicenciado(pool);
       await garantirColunaCliente(pool);
+      await garantirColunaEmbarcador(pool);
       await bolsao.garantirTabela(pool);
       const tid = tenantIdForRequest(req);
       const tenantDefault = getDefaultTenantId();
@@ -1012,7 +1035,7 @@ const cadastroController = {
           cg."NRCELULAR", cg."ENDEMAIL", cg."LATITUDE", cg."LONGITUDE",
           cg."FGACTIVE", cg."FGTIPOCADASTRO", cg."FGRASTREADO", cg."CDTRANSPORTADOR",
           cg."FGOPERADOR", cg."FGPROGRAMADOR", cg."FGMOTORISTA", cg."FGTRANSPORTADOR",
-          cg."FGAGENTE", cg."FGGRUPO", cg."FGCERTIFICADORA", cg."FGUNIDADENEGOCIO", cg."FGCLIENTE", cg."FGLICENCIADO",
+          cg."FGAGENTE", cg."FGGRUPO", cg."FGCERTIFICADORA", cg."FGUNIDADENEGOCIO", cg."FGCLIENTE", cg."FGEMBARCADOR", cg."FGLICENCIADO",
           cg."TIPO_TRANSPORTE_BR",
           mc."STATUSAPROVACAO", mc."PAIS_DESTINO_PREF", mc."SIGLA_ESTADO_DESTINO_PREF", mc."CIDADE_DESTINO_PREF",
           mc."NRCNH", mc."CATEGORIACNH", mc."VALIDADECNH", mc."FOTOCNH",
@@ -1091,6 +1114,7 @@ const cadastroController = {
         FGCERTIFICADORA: (cg.FGCERTIFICADORA || 'N') === 'S',
         FGUNIDADENEGOCIO: (cg.FGUNIDADENEGOCIO || 'N') === 'S',
         FGCLIENTE: (cg.FGCLIENTE || 'N') === 'S',
+        FGEMBARCADOR: (cg.FGEMBARCADOR || 'N') === 'S',
         FGLICENCIADO: (cg.FGLICENCIADO || 'N') === 'S',
         TIPO_TRANSPORTE_BR: cg.TIPO_TRANSPORTE_BR || null,
         STATUSAPROVACAO: cg.STATUSAPROVACAO || 'P',
@@ -1993,7 +2017,7 @@ const cadastroController = {
   },
 
   /**
-   * Importação em massa (Excel modelo Mana: Planilha1).
+   * Importação em massa (Excel modelo Cliente 01: Planilha1).
    * multipart campo `file`; query preview=1 só valida e retorna prévia.
    */
   importEnderecosEntrega: async (req, res) => {

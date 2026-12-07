@@ -85,7 +85,7 @@ async function upsertDepara(client, cProd, interno) {
           SET "CODIGO_INTERNO"=$2, "FATOR_CONVERSAO"=1, "FGACTIVE"='S',
               "OBSERVACAO"=$3, "DH_MAINTENANCE"=CURRENT_TIMESTAMP, "SG_USER"=$4
         WHERE "CD_DEPARA"=$1`,
-      [ex.rows[0].CD_DEPARA, codigo, `Plasfort NF 27047 / OL Mana → ${codigo}`, SG]
+      [ex.rows[0].CD_DEPARA, codigo, `Fornecedor 02 NF 27047 / OL Cliente 01 → ${codigo}`, SG]
     );
     console.log('DE-PARA CORRIGIDO', cProd, ex.rows[0].CODIGO_INTERNO, '→', codigo);
     return;
@@ -94,7 +94,7 @@ async function upsertDepara(client, cProd, interno) {
     `INSERT INTO "WMS_DEPARA_PRODUTO"
        ("TENANT_ID","CD_DONO","CODIGO_EXTERNO","CODIGO_INTERNO","FATOR_CONVERSAO","OBSERVACAO","FGACTIVE","SG_USER")
      VALUES ($1,$2,$3,$4,1,$5,'S',$6)`,
-    [TENANT, CD_DONO, cProd, codigo, `Plasfort NF 27047 / OL Mana → ${codigo}`, SG]
+    [TENANT, CD_DONO, cProd, codigo, `Fornecedor 02 NF 27047 / OL Cliente 01 → ${codigo}`, SG]
   );
   console.log('DE-PARA CRIADO', cProd, '→', codigo);
 }

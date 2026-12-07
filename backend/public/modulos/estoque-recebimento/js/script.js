@@ -10,8 +10,9 @@
   var produtosDonoAtual = [];
   var produtosDonoTruncated = false;
   var lotesCrossdock = [];
-  /** UI crossdock em lote desligada até priorizar fluxo (estoque de terceiros + recebimento). */
-  var WMS_REC_CROSSDOCK_UI_ENABLED = false;
+  /** Painel do crossdock no recebimento. As regras de proteção ficam na API. */
+  var WMS_REC_CROSSDOCK_UI_ENABLED = true;
+  var crossdockOcupado = false;
 
   function t(k, fb) {
     if (typeof window.tWeb === 'function') {
@@ -569,8 +570,11 @@
 
   function applyProductMask(value, mask) {
     var m = String(mask || '').trim().toUpperCase();
-    if (!m) return String(value || '');
+    var raw = String(value || '').trim();
+    if (!m) return raw;
     var src = onlyAlphaNum(value);
+    if (!src) return raw;
+    if (/[A-Z]/.test(src) && !/[AX]/.test(m)) return raw;
     var out = '';
     var p = 0;
     for (var i = 0; i < m.length; i++) {
@@ -832,24 +836,82 @@
     return null;
   }
 
-  function atualizarPainelTrocarDono(doc) {
-    var box = document.getElementById('wmsRecTrocarDonoBox');
+  function definirAvisoTrocarDono(texto, erro) {
+    var aviso = document.getElementById('recTrocarDonoAviso');
+    if (!aviso) return;
+    aviso.textContent = texto || '';
+    aviso.classList.toggle('is-erro', !!erro && !!texto);
+  }
+
+  function selectTemValor(sel, valor) {
+    var v = String(valor);
+    for (var i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === v) return true;
+    }
+    return false;
+  }
+
+  /** Lista só donos diferentes do atual. O aviso fica neste painel (uma vez), sem toast. */
+  function preencherSelectTrocarDono(doc) {
     var sel = document.getElementById('recTrocarDonoSelect');
     var btn = document.getElementById('btnTrocarDonoReceb');
+    if (!sel || !doc) return;
+    var atual = parseInt(doc.CD_DONO, 10);
+    var manter = parseInt(sel.value, 10);
+    var sugerido = sugerirDonoPorCnpjDestinatario(doc);
+    sel.innerHTML = '';
+    var ph = document.createElement('option');
+    ph.value = '';
+    ph.textContent = '— Selecione —';
+    sel.appendChild(ph);
+    var qtdOutros = 0;
+    (donosEstoqueCache || []).forEach(function (d) {
+      var cd = parseInt(d.CD_DONO, 10);
+      if (!Number.isFinite(cd)) return;
+      if (Number.isFinite(atual) && cd === atual) return;
+      qtdOutros++;
+      var o = document.createElement('option');
+      o.value = String(cd);
+      var cod = d.CODIGO != null ? String(d.CODIGO).trim() : '';
+      var nome = d.NOME != null ? String(d.NOME).trim() : '';
+      var meio = [cod, nome].filter(Boolean).join(' ');
+      o.textContent = meio ? cd + ' — ' + meio : String(cd);
+      sel.appendChild(o);
+    });
+    var escolher = '';
+    if (Number.isFinite(manter) && manter !== atual && selectTemValor(sel, manter)) {
+      escolher = String(manter);
+    } else if (!Number.isFinite(manter) && Number.isFinite(sugerido) && sugerido !== atual && selectTemValor(sel, sugerido)) {
+      escolher = String(sugerido);
+    }
+    sel.value = escolher;
+    var novo = parseInt(sel.value, 10);
+    var pode = Number.isFinite(novo) && (!Number.isFinite(atual) || novo !== atual);
+    var encerrado = isDocEncerrado(doc);
+    if (btn) {
+      btn.disabled = encerrado || !pode;
+      btn.title = encerrado
+        ? 'NF encerrada. Reabra para corrigir o dono.'
+        : !qtdOutros
+          ? 'Não há outro dono cadastrado'
+          : !pode
+            ? 'Selecione um dono diferente do atual'
+            : 'Altera o dono e reaponta os produtos da conferência';
+    }
+    if (!qtdOutros) {
+      definirAvisoTrocarDono('Não há outro dono cadastrado para corrigir esta NF.', false);
+    } else {
+      definirAvisoTrocarDono('', false);
+    }
+  }
+
+  function atualizarPainelTrocarDono(doc) {
+    var box = document.getElementById('wmsRecTrocarDonoBox');
     if (!box || !doc) return;
     var encerrado = isDocEncerrado(doc);
     var temDono = doc.CD_DONO != null && String(doc.CD_DONO).trim() !== '';
     box.style.display = encerrado || !temDono ? 'none' : 'block';
-    if (sel && !encerrado) {
-      var atual = parseInt(doc.CD_DONO, 10);
-      var sugerido = sugerirDonoPorCnpjDestinatario(doc);
-      if (Number.isFinite(sugerido) && sugerido !== atual) {
-        sel.value = String(sugerido);
-      } else if (sel.value && parseInt(sel.value, 10) === atual) {
-        sel.value = '';
-      }
-    }
-    if (btn) btn.disabled = !!encerrado;
+    if (!encerrado) preencherSelectTrocarDono(doc);
   }
 
   function executarTrocarDonoReceb(force) {
@@ -857,14 +919,15 @@
     var sel = document.getElementById('recTrocarDonoSelect');
     var novo = sel ? parseInt(sel.value, 10) : NaN;
     if (!Number.isFinite(novo)) {
-      showMessage('Selecione o dono do estoque correto.', 'error');
+      definirAvisoTrocarDono('Selecione o dono do estoque correto.', true);
       return Promise.resolve();
     }
     var atual = parseInt(detalheDocAtual.CD_DONO, 10);
     if (Number.isFinite(atual) && atual === novo) {
-      showMessage('Selecione um dono diferente do atual.', 'error');
+      definirAvisoTrocarDono('Selecione um dono diferente do atual.', true);
       return Promise.resolve();
     }
+    definirAvisoTrocarDono('');
     var rotuloNovo = '';
     var found = donosEstoqueCache.find(function (d) {
       return parseInt(d.CD_DONO, 10) === novo;
@@ -1007,6 +1070,8 @@
     if (btnSalvar) btnSalvar.disabled = encerrado;
     if (btnEncerrar) btnEncerrar.style.display = encerrado ? 'none' : '';
     if (btnReabrir) btnReabrir.style.display = encerrado ? '' : 'none';
+    var btnAcond = document.getElementById('btnAcondicionarRecebimento');
+    if (btnAcond) btnAcond.style.display = encerrado ? '' : 'none';
     if (nomeConf) nomeConf.disabled = encerrado;
     if (dtRec) dtRec.disabled = encerrado;
     atualizarPainelTrocarDono(doc);
@@ -1346,8 +1411,120 @@
     );
   }
 
+  function exibirPainelCrossdock() {
+    var painel = document.getElementById('painelCrossdock');
+    if (!painel) return;
+    painel.style.display = '';
+    painel.removeAttribute('aria-hidden');
+  }
+
+  function yieldPaint() {
+    return new Promise(function (r) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(r);
+      });
+    });
+  }
+
+  function loteCrossdockSelecionado() {
+    var sel = document.getElementById('crossdock_lote_select');
+    var id = sel ? parseInt(sel.value, 10) : NaN;
+    if (!Number.isFinite(id)) return null;
+    for (var i = 0; i < lotesCrossdock.length; i++) {
+      if (parseInt(lotesCrossdock[i].CD_LOTE, 10) === id) return lotesCrossdock[i];
+    }
+    return null;
+  }
+
+  function faseBloqueiaDesvinculo(fase) {
+    var f = String(fase || '').toUpperCase();
+    return f === 'EMBARCADO' || f === 'ENCERRADO';
+  }
+
+  function renderNfesCrossdock(rows) {
+    var host = document.getElementById('crossdockNfesLista');
+    if (!host) return;
+    var lote = loteCrossdockSelecionado();
+    var lista = Array.isArray(rows) ? rows : [];
+    if (!lote) {
+      host.innerHTML = '';
+      return;
+    }
+    if (!lista.length) {
+      host.innerHTML = '<p class="crossdock-hint">Nenhuma NF vinculada a este lote.</p>';
+      return;
+    }
+    var bloqueado = faseBloqueiaDesvinculo(lote.FASE);
+    var html = '<table id="crossdockNfesTabela"><thead><tr><th>NF</th><th>Chave</th><th>Status</th><th></th></tr></thead><tbody>';
+    lista.forEach(function (n) {
+      var cd = n.CD_NFE != null ? String(n.CD_NFE) : '';
+      html += '<tr><td>' + escapeHtml(n.NUMERO_NF || cd) + '</td><td>' + escapeHtml(n.CHAVE_NFE || '') + '</td><td>' + escapeHtml(n.ST_RECEBIMENTO || '') + '</td><td>';
+      if (bloqueado) {
+        html += '<button type="button" class="btn-filtro btn-filtro-limpar" disabled title="Lote embarcado ou encerrado não permite desvincular."><i class="bx bx-unlink"></i> Desvincular</button>';
+      } else {
+        html += '<button type="button" class="btn-filtro btn-filtro-limpar btn-crossdock-desvincular" data-cd-nfe="' + escapeHtml(cd) + '"><i class="bx bx-unlink"></i> Desvincular</button>';
+      }
+      html += '</td></tr>';
+    });
+    html += '</tbody></table>';
+    if (bloqueado) {
+      html += '<p class="crossdock-hint">Não é possível desvincular NF de lote embarcado ou encerrado.</p>';
+    }
+    host.innerHTML = html;
+  }
+
+  function carregarNfesCrossdock(cdLote) {
+    if (!Number.isFinite(cdLote)) {
+      renderNfesCrossdock([]);
+      return Promise.resolve([]);
+    }
+    return fetch('/api/wms/recebimento/crossdock/lotes/' + encodeURIComponent(cdLote) + '/nfes', { headers: getAuthHeaders() })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) throw new Error((j && j.error) || r.statusText);
+          return Array.isArray(j) ? j : [];
+        });
+      })
+      .then(function (rows) {
+        renderNfesCrossdock(rows);
+        return rows;
+      });
+  }
+
+  function sincronizarLoteCrossdock() {
+    var lote = loteCrossdockSelecionado();
+    var chk = document.getElementById('crossdock_exigir_seq');
+    var cargaEl = document.getElementById('crossdock_cd_carga');
+    var info = document.getElementById('crossdock_carga_atual');
+    var faseSel = document.getElementById('crossdock_fase');
+    if (!lote) {
+      if (chk) chk.checked = false;
+      if (cargaEl) cargaEl.value = '';
+      if (info) info.textContent = 'Lote sem carga programada.';
+      renderNfesCrossdock([]);
+      return Promise.resolve();
+    }
+    if (chk) chk.checked = String(lote.FG_EXIGIR_SEQUENCIA || '').trim().toUpperCase() === 'S';
+    if (faseSel && lote.FASE) faseSel.value = String(lote.FASE);
+    if (cargaEl) cargaEl.value = lote.CD_CARGA != null && lote.CD_CARGA !== '' ? String(lote.CD_CARGA) : '';
+    if (info) {
+      info.textContent = lote.CD_CARGA != null && lote.CD_CARGA !== ''
+        ? 'Carga ' + String(lote.CD_CARGA) + (lote.CARGA_DESCRICAO ? ' — ' + String(lote.CARGA_DESCRICAO) : '') + (lote.ST_CARGA ? ' (' + String(lote.ST_CARGA) + ')' : '') + '. Associar não confirma a expedição.'
+        : 'Lote sem carga programada.';
+    }
+    return carregarNfesCrossdock(parseInt(lote.CD_LOTE, 10)).catch(function (e) {
+      showMessage((e && e.message) || 'Erro ao consultar NF do lote.', 'error');
+    });
+  }
+
   function carregarLotesCrossdock() {
-    return fetch('/api/wms/recebimento/crossdock/lotes', { headers: getAuthHeaders() })
+    var codigoEl = document.getElementById('crossdock_filtro_codigo');
+    var faseEl = document.getElementById('crossdock_filtro_fase');
+    var qs = [];
+    if (codigoEl && String(codigoEl.value || '').trim()) qs.push('codigo=' + encodeURIComponent(String(codigoEl.value).trim()));
+    if (faseEl && faseEl.value) qs.push('fase=' + encodeURIComponent(faseEl.value));
+    var url = '/api/wms/recebimento/crossdock/lotes' + (qs.length ? '?' + qs.join('&') : '');
+    return fetch(url, { headers: getAuthHeaders() })
       .then(function (r) {
         return r.json().then(function (j) {
           if (!r.ok) throw new Error((j && j.error) || r.statusText);
@@ -1363,11 +1540,12 @@
         arr.forEach(function (l) {
           var o = document.createElement('option');
           o.value = String(l.CD_LOTE);
-          o.textContent = String(l.CODIGO || '') + ' — ' + String(l.FASE || '') + ' (' + String(l.Q_NFES || 0) + ' NF)';
+          var carga = l.CD_CARGA != null && l.CD_CARGA !== '' ? ' · carga ' + String(l.CD_CARGA) : '';
+          o.textContent = String(l.CODIGO || '') + ' — ' + String(l.FASE || '') + ' (' + String(l.Q_NFES || 0) + ' NF)' + carga;
           sel.appendChild(o);
         });
         if (atual && Array.prototype.some.call(sel.options, function (x) { return x.value === atual; })) sel.value = atual;
-        return arr;
+        return sincronizarLoteCrossdock().then(function () { return arr; });
       });
   }
 
@@ -1646,7 +1824,18 @@
       '">' +
       options +
       '</datalist>' +
-      '<table><thead><tr>' +
+      '<table><colgroup>' +
+      '<col class="wms-rec-col-n">' +
+      '<col class="wms-rec-col-cprod">' +
+      '<col class="wms-rec-col-desc">' +
+      '<col class="wms-rec-col-qtd">' +
+      '<col class="wms-rec-col-um">' +
+      '<col class="wms-rec-col-dono">' +
+      '<col class="wms-rec-col-fator">' +
+      '<col class="wms-rec-col-qrec">' +
+      '<col class="wms-rec-col-lote">' +
+      '<col class="wms-rec-col-val">' +
+      '</colgroup><thead><tr>' +
       '<th class="sortable" data-sort-key="nItem">#</th>' +
       '<th class="sortable" data-sort-key="cProd">Produto NF</th>' +
       '<th class="sortable" data-sort-key="xProd">Descrição</th>' +
@@ -2190,7 +2379,52 @@
     return out;
   }
 
+  function posicionarSugestaoProduto(box, inp) {
+    if (!box || !inp || box.style.display === 'none') return;
+    var anchor = inp.getBoundingClientRect();
+    if (anchor.bottom < 8 || anchor.top > window.innerHeight - 8) {
+      box.style.display = 'none';
+      return;
+    }
+    var barras = document.querySelectorAll('#painelDetalhe .filtros-actions');
+    var limite = window.innerHeight - 12;
+    for (var i = 0; i < barras.length; i++) {
+      var ar = barras[i].getBoundingClientRect();
+      if (ar.width > 0 && ar.height > 0 && ar.top > anchor.bottom - 4) {
+        limite = Math.min(limite, ar.top - 8);
+      }
+    }
+    var abaixo = limite - anchor.bottom;
+    var acima = anchor.top - 12;
+    var abrirCima = abaixo < 160 && acima > abaixo;
+    var largura = Math.max(Math.round(anchor.width), 280);
+    var left = Math.min(Math.max(8, anchor.left), Math.max(8, window.innerWidth - largura - 8));
+    box.style.left = left + 'px';
+    box.style.width = largura + 'px';
+    if (abrirCima) {
+      var h = Math.max(96, Math.min(220, acima));
+      box.style.maxHeight = h + 'px';
+      box.style.top = 'auto';
+      box.style.bottom = Math.round(window.innerHeight - anchor.top + 4) + 'px';
+    } else {
+      var h2 = Math.max(96, Math.min(220, Math.max(abaixo, 96)));
+      box.style.maxHeight = h2 + 'px';
+      box.style.bottom = 'auto';
+      box.style.top = Math.round(anchor.bottom + 4) + 'px';
+    }
+  }
+
   function attachProdutoDonoAutocomplete(host) {
+    if (!host._wmsSuggestReflow) {
+      host._wmsSuggestReflow = true;
+      var reflow = function () {
+        host.querySelectorAll('.wms-rec-prod-suggest').forEach(function (b) {
+          if (b.style.display !== 'none' && typeof b._place === 'function') b._place();
+        });
+      };
+      window.addEventListener('scroll', reflow, true);
+      window.addEventListener('resize', reflow);
+    }
     host.querySelectorAll('tbody tr[data-nitem]').forEach(function (tr) {
       var inp = tr.querySelector('[data-field="codigoProduto"]');
       if (!inp || inp.getAttribute('data-ac-wired') === '1') return;
@@ -2202,6 +2436,9 @@
       box.style.display = 'none';
       var cell = inp.closest('.col-produto-dono') || inp.parentNode;
       if (cell) cell.appendChild(box);
+      box._place = function () {
+        posicionarSugestaoProduto(box, inp);
+      };
 
       var hideTimer = null;
       var suggestTimer = null;
@@ -2217,6 +2454,7 @@
         }
         box.innerHTML = hits.map(htmlBotaoSugestaoProduto).join('');
         box.style.display = 'block';
+        posicionarSugestaoProduto(box, inp);
       };
       var renderSuggest = function () {
         var localHits = filtrarProdutosDonoBusca(inp.value, cProdNf, xProd);
@@ -3259,11 +3497,48 @@
     );
   }
 
+  function imprimirEtiquetaCross(etq) {
+    var w = window.open('', '_blank');
+    if (!w) {
+      showMessage('O navegador bloqueou a impressão.', 'error');
+      return;
+    }
+    var nf = '<div style="border:1px solid #000;padding:8px;margin:8px;width:80mm"><strong>NF ' +
+      escapeHtml(etq.NUMERO_NF || '') + '</strong><br>' + escapeHtml(etq.XNOME_DEST || etq.NOME_DEST || '') +
+      '<br>Carga ' + escapeHtml(etq.CODIGO || '') + '<br>Romaneio ' + escapeHtml(etq.CD_ROMANEIO || '—') + '</div>';
+    var carga = '<div style="border:2px solid #000;padding:8px;margin:8px;width:80mm"><strong>CARGA ' +
+      escapeHtml(etq.CODIGO || '') + '</strong><br>Placa ' + escapeHtml(etq.PLACA || '') + '<br>' +
+      escapeHtml(etq.qtd_notas || '') + ' nota(s)</div>';
+    w.document.write('<html><body>' + nf + carga + '</body></html>');
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+
   function abrirImpressaoEtiquetas() {
     if (!detalheDocAtual || !detalheDocAtual.CD_NFE) {
       showMessage('Abra o detalhe de uma NF-e primeiro.', 'error');
       return;
     }
+    if (!abrirImpressaoEtiquetas.seguirVolume) {
+      fetch('/api/wms/recebimento/crossdock/etiqueta-da-nf/' + detalheDocAtual.CD_NFE, { headers: getAuthHeaders() })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j && j.crossdock && j.etiqueta) {
+            imprimirEtiquetaCross(j.etiqueta);
+            showMessage('Nota de crossdock: uma etiqueta da NF e uma da carga. Etiqueta por volume fica no estoque normal.', 'info');
+            return;
+          }
+          abrirImpressaoEtiquetas.seguirVolume = true;
+          abrirImpressaoEtiquetas();
+        })
+        .catch(function () {
+          abrirImpressaoEtiquetas.seguirVolume = true;
+          abrirImpressaoEtiquetas();
+        });
+      return;
+    }
+    abrirImpressaoEtiquetas.seguirVolume = false;
     var rows = readConferenciaLinhasCompletasFromDom().filter(function (r) {
       var hasCod = String(r.codigoProduto || '').trim() !== '';
       var qr = String(r.qtdRecebida || '').trim();
@@ -3369,12 +3644,11 @@
       .then(function (rows) {
         if (!Array.isArray(rows)) return;
         donosEstoqueCache = rows;
-        ['filtro_cd_dono', 'import_cd_dono', 'recTrocarDonoSelect'].forEach(function (id) {
+        ['filtro_cd_dono', 'import_cd_dono'].forEach(function (id) {
           var sel = document.getElementById(id);
           if (!sel) return;
           var v = sel.value;
-          var placeholder =
-            id === 'filtro_cd_dono' ? 'Todos' : id === 'recTrocarDonoSelect' ? '— Selecione —' : '—';
+          var placeholder = id === 'filtro_cd_dono' ? 'Todos' : '—';
           sel.innerHTML = '<option value="">' + placeholder + '</option>';
           rows.forEach(function (d) {
             var o = document.createElement('option');
@@ -3384,6 +3658,7 @@
           });
           if (v && Array.prototype.some.call(sel.options, function (x) { return x.value === v; })) sel.value = v;
         });
+        if (detalheDocAtual) preencherSelectTrocarDono(detalheDocAtual);
       })
       .catch(function () {});
   }
@@ -3546,6 +3821,7 @@
   }
 
   async function init() {
+    ligarColetorRecebimento();
     if (initFeito) return;
     initFeito = true;
     await new Promise(function (r) {
@@ -3553,17 +3829,11 @@
     });
     fillDonoSelects();
     if (WMS_REC_CROSSDOCK_UI_ENABLED) {
+      exibirPainelCrossdock();
       carregarLotesCrossdock().catch(function () {});
     }
     await showTab('filtros');
   }
-
-  document.getElementById('btnVoltarHub') &&
-    document.getElementById('btnVoltarHub').addEventListener('click', function () {
-      if (window.parent && typeof window.parent.loadModuleContent === 'function') {
-        window.parent.loadModuleContent('estoque');
-      }
-    });
 
   document.querySelectorAll('.wms-rec-container .tabs .tab-btn').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -3635,14 +3905,53 @@
     mostrarPainelImportar();
     showTab('grid');
   });
-  document.getElementById('btnTrocarDonoReceb') &&
-    document.getElementById('btnTrocarDonoReceb').addEventListener('click', function () {
+  var btnTrocarDonoReceb = document.getElementById('btnTrocarDonoReceb');
+  if (btnTrocarDonoReceb && !btnTrocarDonoReceb.dataset.trocarBound) {
+    btnTrocarDonoReceb.dataset.trocarBound = '1';
+    btnTrocarDonoReceb.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
       executarTrocarDonoReceb(false);
     });
+  }
+  var selTrocarDonoReceb = document.getElementById('recTrocarDonoSelect');
+  if (selTrocarDonoReceb && !selTrocarDonoReceb.dataset.trocarBound) {
+    selTrocarDonoReceb.dataset.trocarBound = '1';
+    selTrocarDonoReceb.addEventListener('change', function () {
+      if (!detalheDocAtual) return;
+      var novo = parseInt(selTrocarDonoReceb.value, 10);
+      var atual = parseInt(detalheDocAtual.CD_DONO, 10);
+      var pode = Number.isFinite(novo) && (!Number.isFinite(atual) || novo !== atual);
+      if (btnTrocarDonoReceb) {
+        btnTrocarDonoReceb.disabled = isDocEncerrado(detalheDocAtual) || !pode;
+      }
+      if (pode) definirAvisoTrocarDono('');
+    });
+  }
   document.getElementById('btnImprimirListaConferencia') &&
     document.getElementById('btnImprimirListaConferencia').addEventListener('click', function () {
       abrirImpressaoListaConferencia();
     });
+  document.getElementById('btnAcondicionarRecebimento') &&
+    document.getElementById('btnAcondicionarRecebimento').addEventListener('click', function () {
+      if (!detalheDocAtual || !isDocEncerrado(detalheDocAtual)) return;
+      try {
+        sessionStorage.setItem(
+          'wmsAcondFiltro',
+          JSON.stringify({
+            cdNfe: detalheDocAtual.CD_NFE,
+            cdDono: detalheDocAtual.CD_DONO,
+            chave: detalheDocAtual.CHAVE_NFE || '',
+          })
+        );
+      } catch (e) {}
+      if (window.parent && typeof window.parent.loadModuleContent === 'function') {
+        window.parent.loadModuleContent('estoque-acondicionamento');
+      } else {
+        showMessage('Abra Acondicionamento pelo menu WMS.', 'info');
+      }
+    });
+
   document.getElementById('btnImprimirEtiquetas') &&
     document.getElementById('btnImprimirEtiquetas').addEventListener('click', function () {
       abrirImpressaoEtiquetas();
@@ -3790,136 +4099,246 @@
       salvarConferencia(false, { comLiberacao: true });
     });
   }
+  function cdLoteCrossdockSelecionado() {
+    var loteSel = document.getElementById('crossdock_lote_select');
+    var cdLote = loteSel ? parseInt(loteSel.value, 10) : NaN;
+    return Number.isFinite(cdLote) ? cdLote : null;
+  }
+
+  function fetchCrossdockJson(url, options) {
+    return fetch(url, options).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) throw new Error((j && j.error) || r.statusText);
+        return j;
+      });
+    });
+  }
+
+  function ocuparCrossdock() {
+    if (crossdockOcupado) return false;
+    crossdockOcupado = true;
+    return true;
+  }
+
+  function liberarCrossdock() {
+    crossdockOcupado = false;
+    hideLoadingOverlay();
+  }
+
   if (WMS_REC_CROSSDOCK_UI_ENABLED) {
-  document.getElementById('btnCriarLoteCrossdock') &&
-    document.getElementById('btnCriarLoteCrossdock').addEventListener('click', function () {
-      var codigoEl = document.getElementById('crossdock_codigo');
-      var nomeEl = document.getElementById('crossdock_nome');
-      var janelaEl = document.getElementById('crossdock_janela');
-      var obsEl = document.getElementById('crossdock_obs');
-      var codigo = String(codigoEl && codigoEl.value ? codigoEl.value : '').trim();
-      if (!codigo) {
-        showMessage('Informe o código do lote crossdock.', 'error');
-        if (codigoEl) codigoEl.focus();
-        return;
-      }
-      showLoadingOverlay('Crossdock', 'Criando lote...', 'Aguarde.');
-      fetch('/api/wms/recebimento/crossdock/lotes', {
-        method: 'POST',
-        headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          codigo: codigo,
-          nome: nomeEl ? String(nomeEl.value || '').trim() : '',
-          dhJanelaExpedicao: janelaEl && janelaEl.value ? janelaEl.value : null,
-          observacao: obsEl ? String(obsEl.value || '').trim() : '',
-        }),
-      })
-        .then(function (r) {
-          return r.json().then(function (j) {
-            if (!r.ok) throw new Error((j && j.error) || r.statusText);
-            return j;
+    exibirPainelCrossdock();
+    document.getElementById('crossdock_lote_select') &&
+      document.getElementById('crossdock_lote_select').addEventListener('change', function () {
+        sincronizarLoteCrossdock();
+      });
+    document.getElementById('btnCriarLoteCrossdock') &&
+      document.getElementById('btnCriarLoteCrossdock').addEventListener('click', function () {
+        var codigoEl = document.getElementById('crossdock_codigo');
+        var nomeEl = document.getElementById('crossdock_nome');
+        var janelaEl = document.getElementById('crossdock_janela');
+        var obsEl = document.getElementById('crossdock_obs');
+        var seqEl = document.getElementById('crossdock_exigir_seq_novo');
+        var codigo = String(codigoEl && codigoEl.value ? codigoEl.value : '').trim();
+        if (!codigo) {
+          showMessage('Informe o código do lote crossdock.', 'error');
+          if (codigoEl) codigoEl.focus();
+          return;
+        }
+        if (!ocuparCrossdock()) return;
+        showLoadingOverlay('Crossdock', 'Criando lote...', 'Aguarde.');
+        yieldPaint().then(function () {
+          return fetchCrossdockJson('/api/wms/recebimento/crossdock/lotes', {
+            method: 'POST',
+            headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({
+              codigo: codigo,
+              nome: nomeEl ? String(nomeEl.value || '').trim() : '',
+              dhJanelaExpedicao: janelaEl && janelaEl.value ? janelaEl.value : null,
+              observacao: obsEl ? String(obsEl.value || '').trim() : '',
+              exigirSequencia: !!(seqEl && seqEl.checked),
+            }),
           });
         })
-        .then(function () {
-          showMessage('Lote crossdock criado com sucesso.', 'success');
-          if (codigoEl) codigoEl.value = '';
-          if (nomeEl) nomeEl.value = '';
-          if (janelaEl) janelaEl.value = '';
-          if (obsEl) obsEl.value = '';
-          return carregarLotesCrossdock();
-        })
-        .catch(function (e) {
-          showMessage((e && e.message) || 'Erro ao criar lote crossdock.', 'error');
-        })
-        .finally(function () {
-          hideLoadingOverlay();
-        });
-    });
-  document.getElementById('btnAtualizarLotesCrossdock') &&
-    document.getElementById('btnAtualizarLotesCrossdock').addEventListener('click', function () {
-      carregarLotesCrossdock()
-        .then(function () {
-          showMessage('Lotes crossdock atualizados.', 'info');
-        })
-        .catch(function (e) {
-          showMessage((e && e.message) || 'Erro ao atualizar lotes.', 'error');
-        });
-    });
-  document.getElementById('btnVincularNfesLote') &&
-    document.getElementById('btnVincularNfesLote').addEventListener('click', function () {
-      var loteSel = document.getElementById('crossdock_lote_select');
-      var nfesEl = document.getElementById('crossdock_nfes');
-      var cdLote = loteSel ? parseInt(loteSel.value, 10) : NaN;
-      if (!Number.isFinite(cdLote)) {
-        showMessage('Selecione o lote crossdock.', 'error');
-        return;
-      }
-      var refs = parseReferenciasAnexoLote(nfesEl ? nfesEl.value : '');
-      if (!refs.length) {
-        showMessage('Informe CD_NFE ou chave da NF-e (44 dígitos) para anexar.', 'error');
-        return;
-      }
-      showLoadingOverlay('Crossdock', 'Anexando NF-e ao lote...', 'Aguarde.');
-      fetch('/api/wms/recebimento/crossdock/lotes/' + encodeURIComponent(cdLote) + '/vincular-nfes', {
-        method: 'PUT',
-        headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ cdNfes: refs }),
-      })
-        .then(function (r) {
-          return r.json().then(function (j) {
-            if (!r.ok) throw new Error((j && j.error) || r.statusText);
-            return j;
+          .then(function (j) {
+            showMessage('Lote crossdock criado com sucesso.', 'success');
+            if (codigoEl) codigoEl.value = '';
+            if (nomeEl) nomeEl.value = '';
+            if (janelaEl) janelaEl.value = '';
+            if (obsEl) obsEl.value = '';
+            if (seqEl) seqEl.checked = false;
+            return carregarLotesCrossdock().then(function () {
+              var sel = document.getElementById('crossdock_lote_select');
+              if (sel && j && j.lote && j.lote.CD_LOTE != null) {
+                sel.value = String(j.lote.CD_LOTE);
+                return sincronizarLoteCrossdock();
+              }
+            });
+          })
+          .catch(function (e) {
+            showMessage((e && e.message) || 'Erro ao criar lote crossdock.', 'error');
+          })
+          .finally(liberarCrossdock);
+      });
+    document.getElementById('btnAtualizarLotesCrossdock') &&
+      document.getElementById('btnAtualizarLotesCrossdock').addEventListener('click', function () {
+        carregarLotesCrossdock()
+          .then(function (arr) {
+            showMessage('Lotes crossdock filtrados: ' + String((arr && arr.length) || 0) + '.', 'info');
+          })
+          .catch(function (e) {
+            showMessage((e && e.message) || 'Erro ao filtrar lotes.', 'error');
+          });
+      });
+    document.getElementById('btnVincularNfesLote') &&
+      document.getElementById('btnVincularNfesLote').addEventListener('click', function () {
+        var nfesEl = document.getElementById('crossdock_nfes');
+        var cdLote = cdLoteCrossdockSelecionado();
+        if (cdLote == null) {
+          showMessage('Selecione o lote crossdock.', 'error');
+          return;
+        }
+        var refs = parseReferenciasAnexoLote(nfesEl ? nfesEl.value : '');
+        if (!refs.length) {
+          showMessage('Informe CD_NFE ou chave da NF-e (44 dígitos) para anexar.', 'error');
+          return;
+        }
+        if (!ocuparCrossdock()) return;
+        showLoadingOverlay('Crossdock', 'Anexando NF-e ao lote...', 'Aguarde.');
+        yieldPaint().then(function () {
+          return fetchCrossdockJson('/api/wms/recebimento/crossdock/lotes/' + encodeURIComponent(cdLote) + '/vincular-nfes', {
+            method: 'PUT',
+            headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ cdNfes: refs }),
           });
         })
-        .then(function (resp) {
-          showMessage('NF-e anexadas no lote: ' + String(resp.vinculados || 0) + ' de ' + String(resp.solicitados || 0), 'success');
-          if (nfesEl) nfesEl.value = '';
-          return carregarLotesCrossdock();
-        })
-        .catch(function (e) {
-          showMessage((e && e.message) || 'Erro ao anexar NF-e no lote.', 'error');
-        })
-        .finally(function () {
-          hideLoadingOverlay();
-        });
-    });
-  document.getElementById('btnMudarFaseLote') &&
-    document.getElementById('btnMudarFaseLote').addEventListener('click', function () {
-      var loteSel = document.getElementById('crossdock_lote_select');
-      var faseSel = document.getElementById('crossdock_fase');
-      var cdLote = loteSel ? parseInt(loteSel.value, 10) : NaN;
-      var fase = faseSel ? String(faseSel.value || '').trim() : '';
-      if (!Number.isFinite(cdLote)) {
-        showMessage('Selecione o lote crossdock.', 'error');
-        return;
-      }
-      if (!fase) {
-        showMessage('Informe a fase do lote.', 'error');
-        return;
-      }
-      showLoadingOverlay('Crossdock', 'Atualizando fase do lote...', 'Aguarde.');
-      fetch('/api/wms/recebimento/crossdock/lotes/' + encodeURIComponent(cdLote) + '/fase', {
-        method: 'PUT',
-        headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ fase: fase }),
-      })
-        .then(function (r) {
-          return r.json().then(function (j) {
-            if (!r.ok) throw new Error((j && j.error) || r.statusText);
-            return j;
+          .then(function (resp) {
+            showMessage('NF-e anexadas no lote: ' + String(resp.vinculados || 0) + ' de ' + String(resp.solicitados || 0) + '. O saldo não foi alterado.', 'success');
+            if (nfesEl) nfesEl.value = '';
+            return carregarLotesCrossdock();
+          })
+          .catch(function (e) {
+            showMessage((e && e.message) || 'Erro ao anexar NF-e no lote.', 'error');
+          })
+          .finally(liberarCrossdock);
+      });
+    document.getElementById('btnMudarFaseLote') &&
+      document.getElementById('btnMudarFaseLote').addEventListener('click', function () {
+        var faseSel = document.getElementById('crossdock_fase');
+        var seqEl = document.getElementById('crossdock_exigir_seq');
+        var cdLote = cdLoteCrossdockSelecionado();
+        var fase = faseSel ? String(faseSel.value || '').trim() : '';
+        if (cdLote == null) {
+          showMessage('Selecione o lote crossdock.', 'error');
+          return;
+        }
+        if (!fase) {
+          showMessage('Informe a fase do lote.', 'error');
+          return;
+        }
+        if (!ocuparCrossdock()) return;
+        showLoadingOverlay('Crossdock', 'Atualizando fase do lote...', 'Aguarde.');
+        yieldPaint().then(function () {
+          return fetchCrossdockJson('/api/wms/recebimento/crossdock/lotes/' + encodeURIComponent(cdLote) + '/fase', {
+            method: 'PUT',
+            headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ fase: fase, exigirSequencia: !!(seqEl && seqEl.checked) }),
           });
         })
-        .then(function () {
-          showMessage('Fase do lote atualizada para ' + fase + '.', 'success');
-          return carregarLotesCrossdock();
+          .then(function () {
+            showMessage('Fase do lote atualizada para ' + fase + '. O saldo não foi alterado.', 'success');
+            return carregarLotesCrossdock();
+          })
+          .catch(function (e) {
+            showMessage((e && e.message) || 'Erro ao atualizar fase do lote.', 'error');
+          })
+          .finally(liberarCrossdock);
+      });
+    document.getElementById('btnAssociarCargaCrossdock') &&
+      document.getElementById('btnAssociarCargaCrossdock').addEventListener('click', function () {
+        var cargaEl = document.getElementById('crossdock_cd_carga');
+        var cdLote = cdLoteCrossdockSelecionado();
+        var cdCarga = cargaEl ? parseInt(cargaEl.value, 10) : NaN;
+        if (cdLote == null) {
+          showMessage('Selecione o lote crossdock.', 'error');
+          return;
+        }
+        if (!Number.isFinite(cdCarga) || cdCarga <= 0) {
+          showMessage('Informe o código de uma carga programada já existente.', 'error');
+          return;
+        }
+        if (!ocuparCrossdock()) return;
+        showLoadingOverlay('Crossdock', 'Associando carga ao lote...', 'A expedição não será confirmada.');
+        yieldPaint().then(function () {
+          return fetchCrossdockJson('/api/wms/recebimento/crossdock/lotes/' + encodeURIComponent(cdLote) + '/carga', {
+            method: 'PUT',
+            headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ cdCarga: cdCarga }),
+          });
         })
-        .catch(function (e) {
-          showMessage((e && e.message) || 'Erro ao atualizar fase do lote.', 'error');
+          .then(function () {
+            showMessage('Carga ' + String(cdCarga) + ' associada ao lote. A expedição não foi confirmada.', 'success');
+            return carregarLotesCrossdock();
+          })
+          .catch(function (e) {
+            showMessage((e && e.message) || 'Erro ao associar carga.', 'error');
+          })
+          .finally(liberarCrossdock);
+      });
+    document.getElementById('btnLimparCargaCrossdock') &&
+      document.getElementById('btnLimparCargaCrossdock').addEventListener('click', function () {
+        var cdLote = cdLoteCrossdockSelecionado();
+        if (cdLote == null) {
+          showMessage('Selecione o lote crossdock.', 'error');
+          return;
+        }
+        if (!ocuparCrossdock()) return;
+        showLoadingOverlay('Crossdock', 'Removendo a carga do lote...', 'A carga em si não será alterada.');
+        yieldPaint().then(function () {
+          return fetchCrossdockJson('/api/wms/recebimento/crossdock/lotes/' + encodeURIComponent(cdLote) + '/carga', {
+            method: 'PUT',
+            headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ cdCarga: null }),
+          });
         })
-        .finally(function () {
-          hideLoadingOverlay();
-        });
-    });
+          .then(function () {
+            showMessage('Lote sem carga programada. A carga não foi excluída nem expedida.', 'success');
+            return carregarLotesCrossdock();
+          })
+          .catch(function (e) {
+            showMessage((e && e.message) || 'Erro ao remover a carga do lote.', 'error');
+          })
+          .finally(liberarCrossdock);
+      });
+    var listaNfes = document.getElementById('crossdockNfesLista');
+    if (listaNfes) {
+      listaNfes.addEventListener('click', function (ev) {
+        var btn = ev.target && ev.target.closest ? ev.target.closest('.btn-crossdock-desvincular') : null;
+        if (!btn) return;
+        var cdLote = cdLoteCrossdockSelecionado();
+        var cdNfe = btn.getAttribute('data-cd-nfe');
+        if (cdLote == null || !cdNfe) {
+          showMessage('Selecione o lote e a NF para desvincular.', 'error');
+          return;
+        }
+        if (!ocuparCrossdock()) return;
+        showLoadingOverlay('Crossdock', 'Desvinculando NF do lote...', 'A NF, a conferência e o saldo permanecem.');
+        yieldPaint().then(function () {
+          return fetchCrossdockJson('/api/wms/recebimento/crossdock/lotes/' + encodeURIComponent(cdLote) + '/desvincular-nfes', {
+            method: 'PUT',
+            headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ cdNfes: [cdNfe] }),
+          });
+        })
+          .then(function (resp) {
+            showMessage('NF desvinculada: ' + String(resp.desvinculados || 0) + '. A NF não foi apagada e o saldo não mudou.', 'success');
+            return carregarLotesCrossdock();
+          })
+          .catch(function (e) {
+            showMessage((e && e.message) || 'Erro ao desvincular NF do lote.', 'error');
+          })
+          .finally(liberarCrossdock);
+      });
+    }
   }
   function encerrarRecebimentoDoc(opts) {
     opts = opts || {};
@@ -4140,6 +4559,8 @@
     fd.append('arquivo', file);
     var cd = document.getElementById('import_cd_dono').value;
     if (cd) fd.append('CD_DONO', cd);
+    var codigoCarga = document.getElementById('import_codigo_carga');
+    if (codigoCarga && codigoCarga.value.trim()) fd.append('codigoCarga', codigoCarga.value.trim());
 
     showLoadingOverlay('Importando', 'Enviando e processando XML...', 'Aguarde.');
     fetch('/api/wms/recebimento/importar-xml', {
@@ -4179,7 +4600,8 @@
         } else if (resp && resp.avisoProdutos) {
           msg += ' ' + String(resp.avisoProdutos);
         }
-        showMessage(msg, 'success');
+        if (resp && resp.avisoCarga) msg += ' ' + String(resp.avisoCarga);
+        showMessage(msg, resp && resp.avisoCarga ? 'error' : 'success');
         return applyFilters('grid');
       })
       .catch(function (err) {
@@ -4214,6 +4636,211 @@
         }, 600);
       });
   });
+
+  var coletorRecSeq = 0;
+  var estadoColetorRec = { codigo: '', em: 0, emCurso: false };
+
+  function limparConfirmacaoColetor(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.hidden = true;
+    el.querySelectorAll('[data-k]').forEach(function (n) {
+      n.textContent = '';
+    });
+  }
+
+  function mostrarConfirmacaoColetor(id, leitura) {
+    var el = document.getElementById(id);
+    if (!el || !leitura) return;
+    function por(k, v) {
+      var n = el.querySelector('[data-k="' + k + '"]');
+      if (n) n.textContent = v;
+    }
+    por('descricao', leitura.nome || '—');
+    por('sku', leitura.codigoEstoque || '—');
+    por('unidade', leitura.unidade || '—');
+    var q = leitura.qtdDisponivel;
+    por(
+      'qtd',
+      q == null || q === '' || !Number.isFinite(Number(q))
+        ? '—'
+        : Number(q).toLocaleString('pt-BR', { maximumFractionDigits: 6 })
+    );
+    el.hidden = false;
+  }
+
+  function marcarMensagemColetorRec(texto, tipo) {
+    var el = document.getElementById('wmsRecColetorMsg');
+    if (!el) return;
+    el.textContent = texto || '';
+    el.className = 'wms-coletor-msg' + (tipo ? ' ' + tipo : '');
+  }
+
+  function linhasConferenciaParaColetor() {
+    var host = document.getElementById('wmsRecDetalheLinhas');
+    if (!host) return [];
+    var out = [];
+    host.querySelectorAll('tbody tr[data-nitem]').forEach(function (tr) {
+      var prod = tr.querySelector('[data-field="codigoProduto"]');
+      var qtd = tr.querySelector('[data-field="qtdRecebida"]');
+      out.push({
+        nItem: tr.getAttribute('data-nitem'),
+        cProd: tr.getAttribute('data-cprod') || '',
+        codigoProduto: prod ? prod.value : '',
+        qtdRecebida: qtd ? qtd.value : '',
+      });
+    });
+    return out;
+  }
+
+  function acharLinhaConferenciaPorNItem(nItem) {
+    var host = document.getElementById('wmsRecDetalheLinhas');
+    if (!host) return null;
+    var alvo = null;
+    host.querySelectorAll('tbody tr[data-nitem]').forEach(function (tr) {
+      if (tr.getAttribute('data-nitem') === String(nItem)) alvo = tr;
+    });
+    return alvo;
+  }
+
+  function concluirEstadoColetorRec(seq) {
+    if (seq !== coletorRecSeq || !window.WmsColetorLeitura) return;
+    estadoColetorRec = window.WmsColetorLeitura.concluirLeitura(estadoColetorRec, Date.now());
+  }
+
+  function lerColetorRecebimento(codigo) {
+    var inp = document.getElementById('wmsRecColetorCodigo');
+    var cod = String(codigo || '').trim();
+    if (!cod) return;
+    if (window.WmsColetorLeitura && window.WmsColetorLeitura.avaliarLeituraRepetida) {
+      var decisao = window.WmsColetorLeitura.avaliarLeituraRepetida(estadoColetorRec, cod, Date.now(), 600);
+      if (!decisao.aceitar) {
+        if (decisao.motivo === 'repetida' || decisao.motivo === 'em-curso') {
+          marcarMensagemColetorRec('Leitura repetida ignorada. Nada foi gravado.', 'erro');
+        }
+        return;
+      }
+      estadoColetorRec = decisao.estado;
+    }
+    var seq = ++coletorRecSeq;
+    limparConfirmacaoColetor('wmsRecColetorConfirma');
+    var linhas = linhasConferenciaParaColetor();
+    if (!linhas.length) {
+      marcarMensagemColetorRec('Abra a conferência de uma NF. Nada foi gravado.', 'erro');
+      concluirEstadoColetorRec(seq);
+      return;
+    }
+    var cdDono = getCdDonoAtual();
+    if (!Number.isFinite(cdDono)) {
+      marcarMensagemColetorRec('Esta NF não tem dono do estoque. Nada foi gravado.', 'erro');
+      concluirEstadoColetorRec(seq);
+      return;
+    }
+    if (!window.WmsColetorLeitura) {
+      marcarMensagemColetorRec('Leitura indisponível nesta tela. Nada foi gravado.', 'erro');
+      concluirEstadoColetorRec(seq);
+      return;
+    }
+    var foto = {};
+    linhas.forEach(function (l) {
+      foto[String(l.nItem)] = String(l.codigoProduto || '');
+    });
+    marcarMensagemColetorRec('Lendo código…', '');
+    fetch(
+      '/api/wms/recebimento/coletor-codigo?cdDono=' +
+        encodeURIComponent(cdDono) +
+        '&codigo=' +
+        encodeURIComponent(cod),
+      { headers: getAuthHeaders() }
+    )
+      .then(function (r) {
+        return r.json().then(function (body) {
+          return { ok: r.ok, body: body || {} };
+        });
+      })
+      .then(function (resp) {
+        if (seq !== coletorRecSeq) return;
+        if (!resp.ok) {
+          limparConfirmacaoColetor('wmsRecColetorConfirma');
+          marcarMensagemColetorRec(
+            (resp.body && resp.body.error) || 'Código não encontrado para este dono. Nada foi gravado.',
+            'erro'
+          );
+          return;
+        }
+        var atuais = linhasConferenciaParaColetor();
+        var mudou = atuais.some(function (l) {
+          return String(l.codigoProduto || '') !== (foto[String(l.nItem)] || '');
+        });
+        if (mudou) {
+          marcarMensagemColetorRec('A linha mudou durante a leitura. Nada foi alterado.', 'erro');
+          return;
+        }
+        var escolha = window.WmsColetorLeitura.escolherConferencia(atuais, cod, resp.body);
+        var host = document.getElementById('wmsRecDetalheLinhas');
+        if (host) {
+          host.querySelectorAll('tbody tr.wms-coletor-alvo').forEach(function (tr) {
+            tr.classList.remove('wms-coletor-alvo');
+          });
+        }
+        if (escolha.conflito) {
+          limparConfirmacaoColetor('wmsRecColetorConfirma');
+          marcarMensagemColetorRec(
+            'O código lido não bate com o produto já informado na linha. Nada foi alterado.',
+            'erro'
+          );
+          return;
+        }
+        if (!escolha.nItem) {
+          limparConfirmacaoColetor('wmsRecColetorConfirma');
+          marcarMensagemColetorRec('Código lido não corresponde a um item desta NF. Nada foi gravado.', 'erro');
+          return;
+        }
+        (escolha.nItems || []).forEach(function (n) {
+          var trMarca = acharLinhaConferenciaPorNItem(n);
+          if (trMarca) trMarca.classList.add('wms-coletor-alvo');
+        });
+        var alvo = acharLinhaConferenciaPorNItem(escolha.nItem);
+        if (escolha.preencher && alvo) aplicarResolucaoCodigoNaLinha(alvo, resp.body, '');
+        if (alvo && alvo.scrollIntoView) alvo.scrollIntoView({ block: 'nearest' });
+        var nome = resp.body && resp.body.nome ? ' ' + resp.body.nome : '';
+        var frase = escolha.preencher
+          ? 'Produto preenchido no item ' + escolha.nItem + nome + '. A conferência não foi gravada.'
+          : 'Item ' + escolha.nItem + ' localizado' + nome + '. A conferência não foi gravada.';
+        if ((escolha.nItems || []).length > 1) {
+          frase =
+            (escolha.nItems || []).length +
+            ' itens deste produto. O item ' +
+            escolha.nItem +
+            ' foi marcado. A conferência não foi gravada.';
+        }
+        mostrarConfirmacaoColetor('wmsRecColetorConfirma', resp.body);
+        marcarMensagemColetorRec(frase, 'ok');
+      })
+      .catch(function () {
+        if (seq !== coletorRecSeq) return;
+        limparConfirmacaoColetor('wmsRecColetorConfirma');
+        marcarMensagemColetorRec('Não foi possível ler o código. Nada foi gravado.', 'erro');
+      })
+      .then(function () {
+        concluirEstadoColetorRec(seq);
+        if (inp && seq === coletorRecSeq) inp.select();
+      });
+  }
+
+  function ligarColetorRecebimento() {
+    var inp = document.getElementById('wmsRecColetorCodigo');
+    if (!inp || inp.getAttribute('data-coletor') === '1') return;
+    inp.setAttribute('data-coletor', '1');
+    inp.addEventListener('keydown', function (ev) {
+      if (ev.repeat) return;
+      if (ev.key !== 'Enter' && ev.key !== 'NumpadEnter') return;
+      ev.preventDefault();
+      lerColetorRecebimento(inp.value);
+    });
+  }
+
+  ligarColetorRecebimento();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

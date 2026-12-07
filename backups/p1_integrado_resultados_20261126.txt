@@ -1,0 +1,23 @@
+﻿PASS|login_admin_default
+PASS|modo_strict_apos_bootstrap
+PASS|me_permissoes_admin
+PASS|catalogo_13
+PASS|perfis
+PASS|usuarios_tenant
+PASS|audit_bootstrap
+PASS|conceder_perfil_consulta
+PASS|revogar_perfil_consulta
+PASS|override_R_cancelar
+PASS|rejeicao_sem_FIN_COBRANCA_CANCELAR
+PASS|remover_override
+PASS|cancelar_com_permissao_gate_ok_409
+PASS|isolamento_tenant_sessao
+PASS|bloqueio_alvo_outro_tenant
+PASS|anti_elevacao_gestor_nao_concede_admin
+PASS|bootstrap_repetido_bloqueado
+PASS|rejeicao_sem_token
+PASS|aba_permissoes_endpoints
+PASS|isolamento_db_outros_tenants_sem_atribuicao
+PASS=20 FAIL=0
+NOTA|cancelar 409 code=STATUS esperado (sem cobranca ABERTA/PAGA)
+NOTA|servidor node reiniciado em :8083 para carregar rotas P1

@@ -313,7 +313,8 @@
     const idViagem = veiculo.VIAGEM != null ? veiculo.VIAGEM : veiculo.viagem;
     const dsTipo = veiculo.DSTIPOVIAGEM != null ? veiculo.DSTIPOVIAGEM : veiculo.dstipoviagem;
     const fgRaw = veiculo.FGSITVIAGEM != null ? veiculo.FGSITVIAGEM : veiculo.fgsitviagem;
-    const sitLabel = rotuloFgsit(fgRaw);
+    const sitNome = veiculo.DSSITUACAO != null ? veiculo.DSSITUACAO : veiculo.dssituacao;
+    const sitLabel = (sitNome != null && String(sitNome).trim()) ? String(sitNome).trim() : rotuloFgsit(fgRaw);
     const motorista = veiculo.NMMOTORISTA != null ? veiculo.NMMOTORISTA : veiculo.nmmotorista;
     const roteiro = veiculo.DSROTEIRO != null ? veiculo.DSROTEIRO : veiculo.dsroteiro;
     const posicao = veiculo.DSPOSICAO != null ? veiculo.DSPOSICAO : veiculo.dsposicao;
@@ -548,7 +549,7 @@
         .map((row) => {
           const fg = (row.fgsit || '').trim();
           const cor = COR_FGSIT_MAPA[fg.toUpperCase()] || COR_FGSIT_MAPA.default;
-          const nome = rotuloFgsit(fg);
+          const nome = (row.dsSituacao && String(row.dsSituacao).trim()) || rotuloFgsit(fg);
           const ativo = ativoSit === fg ? ' mapa-legenda-chip--ativo' : '';
           return `<button type="button" class="mapa-legenda-chip${ativo}" data-fgsit="${fg}" title="${nome}">
             <span class="mapa-legenda-dot" style="background:${cor}"></span>
@@ -723,15 +724,9 @@
 
     if (!mapaFiltrosPaisInicializado) {
       mapaFiltrosPaisInicializado = true;
-      const sig = (contextoMapa.paisSigla || 'BR').toUpperCase();
-      const found = paisesLista.find(
-        (p) => String(p.SGPAIS ?? p.sgpais ?? '').trim().toUpperCase() === sig
-      );
-      const cdp = found != null ? String(found.CDPAIS ?? found.cdpais ?? '') : '';
-      if (cdp) {
-        selO.value = cdp;
-        selD.value = cdp;
-      }
+      // País fica em "Todos". Preencher BR escondia viagem sem roteiro (cidade nula).
+      selO.value = '';
+      selD.value = '';
     }
 
     registrarListenersFiltroPais();
@@ -1654,6 +1649,7 @@
       if (ev && ev.originalEvent && L.DomEvent && typeof L.DomEvent.stopPropagation === 'function') {
         L.DomEvent.stopPropagation(ev.originalEvent);
       }
+      if (marker._idViagem) abrirFaixaApontar(marker._idViagem);
       const mesmaSelecao = marcadorRotaAtivo === marker;
       const rotaNoMapa = !!grupoTrajetoRoteiro;
       if (mesmaSelecao && rotaNoMapa) {
@@ -1681,8 +1677,426 @@
     marcadoresVeiculos.push(marker);
   }
 
+  let apontarIdAtual = '';
+  let apontarPode = false;
+  let apontarPodeEncerrar = false;
+  let apontarIdFim = 0;
+  let apontarEnviando = false;
+  let apontarFaixaTimer = null;
+
+  function escApontar(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function agoraCampoApontar() {
+    const tz = (contextoMapa && contextoMapa.timezone) || 'America/Sao_Paulo';
+    const fmt = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    const p = {};
+    for (const part of fmt.formatToParts(new Date())) {
+      if (part.type !== 'literal') p[part.type] = part.value;
+    }
+    const hora = p.hour === '24' ? '00' : p.hour;
+    return p.day + '/' + p.month + '/' + p.year + ' ' + hora + ':' + p.minute;
+  }
+
+  function mascaraQuandoApontar(el) {
+    if (!el) return;
+    const d = String(el.value || '').replace(/\D/g, '').slice(0, 12);
+    let out = '';
+    if (d.length) out = d.slice(0, 2);
+    if (d.length > 2) out += '/' + d.slice(2, 4);
+    if (d.length > 4) out += '/' + d.slice(4, 8);
+    if (d.length > 8) out += ' ' + d.slice(8, 10);
+    if (d.length > 10) out += ':' + d.slice(10, 12);
+    if (el.value !== out) el.value = out;
+  }
+
+  function fmtUltimaApontar(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    const tz = (contextoMapa && contextoMapa.timezone) || 'America/Sao_Paulo';
+    const data = new Intl.DateTimeFormat('pt-BR', { timeZone: tz, day: '2-digit', month: '2-digit' }).format(d);
+    const hora = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).format(d);
+    return data + ', ' + (hora === '24:00' ? '00:00' : hora);
+  }
+
+  function avisoApontar(texto) {
+    const el = document.getElementById('mapaApontarAviso');
+    if (!el) return;
+    if (!texto) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.hidden = false;
+    el.textContent = texto;
+  }
+
+  function travarFaixaApontar(travarApontar) {
+    ['mapaApontarMacro', 'mapaApontarQuando', 'mapaApontarSalvar'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !!travarApontar;
+    });
+    const enc = document.getElementById('mapaApontarEncerrar');
+    if (!enc) return;
+    const bloquear = apontarEnviando || !apontarPodeEncerrar;
+    enc.disabled = bloquear;
+    if (!bloquear) enc.removeAttribute('disabled');
+  }
+
+  function grupoMacroApontar(tipo) {
+    const fg = String(tipo && tipo.fg != null ? tipo.fg : '').trim().toUpperCase();
+    if (fg === 'T') return 'Partida';
+    if (fg === 'P') return 'Paradas';
+    if (fg === 'C') return 'Carregamento';
+    if (fg === 'D') return 'Descarga';
+    if (fg === 'F') return 'Final';
+    const n = String((tipo && tipo.nome) || '').trim().toLowerCase();
+    if (n === 'viagem - fim') return 'Final';
+    if (n.indexOf('viagem -') === 0) return 'Partida';
+    if (n.indexOf('carga -') === 0) return 'Carregamento';
+    if (n.indexOf('descarga -') === 0) return 'Descarga';
+    if (n.indexOf('parada') === 0 || n.indexOf('retido') === 0) return 'Paradas';
+    return 'Outras';
+  }
+
+  function ordenarMacrosApontar(tipos) {
+    const pesoGrupo = { Partida: 0, Paradas: 1, Carregamento: 2, Descarga: 3, Final: 4, Outras: 5 };
+    const pesoNome = {
+      'viagem - início': 0,
+      'viagem - inicio': 0,
+      'viagem - fim': 1,
+      'viagem - reinício': 2,
+      'viagem - reinicio': 2,
+      'carga - chegada': 0,
+      'carga - início': 1,
+      'carga - inicio': 1,
+      'carga - fim': 2,
+      'descarga - chegada': 0,
+      'descarga - início': 1,
+      'descarga - inicio': 1,
+      'descarga - fim': 2
+    };
+    return tipos.slice().sort((a, b) => {
+      const ga = pesoGrupo[grupoMacroApontar(a)] ?? 9;
+      const gb = pesoGrupo[grupoMacroApontar(b)] ?? 9;
+      if (ga !== gb) return ga - gb;
+      const na = String(a.nome || '').trim().toLowerCase();
+      const nb = String(b.nome || '').trim().toLowerCase();
+      const pa = pesoNome[na] != null ? pesoNome[na] : 50;
+      const pb = pesoNome[nb] != null ? pesoNome[nb] : 50;
+      if (pa !== pb) return pa - pb;
+      return na.localeCompare(nb, 'pt');
+    });
+  }
+
+  function preencherComboApontar(tipos, vazio) {
+    const sel = document.getElementById('mapaApontarMacro');
+    if (!sel) return 0;
+    apontarIdFim = 0;
+    (tipos || []).forEach((t) => {
+      const ehFim = !!t.fim || String(t.nome || '').trim().toLowerCase() === 'viagem - fim';
+      if (ehFim) apontarIdFim = Number(t.id);
+    });
+    const grupos = {};
+    ordenarMacrosApontar(tipos || []).forEach((t) => {
+      if (!t.liberada) return;
+      const g = grupoMacroApontar(t);
+      if (!grupos[g]) grupos[g] = [];
+      grupos[g].push(t);
+    });
+    const ordem = ['Partida', 'Paradas', 'Carregamento', 'Descarga', 'Final', 'Outras'];
+    let html = '<option value="">' + escApontar(vazio || 'Selecione a macro') + '</option>';
+    let qtd = 0;
+    ordem.forEach((g) => {
+      const lista = grupos[g];
+      if (!lista || !lista.length) return;
+      html += '<optgroup label="' + escApontar(g) + '">';
+      lista.forEach((t) => {
+        qtd += 1;
+        const ehFim = !!t.fim || String(t.nome || '').trim().toLowerCase() === 'viagem - fim';
+        html += '<option value="' + escApontar(t.id) + '"' + (ehFim ? ' data-fim="1"' : '') + '>'
+          + escApontar(t.nome) + '</option>';
+      });
+      html += '</optgroup>';
+    });
+    sel.innerHTML = html;
+    return qtd;
+  }
+
+  function renderSequenciaApontar(ultimas) {
+    const box = document.getElementById('mapaApontarUltimas');
+    if (!box) return;
+    const lista = Array.isArray(ultimas) ? ultimas : [];
+    if (!lista.length) {
+      box.innerHTML = '<p class="mapa-apontar-seq-vazia">Nenhuma macro nesta viagem.</p>';
+      return;
+    }
+    const total = lista.length;
+    const anterior = lista.length > 1 ? lista[lista.length - 2] : null;
+    const voltaNome = anterior && anterior.nome ? anterior.nome : '';
+    const itens = lista.slice().reverse().map((item, i) => {
+      const hora = fmtUltimaApontar(item.quando);
+      const ultima = i === 0;
+      const marcas = [];
+      if (item.torre) marcas.push('torre');
+      if (ultima) marcas.push('última');
+      const origem = marcas.length
+        ? '<span class="mapa-apontar-seq-origem">' + escApontar(marcas.join(' · ')) + '</span>'
+        : '<span></span>';
+      const desfazer = ultima
+        ? '<button type="button" class="mapa-apontar-desfazer" data-id="' + escApontar(item.id) + '" data-nome="' + escApontar(item.nome || 'Macro') + '"'
+          + (voltaNome ? ' data-volta="' + escApontar(voltaNome) + '"' : '')
+          + '>Desfazer</button>'
+        : '<span></span>';
+      return '<li data-n="' + (total - i) + '"' + (ultima ? ' class="mapa-apontar-seq-atual"' : '') + '>'
+        + '<span class="mapa-apontar-seq-nome">' + escApontar(item.nome || 'Macro') + '</span>'
+        + (hora ? '<span class="mapa-apontar-seq-hora">' + escApontar(hora) + '</span>' : '<span></span>')
+        + origem + desfazer + '</li>';
+    }).join('');
+    const fim = lista[lista.length - 1];
+    const horaFim = fmtUltimaApontar(fim.quando);
+    box.innerHTML = '<p class="mapa-apontar-seq-titulo">Sequência (' + lista.length + ')</p>'
+      + '<p class="mapa-apontar-seq-resumo">Última: ' + escApontar(fim.nome || 'Macro')
+      + (horaFim ? ' · ' + escApontar(horaFim) : '')
+      + (fim.torre ? ' · torre' : '') + '</p>'
+      + '<ol class="mapa-apontar-seq-lista">' + itens + '</ol>';
+    const ol = box.querySelector('.mapa-apontar-seq-lista');
+    if (ol) ol.scrollTop = 0;
+  }
+
+  function pararRefreshFaixa() {
+    if (apontarFaixaTimer) {
+      clearInterval(apontarFaixaTimer);
+      apontarFaixaTimer = null;
+    }
+  }
+
+  function ligarRefreshFaixa() {
+    if (apontarFaixaTimer) return;
+    apontarFaixaTimer = setInterval(() => {
+      if (!apontarIdAtual || apontarEnviando) return;
+      const sel = document.getElementById('mapaApontarMacro');
+      if (sel && sel.value) return;
+      void carregarFaixaApontar(apontarIdAtual, false);
+    }, 8000);
+  }
+
+  function mostrarFaixaApontar(visivel) {
+    const faixa = document.getElementById('mapaApontarFaixa');
+    const tab = document.getElementById('tab-mapa');
+    if (faixa) faixa.hidden = !visivel;
+    if (tab) tab.classList.toggle('mapa-com-apontar', !!visivel);
+    if (visivel) ligarRefreshFaixa();
+    else pararRefreshFaixa();
+    invalidarTamanhoMapaLeaflet();
+  }
+
+  function fecharFaixaApontar() {
+    apontarIdAtual = '';
+    apontarPode = false;
+    apontarPodeEncerrar = false;
+    avisoApontar('');
+    mostrarFaixaApontar(false);
+  }
+
+  async function carregarFaixaApontar(id, resetQuando) {
+    const titulo = document.getElementById('mapaApontarTitulo');
+    const meta = document.getElementById('mapaApontarMeta');
+    if (titulo) titulo.textContent = 'Viagem #' + id;
+    if (meta) meta.textContent = 'Carregando…';
+    avisoApontar('');
+    mostrarFaixaApontar(true);
+    try {
+      const r = await fetch('/api/mapa-viagem/viagem/' + encodeURIComponent(id) + '/apontar', {
+        cache: 'no-store',
+        headers: getAuthHeadersMapa()
+      });
+      const data = await r.json().catch(() => ({}));
+      if (apontarIdAtual !== String(id)) return;
+      if (!r.ok) {
+        apontarPode = false;
+        apontarPodeEncerrar = false;
+        if (meta) meta.textContent = '';
+        travarFaixaApontar(true);
+        avisoApontar(data.error || 'Não foi possível abrir o apontamento.');
+        return;
+      }
+      apontarPode = !!data.podeApontar;
+      apontarPodeEncerrar = !!data.podeEncerrar;
+      if (titulo) titulo.textContent = 'Viagem #' + (data.idViagem || id);
+      const partes = [];
+      if (data.motorista) partes.push(data.motorista);
+      else partes.push('Sem motorista');
+      if (data.situacao) partes.push(data.situacao);
+      const listaSeq = Array.isArray(data.ultimas) ? data.ultimas : [];
+      const ultimaSeq = listaSeq.length ? listaSeq[listaSeq.length - 1] : null;
+      if (ultimaSeq && ultimaSeq.nome) partes.push('Última: ' + ultimaSeq.nome);
+      if (meta) meta.textContent = partes.join(' · ');
+      const qtdLiberada = preencherComboApontar(data.tipos || [], data.motivo);
+      renderSequenciaApontar(data.ultimas);
+      const quando = document.getElementById('mapaApontarQuando');
+      if (quando && resetQuando) quando.value = agoraCampoApontar();
+      travarFaixaApontar(!apontarPode || qtdLiberada === 0);
+      if (data.motivo && (!apontarPode || qtdLiberada === 0)) avisoApontar(data.motivo);
+    } catch (err) {
+      if (apontarIdAtual !== String(id)) return;
+      apontarPode = false;
+      apontarPodeEncerrar = false;
+      travarFaixaApontar(true);
+      avisoApontar('Não foi possível abrir o apontamento.');
+    }
+  }
+
+  function abrirFaixaApontar(idViagem) {
+    const id = idViagem != null ? String(idViagem).trim() : '';
+    if (!id) return;
+    if (apontarIdAtual === id) return;
+    apontarIdAtual = id;
+    void carregarFaixaApontar(id, true);
+  }
+
+  async function desfazerUltimaApontar(btn) {
+    if (apontarEnviando || !apontarIdAtual || !btn) return;
+    const idOc = btn.getAttribute('data-id');
+    const nome = btn.getAttribute('data-nome') || 'macro';
+    const volta = btn.getAttribute('data-volta') || '';
+    if (!idOc) return;
+    const texto = volta
+      ? 'Excluir ' + nome + '?\nA viagem volta para ' + volta + '.'
+      : 'Excluir ' + nome + '?\nA viagem fica sem macro.';
+    const pedido = window.confirmPadrao(texto, {
+      title: 'Desfazer macro',
+      confirmText: 'Desfazer',
+      cancelText: 'Cancelar',
+      danger: true
+    });
+    const modal = document.getElementById('globalConfirmModal');
+    if (modal) modal.style.zIndex = '250000';
+    const ok = await pedido;
+    if (!ok || apontarEnviando || !apontarIdAtual) return;
+    apontarEnviando = true;
+    travarFaixaApontar(true);
+    avisoApontar('');
+    const idEnvio = apontarIdAtual;
+    try {
+      const r = await fetch('/api/mapa-viagem/viagem/' + encodeURIComponent(idEnvio) + '/apontar/desfazer', {
+        method: 'POST',
+        headers: getAuthHeadersMapa({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ idOcorrencia: Number(idOc) })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        avisoApontar(data.error || 'Não foi possível desfazer a macro.');
+        return;
+      }
+      await carregarFaixaApontar(idEnvio, false);
+      if (apontarIdAtual === idEnvio) {
+        const voltaMsg = data.volta ? ' A viagem voltou para ' + data.volta + '.' : ' A viagem ficou sem macro.';
+        avisoApontar((data.nome || nome) + ' desfeita.' + voltaMsg);
+      }
+      void carregarVeiculos({ manterVisao: true, silent: true });
+    } catch (err) {
+      avisoApontar('Não foi possível desfazer a macro.');
+    } finally {
+      apontarEnviando = false;
+      const selAgora = document.getElementById('mapaApontarMacro');
+      const temProxima = !!(selAgora && Array.from(selAgora.options).some((op) => op.value));
+      travarFaixaApontar(!apontarPode || !temProxima);
+    }
+  }
+
+  async function enviarApontar(encerrar) {
+    if (apontarEnviando || !apontarIdAtual) return;
+    if (encerrar ? !apontarPodeEncerrar : !apontarPode) return;
+    const sel = document.getElementById('mapaApontarMacro');
+    const quando = document.getElementById('mapaApontarQuando');
+    let cdTipo = sel ? sel.value : '';
+    if (encerrar) {
+      const fim = sel && sel.querySelector('option[data-fim="1"]');
+      cdTipo = String(apontarIdFim || (fim && fim.value) || '');
+      if (!cdTipo) {
+        avisoApontar('Não há macro Viagem - Fim neste cliente.');
+        return;
+      }
+      if (sel && fim) sel.value = fim.value;
+      const p = window.confirmPadrao(
+        'Encerrar a viagem #' + apontarIdAtual + '?\nA macro Viagem - Fim fica na hora do campo. A viagem vai para finalizada e sai desta lista.',
+        { title: 'Encerrar viagem', confirmText: 'Encerrar', cancelText: 'Cancelar', danger: true }
+      );
+      const modal = document.getElementById('globalConfirmModal');
+      if (modal) modal.style.zIndex = '250000';
+      const ok = await p;
+      if (!ok) return;
+    }
+    if (!cdTipo) {
+      avisoApontar('Escolha a macro.');
+      return;
+    }
+    const textoQuando = quando ? String(quando.value || '').trim() : '';
+    if (!/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(textoQuando)) {
+      avisoApontar('Data e hora: use dd/mm/aaaa hh:mm.');
+      return;
+    }
+    apontarEnviando = true;
+    travarFaixaApontar(true);
+    avisoApontar('');
+    const idEnvio = apontarIdAtual;
+    try {
+      const r = await fetch('/api/mapa-viagem/viagem/' + encodeURIComponent(idEnvio) + '/apontar', {
+        method: 'POST',
+        headers: getAuthHeadersMapa({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          cdTipoOcorrencia: Number(cdTipo),
+          quando: textoQuando,
+          encerrar: !!encerrar
+        })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        avisoApontar(data.error || 'Não foi possível apontar.');
+        travarFaixaApontar(!apontarPode);
+        return;
+      }
+      if (data.encerrou) {
+        fecharFaixaApontar();
+        mostrarAvisoMapaInfo('Viagem #' + idEnvio + ' encerrada.');
+        void carregarVeiculos({ manterVisao: true, silent: true });
+        return;
+      }
+      if (sel) sel.value = '';
+      if (quando) quando.value = agoraCampoApontar();
+      await carregarFaixaApontar(idEnvio, false);
+      if (apontarIdAtual === idEnvio) avisoApontar((data.nome || 'Macro') + ' apontada.');
+      void carregarVeiculos({ manterVisao: true, silent: true });
+    } catch (err) {
+      avisoApontar('Não foi possível apontar.');
+      travarFaixaApontar(!apontarPode);
+    } finally {
+      apontarEnviando = false;
+      const selAgora = document.getElementById('mapaApontarMacro');
+      const temProxima = !!(selAgora && Array.from(selAgora.options).some((op) => op.value));
+      travarFaixaApontar(!apontarPode || !temProxima);
+    }
+  }
+
   function focarViagemNoMapa(idViagem) {
     showTab('mapa');
+    abrirFaixaApontar(idViagem);
     const id = idViagem != null ? String(idViagem) : '';
     const marker = marcadoresVeiculos.find((m) => m && String(m._idViagem) === id);
     if (!marker || !mapa) {
@@ -1825,6 +2239,9 @@
       }
       if (typeof window.mapaViagemPainelRecarregar === 'function') {
         void window.mapaViagemPainelRecarregar({ silent });
+      }
+      if (apontarIdAtual && !apontarEnviando) {
+        void carregarFaixaApontar(apontarIdAtual, false);
       }
 
     } catch (err) {
@@ -2057,7 +2474,26 @@
     await carregarVeiculos();
   });
 
+  document.getElementById('mapaApontarQuando')?.addEventListener('input', (ev) => {
+    mascaraQuandoApontar(ev.target);
+  });
+  document.getElementById('mapaApontarFechar')?.addEventListener('click', () => {
+    fecharFaixaApontar();
+  });
+  document.getElementById('mapaApontarSalvar')?.addEventListener('click', () => {
+    void enviarApontar(false);
+  });
+  document.getElementById('mapaApontarEncerrar')?.addEventListener('click', () => {
+    void enviarApontar(true);
+  });
+  document.getElementById('mapaApontarUltimas')?.addEventListener('click', (ev) => {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('.mapa-apontar-desfazer') : null;
+    if (!btn) return;
+    void desfazerUltimaApontar(btn);
+  });
+
   document.getElementById('btnLimparFiltros')?.addEventListener('click', () => {
+    fecharFaixaApontar();
     mapaViagemPollPermitido = false;
     pararAutoRefreshMapaNormal();
     pararAutoRefreshPainel();

@@ -1873,11 +1873,16 @@ body[data-theme="dark"] .sidebar .menu-item[data-programa="gerenciar-cadastro-ge
   color: var(--dc-accent-hover);
 }
 
-[data-theme="dark"] .tabs.tabs-com-icones .tab-btn.active,
-[data-theme="dark"] .tabs.tabs-com-icones .tab-btn.active i,
-[data-theme="dark"] .tabs.tabs-com-icones .tab-btn.active span {
+[data-theme="dark"] .tabs.tabs-com-icones .tab-btn.active {
   color: var(--dc-accent);
   border-bottom-color: var(--dc-accent);
+}
+
+[data-theme="dark"] .tabs.tabs-com-icones .tab-btn.active i,
+[data-theme="dark"] .tabs.tabs-com-icones .tab-btn.active span {
+  color: inherit;
+  border: none;
+  text-decoration: none;
 }
 
 /* Abas: forçar cor da aba ativa em dark (sobrescreve estilos dos módulos carregados depois) */
@@ -3834,25 +3839,20 @@ body[data-theme="dark"] .viagens-container .switch-logs-empty {
 
 [data-theme="dark"] .viagens-container #confirmModal .convocacao-modal-alerta,
 [data-theme="dark"] #confirmModal .convocacao-modal-alerta {
-  background: rgba(245, 158, 11, 0.12) !important;
-  border-color: #92400e !important;
-  border-left-color: #f59e0b !important;
+  background: #fffbeb !important;
+  border-color: #fcd34d !important;
+  border-left-color: #d97706 !important;
 }
 
 [data-theme="dark"] .viagens-container #confirmModal .convocacao-modal-alerta__titulo,
-[data-theme="dark"] #confirmModal .convocacao-modal-alerta__titulo {
-  color: #fcd34d !important;
-}
-
+[data-theme="dark"] #confirmModal .convocacao-modal-alerta__titulo,
 [data-theme="dark"] .viagens-container #confirmModal .convocacao-modal-alerta__texto,
-[data-theme="dark"] #confirmModal .convocacao-modal-alerta__texto {
-  color: #fde68a !important;
-}
-
+[data-theme="dark"] #confirmModal .convocacao-modal-alerta__texto,
 [data-theme="dark"] .viagens-container #confirmModal .convocacao-modal-alerta__nota,
-[data-theme="dark"] #confirmModal .convocacao-modal-alerta__nota {
-  color: #cbd5e1 !important;
-  font-style: italic;
+[data-theme="dark"] #confirmModal .convocacao-modal-alerta__nota,
+[data-theme="dark"] #confirmModal .convocacao-modal-alerta strong {
+  color: #78350f !important;
+  -webkit-text-fill-color: #78350f !important;
 }
 
 [data-theme="dark"] .viagens-container #confirmModal .convocacao-modal-reativar-label,

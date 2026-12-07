@@ -1865,7 +1865,7 @@
       
       const queryString = params.toString().trim();
       const url = queryString ? `/api/cadastros-gerais?${queryString}` : '/api/cadastros-gerais';
-      const response = await fetch(url);
+      const response = await fetch(url, { headers: getAuthHeaders() });
       if (!response.ok) {
         const errBody = await response.text();
         console.error('[CadastroGeral] GET %s → %s. Resposta:', url, response.status, errBody.slice(0, 500));
@@ -2041,7 +2041,7 @@
       ultimoCadastroCarregado = null;
       atualizarAnexosMotoristaTorre(null);
 
-      const response = await fetch(`/api/cadastros-gerais/${id}`);
+      const response = await fetch(`/api/cadastros-gerais/${id}`, { headers: getAuthHeaders() });
       const cadastro = await response.json();
 
       if (!response.ok || cadastro?.error || !cadastro?.CDCADASTRO) {
@@ -2095,8 +2095,8 @@
         }
         updateLabelDocumento();
         // Aplicável para: preencher checkboxes
-        const aplicavelIds = { O: 'chkO', P: 'chkP', M: 'chkM', T: 'chkT', A: 'chkA', G: 'chkG', C: 'chkC', E: 'chkE', U: 'chkU', L: 'chkL' };
-        const aplicavelCols = { O: 'FGOPERADOR', P: 'FGPROGRAMADOR', M: 'FGMOTORISTA', T: 'FGTRANSPORTADOR', A: 'FGAGENTE', G: 'FGGRUPO', C: 'FGCERTIFICADORA', E: 'FGCLIENTE', U: 'FGUNIDADENEGOCIO', L: 'FGLICENCIADO' };
+        const aplicavelIds = { O: 'chkO', P: 'chkP', M: 'chkM', T: 'chkT', A: 'chkA', G: 'chkG', C: 'chkC', E: 'chkE', U: 'chkU', L: 'chkL', B: 'chkB' };
+        const aplicavelCols = { O: 'FGOPERADOR', P: 'FGPROGRAMADOR', M: 'FGMOTORISTA', T: 'FGTRANSPORTADOR', A: 'FGAGENTE', G: 'FGGRUPO', C: 'FGCERTIFICADORA', E: 'FGCLIENTE', U: 'FGUNIDADENEGOCIO', L: 'FGLICENCIADO', B: 'FGEMBARCADOR' };
         Object.keys(aplicavelIds).forEach(cod => {
           const el = document.getElementById(aplicavelIds[cod]);
           if (!el) return;
@@ -2666,8 +2666,8 @@
     const longitude = document.getElementById('cadastroLongitude').value;
     const email = document.getElementById('cadastroEmail').value.trim();
     const situacao = document.getElementById('cadastroSituacao').value;
-    const aplicavelChecks = { O: 'chkO', P: 'chkP', M: 'chkM', T: 'chkT', A: 'chkA', G: 'chkG', C: 'chkC', E: 'chkE', U: 'chkU', L: 'chkL' };
-    const aplicavelCols = { O: 'FGOPERADOR', P: 'FGPROGRAMADOR', M: 'FGMOTORISTA', T: 'FGTRANSPORTADOR', A: 'FGAGENTE', G: 'FGGRUPO', C: 'FGCERTIFICADORA', E: 'FGCLIENTE', U: 'FGUNIDADENEGOCIO', L: 'FGLICENCIADO' };
+    const aplicavelChecks = { O: 'chkO', P: 'chkP', M: 'chkM', T: 'chkT', A: 'chkA', G: 'chkG', C: 'chkC', E: 'chkE', U: 'chkU', L: 'chkL', B: 'chkB' };
+    const aplicavelCols = { O: 'FGOPERADOR', P: 'FGPROGRAMADOR', M: 'FGMOTORISTA', T: 'FGTRANSPORTADOR', A: 'FGAGENTE', G: 'FGGRUPO', C: 'FGCERTIFICADORA', E: 'FGCLIENTE', U: 'FGUNIDADENEGOCIO', L: 'FGLICENCIADO', B: 'FGEMBARCADOR' };
     const flags = {};
     let algumMarcado = false;
     const codigosMarcados = [];
@@ -2940,7 +2940,7 @@ document.getElementById('filtroRastreado').value = '';
     document.getElementById('cadastroId').value = '';
     document.getElementById('cadastroCodigo').value = '';
     document.getElementById('cadastroCodigoCidade').value = '';
-    ['chkO','chkP','chkM','chkT','chkA','chkG','chkC','chkE','chkU','chkL'].forEach(id => {
+    ['chkO','chkP','chkM','chkT','chkA','chkG','chkC','chkE','chkU','chkL','chkB'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.checked = false;
     });
@@ -3015,7 +3015,7 @@ document.getElementById('filtroRastreado').value = '';
     document.getElementById('cadastroId').value = '';
     document.getElementById('cadastroCodigo').value = '';
     document.getElementById('cadastroCodigoCidade').value = '';
-    ['chkO','chkP','chkM','chkT','chkA','chkG','chkC','chkE','chkU','chkL'].forEach(id => {
+    ['chkO','chkP','chkM','chkT','chkA','chkG','chkC','chkE','chkU','chkL','chkB'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.checked = false;
     });
@@ -4164,7 +4164,7 @@ document.getElementById('filtroRastreado').value = '';
   });
 
   // Event listener para mostrar/esconder campo Transportador e aba Locais preferidos quando [M] Motorista for marcado
-  ['chkM', 'chkO', 'chkP', 'chkT', 'chkA', 'chkG', 'chkC', 'chkE', 'chkU', 'chkL'].forEach(id => {
+  ['chkM', 'chkO', 'chkP', 'chkT', 'chkA', 'chkG', 'chkC', 'chkE', 'chkU', 'chkL', 'chkB'].forEach(id => {
     document.getElementById(id)?.addEventListener('change', function() {
       const chkM = document.getElementById('chkM');
       const divTransportador = document.getElementById('divTransportador');
@@ -4397,7 +4397,7 @@ document.getElementById('filtroRastreado').value = '';
   
   function obterTipoCadastro() {
     const ordem = ['M', 'T', 'C', 'E', 'O', 'P', 'A', 'G', 'U'];
-    const chkIds = { M: 'chkM', T: 'chkT', C: 'chkC', E: 'chkE', O: 'chkO', P: 'chkP', A: 'chkA', G: 'chkG', U: 'chkU', L: 'chkL' };
+    const chkIds = { M: 'chkM', T: 'chkT', C: 'chkC', E: 'chkE', O: 'chkO', P: 'chkP', A: 'chkA', G: 'chkG', U: 'chkU', L: 'chkL', B: 'chkB' };
     const mapeamento = { 'M': 'MOT', 'T': 'TRA', 'C': 'CLI', 'E': 'CLI', 'O': 'CLI', 'P': 'CLI', 'A': 'CLI', 'G': 'CLI', 'U': 'CLI' };
     for (const cod of ordem) {
       const el = document.getElementById(chkIds[cod]);

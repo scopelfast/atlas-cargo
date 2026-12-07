@@ -21,6 +21,8 @@ BEGIN
       ('5.0.Painel', 'estoque', 'WMS', 'estoque'),
       ('5.1.Cadastros', 'estoque-cadastros-wms', 'WMS', 'estoque'),
       ('5.2.Recebimento', 'estoque-recebimento', 'WMS', 'estoque'),
+      ('6.3.Crossdocking', 'estoque-crossdock', 'WMS', 'estoque'),
+      ('6.4.Coletor', 'estoque-coletor', 'WMS', 'estoque'),
       ('5.3.Separação', 'estoque-separacao', 'WMS', 'estoque'),
       ('5.4.Cargas', 'estoque-cargas', 'WMS', 'estoque'),
       ('5.5.Expedição', 'estoque-expedicao', 'WMS', 'estoque'),

@@ -16,7 +16,7 @@
       font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
     }
     .wms-inv-header {
-      margin-bottom: 25px;
+      margin-bottom: 20px;
       padding-bottom: 15px;
       border-bottom: 2px solid var(--light-gray, #e2e8f0);
     }
@@ -1719,10 +1719,6 @@
 
     <div id="tab-operacao" class="wms-inv-panel active">
       <div id="viewLista">
-        <div class="wms-inv-acoes-rapidas" style="display:flex; gap:8px; align-items:center; margin: 0 0 12px; flex-wrap: wrap;">
-          <button type="button" id="btnAbrirTransferencia" class="btn-filtro btn-filtro-novo" title="Mover saldo de um dono para outro (ex.: 100 UN da Mana para a Nutriville). Gera 2 movimentos no ledger + documento auditável."><i class="bx bx-transfer"></i> Transferência entre donos</button>
-          <small class="hint" style="margin: 0;">Use quando o produto está cadastrado no dono errado ou precisa migrar saldo entre clientes do CD.</small>
-        </div>
         <div class="form-dados-card">
           <div class="form-dados-card-header"><i class="bx bx-plus-circle"></i> Novo inventário</div>
           <div class="form-dados-card-body">
@@ -2352,69 +2348,6 @@
       </div>
     </div>
 
-    <div id="modalTransferencia" class="modal" hidden role="dialog" aria-labelledby="modalTransfTitulo">
-      <div class="modal-content modal-dividir-content" style="max-width: 680px;">
-        <h3 id="modalTransfTitulo" style="margin: 0 0 6px;"><i class="bx bx-transfer"></i> Transferência entre donos</h3>
-        <p class="hint" style="margin: 0 0 14px;">
-          Move saldo de um SKU de um dono para outro. Gera <strong>2 movimentos</strong> no
-          ledger de estoque (saída na origem + entrada no destino) e um documento auditável.
-          Se o SKU não existe no destino, o sistema <strong>pergunta antes</strong> se deve
-          cadastrar automaticamente copiando o cadastro da origem.
-        </p>
-        <form id="formTransferencia" onsubmit="return false;">
-          <div class="filtros-grid" style="margin-bottom: 8px;">
-            <div>
-              <label for="transfDonoOrigem">Dono de origem *</label>
-              <select id="transfDonoOrigem" class="form-control" required></select>
-            </div>
-            <div>
-              <label for="transfDonoDestino">Dono de destino *</label>
-              <select id="transfDonoDestino" class="form-control" required></select>
-            </div>
-            <div style="grid-column: span 2;">
-              <label for="transfCodigo">Código do produto (na origem) *</label>
-              <input type="text" id="transfCodigo" class="form-control" maxlength="40" required
-                     placeholder="Ex.: 6031202020 ou 6.03.12.020.20"
-                     list="transfCodigoSugestoes" autocomplete="off" />
-              <datalist id="transfCodigoSugestoes"></datalist>
-              <small class="hint" id="transfCodigoStatus" style="display: block; margin-top: 4px; min-height: 16px;"></small>
-            </div>
-            <div style="grid-column: span 2;">
-              <label for="transfCodigoDestino">Código no destino (se diferente)</label>
-              <input type="text" id="transfCodigoDestino" class="form-control" maxlength="40"
-                     placeholder="Ex.: 6031200600 — deixe vazio se for o mesmo código da origem"
-                     list="transfCodigoDestinoSugestoes" autocomplete="off" />
-              <datalist id="transfCodigoDestinoSugestoes"></datalist>
-              <small class="hint" id="transfCodigoDestinoStatus" style="display: block; margin-top: 4px; min-height: 16px;"></small>
-            </div>
-            <div>
-              <label for="transfLote">Lote (FEFO / informativo)</label>
-              <input type="text" id="transfLote" class="form-control" maxlength="60" placeholder="Preenchido na pré-validação" />
-            </div>
-            <div>
-              <label for="transfValidade">Validade mais curta com saldo</label>
-              <input type="date" id="transfValidade" class="form-control" title="Sugestão FEFO do saldo de lote da origem" />
-            </div>
-            <div>
-              <label for="transfQtd">Quantidade *</label>
-              <input type="number" id="transfQtd" class="form-control" min="0.001" step="0.001" required placeholder="0" />
-            </div>
-            <div>
-              <label for="transfMotivo">Motivo</label>
-              <input type="text" id="transfMotivo" class="form-control" maxlength="255"
-                     placeholder="Ex.: rótulo trocado, migração de cliente" />
-            </div>
-          </div>
-          <div id="transfResumo" class="transf-preview-box" hidden></div>
-          <div class="filtros-actions" style="justify-content: flex-end; gap: 10px; margin-top: 12px;">
-            <button type="button" id="btnTransfCancelar" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Cancelar</button>
-            <button type="button" id="btnTransfPreview" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search-alt"></i> Pré-validar</button>
-            <button type="button" id="btnTransfConfirmar" class="btn-filtro btn-filtro-novo" disabled><i class="bx bx-check"></i> Confirmar transferência</button>
-          </div>
-        </form>
-      </div>
-    </div>
-
     <div id="modalCadProdInv" class="modal" hidden role="dialog" aria-labelledby="modalCadProdTitulo">
       <div class="modal-content">
         <h3 id="modalCadProdTitulo"><i class="bx bx-package"></i> Cadastrar produto do dono</h3>
@@ -2453,6 +2386,6 @@
     </div>
 
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="js/script.js?v=20260812-inv-sku2"></script>
+  <script src="js/script.js?v=20261203-inv-sem-transf"></script>
 </body>
 </html>

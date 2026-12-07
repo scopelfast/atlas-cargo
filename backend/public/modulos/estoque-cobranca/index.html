@@ -8,10 +8,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/modulos.css" />
   <link rel="stylesheet" href="/css/dark-mode.css" />
+  <link rel="stylesheet" href="/css/wms-como-usar.css?v=20261203b" />
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
   <style>
-    .wms-cob-container { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; max-width: 1400px; }
-    .wms-cob-header { margin-bottom: 22px; padding-bottom: 15px; border-bottom: 2px solid #e2e8f0; }
+    .wms-cob-container { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; }
+    .wms-cob-header { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
+    .wms-cob-container .filtros-box h3 { margin: 0 0 20px; color: var(--ac-primary, #0d2137); font-size: 18px; font-weight: 600; }
     .wms-cob-header h2 { margin: 0; font-size: 28px; font-weight: 700; color: #0d2137; display: flex; align-items: center; gap: 10px; }
     .wms-cob-header p { margin: 8px 0 0; color: #64748b; font-size: 14px; line-height: 1.55; max-width: 920px; }
     .filtros-box { background: #fff; border-radius: 14px; padding: 22px 24px; border: 1px solid #e2e8f0; margin-bottom: 18px; box-shadow: 0 4px 14px rgba(15,23,42,.04); }
@@ -77,9 +79,14 @@
     .wms-cob-avisos.is-open .wms-cob-avisos__body { display: block; }
     .wms-cob-avisos ul { margin: 10px 0 0; padding-left: 18px; line-height: 1.5; }
 
-    .wms-cob-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-    .wms-cob-tab { padding: 10px 18px; border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc; font-weight: 600; cursor: pointer; font-size: 14px; color: #334155; display: inline-flex; align-items: center; gap: 6px; }
-    .wms-cob-tab.active { background: #0ea5e9; color: #fff; border-color: #0ea5e9; box-shadow: 0 2px 10px rgba(14,165,233,.25); }
+    .wms-cob-container .tabs.tabs-com-icones { display: flex; flex-wrap: wrap; margin-bottom: 25px; border-bottom: 2px solid var(--light-gray, #e2e8f0); gap: 0; }
+    .wms-cob-container .tabs.tabs-com-icones .tab-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border: none; background: transparent; color: #94a3b8; font-weight: 600; font-size: 15px; cursor: pointer;
+      border-bottom: 2px solid transparent; margin-bottom: -2px; border-radius: 0; box-shadow: none; transition: color 0.2s, border-color 0.2s; font-family: inherit;
+    }
+    .wms-cob-container .tabs.tabs-com-icones .tab-btn i { font-size: 1.15rem; color: inherit; }
+    .wms-cob-container .tabs.tabs-com-icones .tab-btn:hover { color: #64748b; }
+    .wms-cob-container .tabs.tabs-com-icones .tab-btn.active { color: var(--ac-primary, #0d2137); border-bottom-color: var(--ac-primary, #0d2137); background: transparent; }
     .wms-cob-panel { display: none; }
     .wms-cob-panel.active { display: block; }
 
@@ -113,8 +120,14 @@
     html[data-theme='dark'] .wms-cob-container .form-control { background: #0f172a; border-color: #334155; color: #e2e8f0; }
     html[data-theme='dark'] .btn-filtro-limpar { background: #1e293b; color: #e2e8f0; border-color: #334155; }
     html[data-theme='dark'] .btn-filtro-outline { color: #fdba74; border-color: #c2410c; background: #422006; }
-    html[data-theme='dark'] .wms-cob-tab { background: #1e293b; border-color: #334155; color: #e2e8f0; }
-    html[data-theme='dark'] .wms-cob-tab.active { background: #0284c7; border-color: #38bdf8; }
+    html[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones,
+    body[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones { border-bottom-color: #334155; }
+    html[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn,
+    body[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn { color: #94a3b8; background: transparent; }
+    html[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn:hover,
+    body[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn:hover { color: #cbd5e1; }
+    html[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn.active,
+    body[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn.active { color: var(--dc-accent, #82a077); border-bottom-color: var(--dc-accent, #82a077); background: transparent; }
     html[data-theme='dark'] .dashboard-stat-card { background: #0f172a; border-color: #334155; box-shadow: none; }
     html[data-theme='dark'] .dashboard-stat-card.primary { border-left-color: #38bdf8; }
     html[data-theme='dark'] .dashboard-stat-card.success { border-left-color: #34d399; }
@@ -143,16 +156,23 @@
     <div class="wms-cob-header">
       <h2><i class="bx bx-receipt"></i> Cobrança operacional WMS</h2>
       <p>
-        Armazenagem (% sobre pico de valor no período) e expedição (% sobre NF-e expedidas).
-        Data de referência da expedição: <strong>saída no XML da NF</strong>; se ausente, <strong>confirmação da saída</strong> no módulo Expedição.
-        Configure os percentuais em <strong>Cadastros WMS → Dono do estoque</strong>.
+        Calcula a armazenagem (% sobre o pico de valor no período) e a expedição (% sobre as NF-e expedidas).
+        A data da expedição é a saída no XML da NF; se não houver, vale a confirmação no módulo Expedição.
+        Os percentuais ficam no dono do estoque.
       </p>
+    </div>
+
+    <div class="tabs tabs-com-icones wms-cob-tabs" role="tablist">
+      <button type="button" class="tab-btn wms-cob-tab active" data-tab="resumo"><i class="bx bx-pie-chart-alt-2"></i> Resumo</button>
+      <button type="button" class="tab-btn wms-cob-tab" data-tab="armazenagem"><i class="bx bx-package"></i> Armazenagem</button>
+      <button type="button" class="tab-btn wms-cob-tab" data-tab="expedicao"><i class="bx bx-export"></i> Expedição</button>
+      <button type="button" class="tab-btn wms-cob-tab" data-tab="comousar"><i class="bx bx-book-open"></i> Como usar</button>
     </div>
 
     <div id="message" class="message" style="display:none;"></div>
 
     <div class="filtros-box">
-      <h3 style="margin:0 0 14px;font-size:16px;color:inherit;">Período de apuração</h3>
+      <h3>Período de apuração</h3>
       <form id="formFiltrosCobranca">
         <div class="filtros-grid">
           <div>
@@ -174,7 +194,6 @@
           <button type="button" class="btn-filtro btn-filtro-outline" id="btnExportResumo"><i class="bx bx-spreadsheet"></i> Exportar resumo CSV</button>
           <button type="button" class="btn-filtro btn-filtro-outline" id="btnExportExp"><i class="bx bx-export"></i> Exportar NF expedidas CSV</button>
           <button type="button" class="btn-filtro btn-filtro-limpar" id="btnValorEstoque"><i class="bx bx-money"></i> Valor de estoque</button>
-          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnVoltar"><i class="bx bx-arrow-back"></i> Painel Estoque</button>
         </div>
       </form>
     </div>
@@ -188,12 +207,6 @@
     </div>
 
     <div class="wms-stat-grid wms-stat-grid--hero" id="kpisResumo"></div>
-
-    <div class="wms-cob-tabs" role="tablist">
-      <button type="button" class="wms-cob-tab active" data-tab="resumo"><i class="bx bx-pie-chart-alt-2"></i> Resumo</button>
-      <button type="button" class="wms-cob-tab" data-tab="armazenagem"><i class="bx bx-package"></i> Armazenagem</button>
-      <button type="button" class="wms-cob-tab" data-tab="expedicao"><i class="bx bx-export"></i> Expedição</button>
-    </div>
 
     <div id="tab-resumo" class="wms-cob-panel active">
       <div class="wms-cob-charts-row">
@@ -314,6 +327,27 @@
             <tbody id="tblExpedicaoNf"></tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <div id="tab-comousar" class="wms-cob-panel">
+      <div class="filtros-box wms-como-usar">
+        <h3>Para que serve</h3>
+        <p>Mostra, no período, a cobrança de armazenagem (pico do valor de estoque) e a de expedição (NF com saída confirmada). É consulta e exportação.</p>
+        <h3>O que o operador faz</h3>
+        <ol>
+          <li>Informe início e fim. Opcionalmente um dono. <strong>Filtrar</strong>.</li>
+          <li><strong>Resumo</strong> junta os dois percentuais e o total por dono.</li>
+          <li><strong>Armazenagem</strong> usa os snapshots do Valor de estoque. Sem foto no período, o pico não aparece.</li>
+          <li><strong>Expedição</strong> lista carga e NF cuja saída já foi confirmada. Carga só montada não entra.</li>
+          <li>Exporte o CSV para a planilha. Para corrigir preço ou gerar a foto do dia, abra <strong>Valor de estoque</strong>.</li>
+        </ol>
+        <h3>O que esta tela não faz</h3>
+        <ul>
+          <li>Não emite boleto e não bloqueia a operação.</li>
+          <li>Não confirma saída e não altera saldo.</li>
+          <li>Não muda o percentual do dono. O percentual vem do cadastro já gravado.</li>
+        </ul>
       </div>
     </div>
   </div>

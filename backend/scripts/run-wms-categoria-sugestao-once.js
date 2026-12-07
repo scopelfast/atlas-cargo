@@ -10,7 +10,7 @@
  *
  * Variáveis:
  *   WMS_CATEGORIA_JOB_TENANT_ID  — opcional
- *   WMS_CATEGORIA_JOB_CD_DONOS   — ex.: 1 (Mana) ou 1,2
+ *   WMS_CATEGORIA_JOB_CD_DONOS   — ex.: 1 (Cliente 01) ou 1,2
  *   WMS_CATEGORIA_JOB_DRY_RUN    — S = só simula, N = aplica
  */
 

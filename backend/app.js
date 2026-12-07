@@ -58,6 +58,9 @@ const wmsBaixaEstoqueRoutes = require('./routes/wms-baixa-estoque.routes');
 const wmsDiagnosticoSkuRoutes = require('./routes/wms-diagnostico-sku.routes');
 const wmsAuditoriaSaudeRoutes = require('./routes/wms-auditoria-saude.routes');
 const wmsReservasOplRoutes = require('./routes/wms-reservas-opl.routes');
+const wmsEnderecoRoutes = require('./routes/wms-endereco.routes');
+const wmsOcupacaoEnderecoRoutes = require('./routes/wms-ocupacao-endereco.routes');
+const wmsAcondicionamentoRoutes = require('./routes/wms-acondicionamento.routes');
 
 const app = express();
 
@@ -398,6 +401,9 @@ const apiRoutes = [
   { path: '/api', route: wmsDiagnosticoSkuRoutes },
   { path: '/api', route: wmsAuditoriaSaudeRoutes },
   { path: '/api', route: wmsReservasOplRoutes },
+  { path: '/api', route: wmsEnderecoRoutes },
+  { path: '/api', route: wmsOcupacaoEnderecoRoutes },
+  { path: '/api', route: wmsAcondicionamentoRoutes },
   { path: '/api/relatorio-convocacoes', route: relatorioConvocacoesRoutes },
   { path: '/api/logs-acesso', route: logsAcessoRoutes },
   { path: '/api/mapa-viagem', route: mapaViagemRoutes },
@@ -640,7 +646,7 @@ const staticHeaders = (res, filePath, stat) => {
   }
 };
 
-// Apresentação Maranata (deck 21/10) — mesma origem do Atlas/ngrok
+// Apresentação comercial — mesma origem do Atlas/ngrok
 {
   const fsAp = require('fs');
   const apresentacaoDir =
@@ -664,7 +670,7 @@ const staticHeaders = (res, filePath, stat) => {
     app.get('/apresentacao-maranata', goDeck);
     app.get('/apresentacao-maranata/', goDeck);
     app.get('/apresentacao-maranata.html', goDeck);
-    console.log('📽️  Apresentação Maranata: /apresentacao-maranata →', apresentacaoDir);
+    console.log('📽️  Apresentação: /apresentacao-maranata →', apresentacaoDir);
 
     // Deck NOVO — Cenário CD (não altera o deck 21/10)
     const deckCenario = 'Apresentacao_Cenario_CD_SC.html';

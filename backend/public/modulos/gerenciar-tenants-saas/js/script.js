@@ -2109,13 +2109,21 @@
       if (!conf || conf.value.trim() !== tid) {
         return showMsg('msgLimpeza', 'Digite o identificador ' + tid + ' para confirmar.', false);
       }
-      var ok = await saasConfirmModal({
-        title: 'Limpar dados de teste',
-        html: '<p>Isso apaga os dados marcados do tenant <strong>' + escapeHtml(tid) + '</strong>. Usuários, plano e cidades ficam.</p>',
-        confirmHtml: '<i class="bx bx-trash"></i> Limpar',
-        confirmClass: 'btn-filtro btn-filtro-danger',
-        plainFallback: 'Limpar os dados de teste do tenant ' + tid + '?'
-      });
+      var msgLimpar = 'Tem certeza que deseja limpar os dados marcados do tenant ' + tid + '?\nUsuários, plano e cidades ficam.';
+      var ok = typeof window.confirmPadrao === 'function'
+        ? await window.confirmPadrao(msgLimpar, {
+            title: 'Limpar dados de teste',
+            danger: true,
+            confirmText: 'Limpar',
+            cancelText: 'Cancelar'
+          })
+        : await saasConfirmModal({
+            title: 'Limpar dados de teste',
+            html: '<p>' + escapeHtml(msgLimpar).replace(/\n/g, '<br>') + '</p>',
+            confirmHtml: '<i class="bx bx-check"></i> Limpar',
+            confirmClass: 'btn-filtro btn-filtro-danger',
+            plainFallback: msgLimpar
+          });
       if (!ok) return;
       limpandoTeste = true;
       showMsg('msgLimpeza', '', true);

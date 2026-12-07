@@ -4,8 +4,8 @@
 
 **Fontes analisadas (caminhos locais da máquina de desenvolvimento):**
 
-- Espelhos `.txt`: pasta `Maranata` (Mana / Nutriville, vários lotes).  
-- Especificação: `Integracao_OPL.pdf` (solicitação **200593** — integração WMS / exportação OL Teknisa, relatórios **SUP07910.QR2** e retorno **SUP07911.QR2`). Cópia de trabalho: `Maranata\Integracao_OPL.pdf` (OneDrive).  
+- Espelhos `.txt`: pasta `Operação` (Cliente 01 / Cliente 02, vários lotes).  
+- Especificação: `Integracao_OPL.pdf` (solicitação **200593** — integração WMS / exportação OL Teknisa, relatórios **SUP07910.QR2** e retorno **SUP07911.QR2`). Cópia de trabalho: `Operação\Integracao_OPL.pdf` (OneDrive).  
 - **Transcrição estruturada no repositório:** `docs/LAYOUT_OPL_TEKNISA_INTEGRACAO_200593.md` (registros tipo **1** e **2** com INICIO/TAM oficiais; tipo **3** ainda pelo PDF).  
 - NF-e: `c:\SGE\Local\XML\Entrada\` (3 arquivos) e `c:\SGE\Local\XML\Saida\` (4 arquivos `*-nfe.xml`).
 
@@ -23,11 +23,11 @@
 
 ### 1.2 Confirmação nas amostras reais
 
-**Linha tipo 1** (ex.: Mana / Nutriville):
+**Linha tipo 1** (ex.: Cliente 01 / Cliente 02):
 
 - Primeiro caractere: `1`.  
-- Em seguida: **CNPJ de 14 dígitos** do dono operacional (ex.: destino Mana / emitente Nutriville conforme arquivo).  
-- Nome abreviado (ex.: `MANA DO BRASIL S/A - OL`, `NUTRIVILLE RESTAURANTE S/A`) em campo alfanumérico preenchido com espaços.  
+- Em seguida: **CNPJ de 14 dígitos** do dono operacional (ex.: destino Cliente 01 / emitente Cliente 02 conforme arquivo).  
+- Nome abreviado (ex.: `CLIENTE 01 DO BRASIL S/A - OL`, `CLIENTE 02 RESTAURANTE S/A`) em campo alfanumérico preenchido com espaços.  
 - Fechamento com **data compacta** `YYMMDD` (ex.: `220426`, `240426` — alinhado ao conceito `DATA_ARQ` do PDF).
 
 **Linha tipo 2** (cabeçalho de pedido por ponto de entrega):
@@ -45,18 +45,18 @@
 
 > **Importante:** o PDF define também o fluxo de **retorno** da separação (SUP07911.QR2) e telas de **conciliação** Teknisa × OL — úteis para desenhar a **carga de volta** e conferência no Atlas.
 
-### 1.3 Espelho Mana SC — dicionário posicional (amostra única)
+### 1.3 Espelho Cliente 01 SC — dicionário posicional (amostra única)
 
-Foi inferido um mapa **campo a campo** (offsets e comprimentos) a partir do arquivo *“28.04 Espelho Separação Mana SC - Lote 10.txt”*, alinhado à mesma ideia de linhas **1 / 2 / 3**. A **linha 1** da amostra (**71** caracteres) coincide com o **prefixo obrigatório** do registro tipo **1** do PDF (**285** caracteres até transportadora + código estoque) — ver `docs/LAYOUT_OPL_TEKNISA_INTEGRACAO_200593.md`.
+Foi inferido um mapa **campo a campo** (offsets e comprimentos) a partir do arquivo *“28.04 Espelho Separação Cliente 01 SC - Lote 10.txt”*, alinhado à mesma ideia de linhas **1 / 2 / 3**. A **linha 1** da amostra (**71** caracteres) coincide com o **prefixo obrigatório** do registro tipo **1** do PDF (**285** caracteres até transportadora + código estoque) — ver `docs/LAYOUT_OPL_TEKNISA_INTEGRACAO_200593.md`.
 
-- **Detalhe da amostra curta:** `docs/LAYOUT_ESPELHO_SEPARACAO_MANA_TXT.md`  
-- **Fixture:** `docs/amostras/mana-espelho-separacao-lote10.txt`
+- **Detalhe da amostra curta:** `docs/LAYOUT_ESPELHO_SEPARACAO_CLIENTE01_TXT.md`  
+- **Fixture:** `docs/amostras/cliente01-espelho-separacao-lote10.txt`
 
-**Pendência:** validar com Mana; tipo **3** completo e retorno **SUP07911** a partir do PDF.
+**Pendência:** validar com Cliente 01; tipo **3** completo e retorno **SUP07911** a partir do PDF.
 
 ---
 
-## 2. NF-e de **entrada** (fornecedor → Mana / CD)
+## 2. NF-e de **entrada** (fornecedor → Cliente 01 / CD)
 
 Padrão observado: `nfeProc` / `NFe` / `infNFe`, modelo **55**, `tpNF=1` (saída do emitente = entrada no destino).
 
@@ -65,7 +65,7 @@ Padrão observado: `nfeProc` / `NFe` / `infNFe`, modelo **55**, `tpNF=1` (saída
 | Caminho (conceitual) | Uso no Atlas |
 |----------------------|--------------|
 | `emit/CNPJ`, `emit/xNome` | **Fornecedor** (cadastro ou criação na importação). |
-| `dest/CNPJ`, `dest/xNome`, `dest/enderDest/*` | **Cliente / filial** destino (Mana Colombo, etc.). |
+| `dest/CNPJ`, `dest/xNome`, `dest/enderDest/*` | **Cliente / filial** destino (Cliente 01 Colombo, etc.). |
 | `det/prod/cProd` | Código do item na **NF do fornecedor** (de-para para código do dono do estoque). |
 | `det/prod/xProd` | Descrição comercial. |
 | `det/prod/NCM`, `CEST` (quando houver) | Classificação fiscal / categorização logística. |
@@ -78,9 +78,9 @@ Padrão observado: `nfeProc` / `NFe` / `infNFe`, modelo **55**, `tpNF=1` (saída
 
 ---
 
-## 3. NF-e de **saída** (Nutriville → filial / ponto de consumo)
+## 3. NF-e de **saída** (Cliente 02 → filial / ponto de consumo)
 
-Padrão observado: `emit` = Nutriville; `dest` = filial com CNPJ; bloco **`entrega`** com endereço **diferente** do `dest` quando a entrega é em unidade/cozinha específica.
+Padrão observado: `emit` = Cliente 02; `dest` = filial com CNPJ; bloco **`entrega`** com endereço **diferente** do `dest` quando a entrega é em unidade/cozinha específica.
 
 **Nós úteis para expedição / roteirização:**
 

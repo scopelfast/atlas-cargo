@@ -22,5 +22,5 @@ SELECT cg."CDCADASTRO",
    AND upper(trim(e."DS_PONTO_ENTREGA")) LIKE '%6013%HPMP%'
  ORDER BY e."CD_ENDERECO_ENTREGA" DESC;
 
--- CNPJ esperado na NF de saída (emitente/entrega Nutriville):
+-- CNPJ esperado na NF de saída (emitente/entrega Cliente 02):
 -- 08742760004840

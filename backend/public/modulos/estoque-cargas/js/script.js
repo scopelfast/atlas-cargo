@@ -3260,6 +3260,40 @@
       });
   }
 
+  function pintarRomaneiosCrossdock(host, rows, erro) {
+    if (!host) return;
+    if (erro) {
+      host.innerHTML = '<p class="hint">' + escapeHtml(erro) + '</p>';
+      return;
+    }
+    if (!rows.length) {
+      host.innerHTML = '<p class="hint">Nenhum romaneio de crossdock nesta carga.</p>';
+      return;
+    }
+    var html = '<table><thead><tr><th>Romaneio</th><th>Destinatário</th><th>Carga de entrada</th><th>Embarcador</th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      html += '<tr><td>' + escapeHtml(r.CD_ROMANEIO) + '</td><td>' + escapeHtml(r.NOME_DEST || 'Sem dados - Cadastre um cliente') + '</td>';
+      html += '<td>' + escapeHtml(r.codigo_carga || '') + '</td><td>' + escapeHtml(r.embarcador || 'Sem dados - Cadastre um cliente') + '</td></tr>';
+    });
+    html += '</tbody></table>';
+    host.innerHTML = html;
+  }
+
+  function carregarRomaneiosCrossdockSaida(cd) {
+    var host = document.getElementById('cargaCrossdockSaidaLista');
+    if (!host) return;
+    host.innerHTML = '<p class="hint">Carregando romaneios…</p>';
+    fetch('/api/wms/recebimento/crossdock/saida/' + encodeURIComponent(String(cd)) + '/romaneios', { headers: getAuthHeaders() })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) throw new Error((j && j.error) || 'Não foi possível listar os romaneios.');
+          return j;
+        });
+      })
+      .then(function (j) { pintarRomaneiosCrossdock(host, j.romaneios || []); })
+      .catch(function (e) { pintarRomaneiosCrossdock(host, [], e.message || 'Romaneios indisponíveis.'); });
+  }
+
   function abrirDetalheCarga(cd) {
     cdCargaDetalhe = cd;
     cargaResumoDestinosExpandidos = {};
@@ -3301,6 +3335,7 @@
           escapeHtml(formatDh(c.DH_CRIACAO)) +
           '</div>';
         preencherSelectDonoDetalhe(c.CD_DONO);
+        carregarRomaneiosCrossdockSaida(cd);
         preencherSelectsDonoRomCargas();
         var modoSel = document.getElementById('modoListaNfDetalhe');
         if (modoSel) cargaDetalheModoListaNf = modoSel.value === 'plana' ? 'plana' : 'grupo';
@@ -3329,13 +3364,6 @@
       })
       .finally(hideLoading);
   }
-
-  document.getElementById('btnVoltarEstoque') &&
-    document.getElementById('btnVoltarEstoque').addEventListener('click', function () {
-      if (window.parent && typeof window.parent.loadModuleContent === 'function') {
-        window.parent.loadModuleContent('estoque');
-      }
-    });
 
   document.querySelectorAll('.wms-carga-container .tabs .tab-btn').forEach(function (b) {
     b.addEventListener('click', function () {

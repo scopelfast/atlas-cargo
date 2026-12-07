@@ -205,7 +205,7 @@
       <h1 id="apresentacao">Manual Operacional — Gestão de Estoque (WMS)</h1>
       <p class="lead">
         Material de apoio para novos colaboradores. Descreve o fluxo real da operação
-        (Mana e Nutriville) no Atlas Cargo, alinhado às telas do sistema em
+        (Cliente 01 e Cliente 02) no Atlas Cargo, alinhado às telas do sistema em
         <strong>Gestão Estoque</strong>.
       </p>
       <div class="meta">
@@ -226,7 +226,7 @@
 
       <h2 id="visao-geral">Visão geral do fluxo</h2>
       <p>
-        Toda a operação gira em torno de <strong>dois donos de estoque</strong> (ex.: Mana e Nutriville).
+        Toda a operação gira em torno de <strong>dois donos de estoque</strong> (ex.: Cliente 01 e Cliente 02).
         Cada XML, espelho OPL e carga deve estar no <strong>dono correto</strong>. Misturar dono é a causa nº 1 de erro.
       </p>
       <div class="flow">
@@ -246,12 +246,12 @@
         <tbody>
           <tr>
             <td>Recebimento</td>
-            <td>XML NF-e do fornecedor + AF (Mana/Nutri)</td>
+            <td>XML NF-e do fornecedor + AF (Cliente 01/Cliente 02)</td>
             <td>NF conferida e <strong>encerrada</strong> (estoque disponível) + etiquetas</td>
           </tr>
           <tr>
             <td>Separação</td>
-            <td>Arquivo .txt do espelho (Mana/Nutri)</td>
+            <td>Arquivo .txt do espelho (Cliente 01/Cliente 02)</td>
             <td>Picking gravado + reservas de estoque; romaneio (em geral só seco)</td>
           </tr>
           <tr>
@@ -270,7 +270,7 @@
       <h2 id="conceitos">Conceitos que você precisa dominar</h2>
       <h3>Dono do estoque</h3>
       <p>
-        Cada cliente/operação (Mana, Nutriville, etc.) tem um <strong>dono</strong> no cadastro WMS.
+        Cada cliente/operação (Cliente 01, Cliente 02, etc.) tem um <strong>dono</strong> no cadastro WMS.
         Produtos, saldos, de-para, OPL e NF ficam “presos” a esse dono. Sempre selecione o dono
         <em>antes</em> de importar XML ou espelho.
       </p>
@@ -287,7 +287,7 @@
       </ul>
       <h3>OPL / Espelho de separação</h3>
       <p>
-        Arquivo <code>.txt</code> gerado pela operação (Mana/Nutri) com a demanda de picking por pedido/cliente/SKU.
+        Arquivo <code>.txt</code> gerado pela operação (Cliente 01/Cliente 02) com a demanda de picking por pedido/cliente/SKU.
         No Atlas vira um <strong>espelho importado</strong>; o picking e as reservas nascem dele.
       </p>
       <h3>xPed</h3>
@@ -309,8 +309,8 @@
       <div class="card ok">
         <div class="t">História da operação — o que acontece na prática</div>
         <p style="margin:0">
-          O material chega do fornecedor. A equipe confere a NF com a <strong>AF da Mana</strong> e/ou da
-          <strong>Nutriville</strong> (quantidades, códigos, valores). Baixa o XML, dá entrada no Atlas
+          O material chega do fornecedor. A equipe confere a NF com a <strong>AF da Cliente 01</strong> e/ou da
+          <strong>Cliente 02</strong> (quantidades, códigos, valores). Baixa o XML, dá entrada no Atlas
           no <strong>dono correto</strong>, valida de-para e fator (igual ao OL), informa conferente e
           <strong>data em que a mercadoria entrou na doca</strong>, salva a conferência,
           <strong>encerra a NF</strong> e gera as <strong>etiquetas</strong>.
@@ -325,7 +325,7 @@
         </li>
         <li>
           Selecione o <strong>Dono do estoque</strong> <em>antes</em> de enviar
-          (ex.: <strong>1 — Mana</strong> ou Nutriville). O dono é de quem é o estoque,
+          (ex.: <strong>1 — Cliente 01</strong> ou Cliente 02). O dono é de quem é o estoque,
           não o CNPJ do fornecedor emitente.
         </li>
         <li>
@@ -335,14 +335,14 @@
 
       <h3>1.2 Conferir na aba Dados (detalhe da NF)</h3>
       <p>
-        Exemplo real: NF <strong>116542 / série 2</strong>, emitente Pontarollo, destinatário Mana,
-        status <strong>ABERTA</strong>, conferente Ademir/Enzo, recebimento na doca 11/09/2026.
+        Exemplo: NF <strong>000001 / série 1</strong>, emitente Fornecedor 01, destinatário Cliente 01,
+        status <strong>ABERTA</strong>, conferente Conferente 01.
       </p>
       <p>Cabeçalho que você precisa conferir:</p>
       <ul>
-        <li><strong>Dono do estoque</strong> — tem de ser Mana ou Nutri conforme a operação.</li>
+        <li><strong>Dono do estoque</strong> — tem de ser o dono cadastrado para a operação.</li>
         <li><strong>Emitente</strong> — fornecedor (CNPJ da NF).</li>
-        <li><strong>Destinatário</strong> — quem comprou (Mana/Nutri).</li>
+        <li><strong>Destinatário</strong> — quem comprou (Cliente 01/Cliente 02).</li>
         <li><strong>Nº / Série</strong> e datas de emissão × recebimento.</li>
         <li><strong>Status:</strong> ABERTA (ainda não encerrou) · depois ENCerrada / REABERTA.</li>
       </ul>
@@ -355,7 +355,7 @@
 
       <h4>Conferente e data da doca (obrigatórios para encerrar)</h4>
       <ul>
-        <li><strong>Nome do conferente</strong> — quem recebeu/conferiu (ex.: Ademir/Enzo).</li>
+        <li><strong>Nome do conferente</strong> — quem recebeu/conferiu (ex.: Conferente 01).</li>
         <li>
           <strong>Data de recebimento</strong> — dia em que a carga <em>entrou fisicamente</em> na doca
           (pode ser retroativa). Relatórios de estoque/movimentação usam esta data ao encerrar.
@@ -365,7 +365,7 @@
         <div class="t">Atlas × OL — datas diferentes são normais</div>
         <p style="margin:0">
           No exemplo, o Atlas gravou recebimento em <strong>11/09/2026</strong> (doca).
-          No OL (Lançamento de Entrada, unidade 9102 OL Mana Maranata) a mesma NF 000116542
+          No OL (Lançamento de Entrada) a mesma NF 000001
           série 02 pode aparecer com <strong>Data de Entrada 14/09/2026</strong> (lançamento fiscal).
           No WMS vale a data da doca; não “corrija” o Atlas só para copiar a data do OL.
         </p>
@@ -400,7 +400,7 @@
       <ol class="steps">
         <li>
           Em <strong>Produto dono</strong>, digite código ou nome (busca no servidor: código operacional e de estoque).
-          No Mana o sufixo numérico costuma seguir o <code>cProd</code>
+          No Cliente 01 o sufixo numérico costuma seguir o <code>cProd</code>
           (ex.: <code>6210934500</code> → <code>6.21.09.345.00</code>). Sufixo com letras importa.
         </li>
         <li>
@@ -420,7 +420,7 @@
           Descartável/embalagem sem controle não exige.
         </li>
         <li>
-          Política do dono (ex. Mana): validade informada deve deixar pelo menos
+          Política do dono (ex. Cliente 01): validade informada deve deixar pelo menos
           <strong>90 dias</strong> até o vencimento. Abaixo disso bloqueia sem
           <span class="btn">Salvar com liberação</span> /
           <span class="btn">Encerrar NF com liberação</span> (supervisor).
@@ -486,7 +486,7 @@
       <div class="card ok">
         <div class="t">História da operação</div>
         <p style="margin:0">
-          Chegam os arquivos <code>.txt</code> de espelho (Mana e Nutriville). Cada um é importado
+          Chegam os arquivos <code>.txt</code> de espelho (Cliente 01 e Cliente 02). Cada um é importado
           no <strong>dono correspondente</strong>. Gera-se a impressão do romaneio de separação
           (com filtros). <strong>Na prática, normalmente não se imprime resfriado/congelado nesta etapa</strong>:
           frios são separados no momento da expedição, com base nas notas já vinculadas à carga.
@@ -558,7 +558,7 @@
       <div class="card ok">
         <div class="t">História da operação</div>
         <p style="margin:0">
-          Mana e Nutriville faturam e geram XML das NF-e de saída com base nos pedidos de separação.
+          Cliente 01 e Cliente 02 faturam e geram XML das NF-e de saída com base nos pedidos de separação.
           Esses XMLs entram no Atlas; montam-se as <strong>cargas</strong>; em seguida a distribuição
           obedece regras de <strong>número da rota</strong>, <strong>destinos</strong> e
           <strong>datas previstas de entrega</strong> (informação presente na NF e nos pedidos do OPL).
@@ -825,13 +825,13 @@
         <li><span class="btn">Encerrar</span> → gera ajustes · emita <span class="btn">Ata / PDF</span> ou CSV.</li>
         <li><span class="btn">Reabrir</span> — estorna ajustes (uso controlado).</li>
       </ol>
-      <p>Atalho para <span class="btn">Transferência entre donos</span> aparece na operação (ex.: ajustar saldo Mana → Nutriville).</p>
+      <p>Atalho para <span class="btn">Transferência entre donos</span> aparece na operação (ex.: ajustar saldo Cliente 01 → Cliente 02).</p>
 
       <!-- ========== TRANSFERÊNCIAS ========== -->
       <h2 id="transferencias">7. Transferências entre donos</h2>
       <p><strong>Menu:</strong> Gestão Estoque → <em>Transferências</em></p>
       <p>
-        Move quantidade de um dono de estoque para outro (ex.: Mana → Nutriville), gerando documento
+        Move quantidade de um dono de estoque para outro (ex.: Cliente 01 → Cliente 02), gerando documento
         e dois movimentos no ledger.
       </p>
       <ol class="steps">
@@ -847,7 +847,7 @@
         <ol class="checklist">
           <li>□ XMLs de entrada no <strong>dono certo</strong>; de-para e fator conferidos com a AF/OL; conferência salva; NF <strong>encerrada</strong> (farol vermelho) + etiquetas se a operação exigir.</li>
           <li>□ Etiquetas geradas quando a operação exige.</li>
-          <li>□ Espelhos OPL Mana/Nutri importados; picking do seco salvo; reservas aplicadas.</li>
+          <li>□ Espelhos OPL Cliente 01/Cliente 02 importados; picking do seco salvo; reservas aplicadas.</li>
           <li>□ XMLs de saída importados; cadastros de entrega ok.</li>
           <li>□ Cargas criadas / distribuídas por rota; descrição clara (rota + data + motorista).</li>
           <li>□ Romaneios ¹/² impressos conforme necessidade (seco na separação; frio na expedição).</li>

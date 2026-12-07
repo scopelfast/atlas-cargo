@@ -1,6 +1,8 @@
 'use strict';
 
 const { pool } = require('../config/db');
+const { anexarClassificacaoCrossdock } = require('./wms-posicao-crossdock.service');
+const { anexarEnderecosNaPosicao } = require('./wms-endereco.service');
 
 function schemaMissing(err) {
   return err && (err.code === '42P01' || err.code === '42703');
@@ -246,7 +248,7 @@ async function listarPosicaoEstoque(tenantId, cdDonoOpt) {
         validade_raw,
         SUM(qtd) AS qtd_entrada
       FROM linhas
-      WHERE cd_produto IS NOT NULL AND qtd > 0
+      WHERE cd_produto IS NOT NULL
       GROUP BY "TENANT_ID", "CD_DONO", cd_produto, lote, validade_raw
     ),
     inv_ag AS (
@@ -495,7 +497,12 @@ async function listarPosicaoEstoque(tenantId, cdDonoOpt) {
   try {
     const r = await pool.query(sql, params);
     const avisos = [...AVISOS_PADRAO];
-    const linhas = (r.rows || []).map((row) => mapLinhaPosicao(row));
+    const linhasBase = (r.rows || []).map((row) => mapLinhaPosicao(row));
+    const classificado = await anexarClassificacaoCrossdock(tenantId, cdDonoOpt, linhasBase);
+    const linhasComEndereco = await anexarEnderecosNaPosicao(tenantId, cdDonoOpt, classificado.linhas);
+    const { anexarOcupacaoNaPosicao } = require('./wms-ocupacao-endereco.service');
+    const linhas = await anexarOcupacaoNaPosicao(tenantId, cdDonoOpt, linhasComEndereco);
+    if (classificado.aviso) avisos.push(classificado.aviso);
     if (!linhas.length) {
       const extras = await avisosQuandoPosicaoVazia(tenantId, cdDonoOpt);
       extras.forEach((a) => avisos.push(a));
@@ -531,6 +538,14 @@ function linhasParaCsv(rows) {
     'QTD_RESERVA_SKU',
     'QTD_SALDO_SKU',
     'QTD_DISPONIVEL_SKU',
+    'QTD_CROSSDOCK',
+    'QTD_CROSSDOCK_SKU',
+    'CROSSDOCK_LOTES',
+    'QTD_EXPEDIDA_SKU',
+    'ENDERECOS',
+    'QTD_ENDERECADA',
+    'QTD_SEM_ENDERECO',
+    'DIVERGENCIA_ENDERECAMENTO',
   ];
   const qtyCols = new Set([
     'QTD_ENTRADA',
@@ -540,6 +555,11 @@ function linhasParaCsv(rows) {
     'QTD_RESERVA_SKU',
     'QTD_SALDO_SKU',
     'QTD_DISPONIVEL_SKU',
+    'QTD_CROSSDOCK',
+    'QTD_CROSSDOCK_SKU',
+    'QTD_EXPEDIDA_SKU',
+    'QTD_ENDERECADA',
+    'QTD_SEM_ENDERECO',
   ]);
   const esc = (v, col) => {
     if (v == null) return '';
@@ -549,7 +569,7 @@ function linhasParaCsv(rows) {
       return String(Math.round(n));
     }
     const s = String(v);
-    if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    if (/[";,\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
     return s;
   };
   const head = cols.join(';');

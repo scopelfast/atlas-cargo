@@ -95,11 +95,11 @@ Entre **304** e **351** constam quatro valores numéricos (12 posições, 2 deci
 
 ## Registro tipo **3** — linha de item
 
-O PDF original contém a tabela completa do tipo `3` (produto, quantidades, `COD_PRODUTO`, volumes, etc.). **Não reproduzida aqui linha a linha** — usar o **mesmo PDF** como fonte da verdade; o projeto mantém inferência parcial em `docs/LAYOUT_ESPELHO_SEPARACAO_MANA_TXT.md` (amostra curta) até congelar `layout_opl_v1`.
+O PDF original contém a tabela completa do tipo `3` (produto, quantidades, `COD_PRODUTO`, volumes, etc.). **Não reproduzida aqui linha a linha** — usar o **mesmo PDF** como fonte da verdade; o projeto mantém inferência parcial em `docs/LAYOUT_ESPELHO_SEPARACAO_CLIENTE01_TXT.md` (amostra curta) até congelar `layout_opl_v1`.
 
 ---
 
-## Arquivos curtos (ex.: Mana — 71 / 540 / 149 caracteres)
+## Arquivos curtos (ex.: Cliente 01 — 71 / 540 / 149 caracteres)
 
 Alguns exports contêm **apenas o prefixo** da especificação (ex.: cabeçalho tipo 1 com **71** caracteres = campos até **DATA_ARQ**, sem transportadora). O parser deve aceitar **linha mais curta** que o máximo teórico, tratando ausência como **espaços** ou *trim* controlado.
 
@@ -112,16 +112,16 @@ Alguns exports contêm **apenas o prefixo** da especificação (ex.: cabeçalho 
 | Dicionário tipo **3** completo no repositório | Pendente: extrair tabela do PDF (ou anexar página como referência interna). |
 | **Registro retorno** SUP07911 | Para implementação de carga de volta / conciliação. |
 | **Fixtures** de teste | Manter amostras anonimizadas em `docs/amostras/` + testes unitários de *slice*. |
-| **Versão de layout** | Campo/config `layout_opl_mana_sc_v1` vs `teknisa_285_848` após validar com operação. |
+| **Versão de layout** | Campo/config `layout_opl_v1` vs `teknisa_285_848` após validar com operação. |
 
-Com o **PDF** + esta transcrição + amostra Mana, já é possível iniciar o **parser posicional** e marcar campos “a confirmar” com testes de regressão quando chegarem novos arquivos.
+Com o **PDF** + esta transcrição + amostra Cliente 01, já é possível iniciar o **parser posicional** e marcar campos “a confirmar” com testes de regressão quando chegarem novos arquivos.
 
 ### Implementação Atlas (MVP)
 
 - **DDL:** `backend/scripts/wms_separacao_opl_postgres.sql` (executar no PostgreSQL do tenant).  
 - **API:** `POST /api/wms/separacao/opl/importar` (multipart `arquivo` + opcional `CD_DONO`), `GET /api/wms/separacao/opl/importacoes` (filtros opcionais: `codDest`, `nomeDest`, `cidade`, `uf`, `numPedido`, `nmArquivo` — restringem a arquivos com pedido destino correspondente), `GET .../importacoes/:cdOplArquivo`, `DELETE .../importacoes/:cdOplArquivo`, `PUT .../importacoes/:cdOplArquivo/picking` (body `{ "itens": [{ "cdOplItem", "qtColetada" }] }`).  
 - **Romaneio impressão:** `GET .../importacoes/:cdOplArquivo/romaneio?conservacao=todos|refri|seco&agruparItens=0|1&folhas=dest|continuo` — HTML (agrupa por destinatário; conservação prioriza `WMS_PRODUTO_DONO.TIPO_ARMAZENAGEM` + categoria por match de código só-dígitos e `CD_DONO` do espelho quando houver; fallback heurística na descrição). Serviço: `backend/services/wms-opl-relatorio-romaneio.service.js`.  
-- **Parser:** `backend/services/wms-opl-parser.service.js` (linha tipo **3** com offsets **0-based** Mana; tipos **1** e **2** com campos **1-based** PDF).  
+- **Parser:** `backend/services/wms-opl-parser.service.js` (linha tipo **3** com offsets **0-based** Cliente 01; tipos **1** e **2** com campos **1-based** PDF).  
 - **Torre:** módulo `estoque-separacao` — importar `.txt`, listar, abrir detalhe, informar **qtd coletada** e salvar; botão **Gerar romaneio** na aba Detalhe.
 
 ---

@@ -202,6 +202,43 @@
       border-color: var(--ac-accent, #0ea5e9);
       box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
     }
+    .viagens-container .data-hora-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .viagens-container .data-hora-wrap .form-control {
+      width: 100%;
+      padding-right: 40px;
+    }
+    .viagens-container .btn-data-hora {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 32px;
+      border: 0;
+      background: transparent;
+      color: var(--ac-accent, #506d48);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .viagens-container .data-hora-nativo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      border: 0;
+      padding: 0;
+    }
     /* Roteiro e valores: mesma grade e tipografia que Identificação; só o par distância+botão precisa de flex */
     .viagens-container .filtros-grid .distancia-wrap {
       display: flex;
@@ -400,16 +437,13 @@
     }
     .convocacao-modal-meta {
       margin: 0 0 10px 0;
-      color: #475569;
+      color: #f8fafc;
       font-size: 15px;
     }
-    .convocacao-modal-meta strong {
-      color: #0f172a;
-      font-weight: 600;
-    }
+    .convocacao-modal-meta strong,
     .convocacao-modal-meta-valor {
-      color: #334155;
-      font-weight: 500;
+      color: #f8fafc;
+      font-weight: 700;
     }
     .convocacao-modal-alerta {
       margin-top: 16px;
@@ -2079,7 +2113,7 @@
                 </div>
                 <div>
                   <label for="viagemDataInclusao">Data Inclusão</label>
-                  <input type="datetime-local" id="viagemDataInclusao" readonly class="form-control">
+                  <input type="text" id="viagemDataInclusao" readonly class="form-control" placeholder="dd/mm/aaaa hh:mm" autocomplete="off">
                 </div>
                 <div>
                   <label for="viagemContratador">Contratador</label>
@@ -2110,11 +2144,23 @@
                 </div>
                 <div>
                   <label for="viagemDataInicio">Data Início Prevista *</label>
-                  <input type="datetime-local" id="viagemDataInicio" required class="form-control">
+                  <div class="data-hora-wrap">
+                    <input type="text" id="viagemDataInicio" required class="form-control" inputmode="numeric" maxlength="16" placeholder="dd/mm/aaaa hh:mm" autocomplete="off" spellcheck="false" title="Dia/mês/ano e hora de 00 a 23">
+                    <button type="button" class="btn-data-hora" title="Escolher data e hora" aria-label="Escolher data e hora">
+                      <i class='bx bx-calendar' aria-hidden="true"></i>
+                      <input type="datetime-local" class="data-hora-nativo" data-alvo="viagemDataInicio" tabindex="-1" aria-hidden="true">
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label for="viagemDataFim">Data Fim Prevista *</label>
-                  <input type="datetime-local" id="viagemDataFim" required class="form-control">
+                  <div class="data-hora-wrap">
+                    <input type="text" id="viagemDataFim" required class="form-control" inputmode="numeric" maxlength="16" placeholder="dd/mm/aaaa hh:mm" autocomplete="off" spellcheck="false" title="Dia/mês/ano e hora de 00 a 23">
+                    <button type="button" class="btn-data-hora" title="Escolher data e hora" aria-label="Escolher data e hora">
+                      <i class='bx bx-calendar' aria-hidden="true"></i>
+                      <input type="datetime-local" class="data-hora-nativo" data-alvo="viagemDataFim" tabindex="-1" aria-hidden="true">
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label for="viagemRastreado">Exige Veículo Rastreado *</label>
@@ -2201,7 +2247,7 @@
                 <div>
                   <label for="viagemDistancia">Distância (km)</label>
                   <div class="distancia-wrap">
-                    <input type="number" id="viagemDistancia" step="0.01" min="0" class="form-control">
+                    <input type="text" id="viagemDistancia" inputmode="decimal" placeholder="0,00" class="form-control" autocomplete="off">
                     <button type="button" id="btnCalcularDistancia" class="btn btn-info btn-calcular-distancia" title="Calcular distância entre origem e destino">
                       <i class='bx bx-calculator'></i> Calcular
                     </button>
@@ -2209,7 +2255,7 @@
                 </div>
                 <div>
                   <label for="viagemFrete">Frete</label>
-                  <input type="number" id="viagemFrete" step="0.01" min="0" placeholder="0.00" class="form-control">
+                  <input type="text" id="viagemFrete" inputmode="decimal" placeholder="0,00" class="form-control" autocomplete="off">
                 </div>
                 <div>
                   <label for="viagemMoeda">Moeda</label>
@@ -2223,11 +2269,11 @@
                 </div>
                 <div>
                   <label for="viagemPeso">Peso</label>
-                  <input type="number" id="viagemPeso" step="0.001" min="0" placeholder="0.000" class="form-control">
+                  <input type="text" id="viagemPeso" inputmode="decimal" placeholder="0,000" class="form-control" autocomplete="off">
                 </div>
                 <div>
                   <label for="viagemCubagem">Cubagem (M³)</label>
-                  <input type="number" id="viagemCubagem" step="0.001" min="0" placeholder="0.000" class="form-control">
+                  <input type="text" id="viagemCubagem" inputmode="decimal" placeholder="0,000" class="form-control" autocomplete="off">
                 </div>
               </div>
             </div>
@@ -2397,7 +2443,15 @@
             <span style="font-size: 0.9em; font-weight: 500;">Destino</span>
           </div>
           <div style="display: flex; align-items: center; gap: 8px;">
-            <div style="width: 40px; height: 4px; background: var(--ac-accent, #0ea5e9); border-radius: 2px;"></div>
+            <div style="width: 20px; height: 20px; background: var(--ac-accent, #506d48); border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; font-size: 12px;">📍</div>
+            <span style="font-size: 0.9em; font-weight: 500;">Passagem</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 20px; height: 20px; background: #f39c12; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; font-size: 12px;">⏸</div>
+            <span style="font-size: 0.9em; font-weight: 500;">Parada</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="width: 40px; height: 4px; background: var(--ac-accent, #506d48); border-radius: 2px;"></div>
             <span style="font-size: 0.9em; font-weight: 500;">Rota</span>
           </div>
         </div>
@@ -3093,7 +3147,7 @@
   <script src="/js/skeleton-loader.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <!-- Sistema simplificado de mapas -->
-  <script src="/js/map-helper.js?v=202609151845"></script>
+  <script src="/js/map-helper.js?v=20261206-legenda"></script>
   <!-- Compatibilidade com código antigo -->
   <script src="/js/map-config.js?v=20260915-tiles"></script>
   <script src="/js/log-helper.js"></script>
@@ -3101,7 +3155,7 @@
   <script src="/js/grid-editor.js?v=202603311045"></script>
   <!-- Socket.io é carregado por websocket-torre.js quando necessário -->
   <script src="js/websocket-torre.js"></script>
-  <script src="js/script.js?v=20261127numbr"></script>
+  <script src="js/script.js?v=20261206-conv-grid"></script>
 
   <!-- Modal Dados Completos do Veículo -->
   <div id="modalDadosVeiculo" class="modal-tratamento" style="display: none;">

@@ -57,6 +57,19 @@ function btnDiagHtml(r) {
   );
 }
 
+function seloEnderecamentoHtml(r) {
+  if (r.QTD_ENDERECADA == null && r.QTD_SEM_ENDERECO == null) return '';
+  const sem = Number(r.QTD_SEM_ENDERECO);
+  const diverge = r.DIVERGENCIA_ENDERECAMENTO === 'S' || (Number.isFinite(sem) && sem < 0);
+  return (
+    `<span class="sku-badge sku-badge-end" title="Quantidade distribuída em endereços. Não entra no saldo, na reserva nem no disponível.">Endereçada ${formatQtd(r.QTD_ENDERECADA)}</span>` +
+    `<span class="sku-badge sku-badge-sem" title="Saldo oficial menos a quantidade endereçada. É calculado e não fica gravado.">Sem endereço ${formatQtd(r.QTD_SEM_ENDERECO)}</span>` +
+    (diverge
+      ? `<span class="sku-badge sku-badge-div" title="A ocupação está acima do saldo oficial. O saldo oficial permanece visível e nenhuma ocupação foi apagada.">Divergência ${formatQtd(r.QTD_SEM_ENDERECO)}</span>`
+      : '')
+  );
+}
+
 function badgesSkuHtml(r) {
   const saldo = Number(r.QTD_SALDO_SKU) || 0;
   const zerado = Math.abs(saldo) < 1e-9;
@@ -64,6 +77,11 @@ function badgesSkuHtml(r) {
     r.QTD_ENTRADA_SKU != null && Number.isFinite(Number(r.QTD_ENTRADA_SKU))
       ? Number(r.QTD_ENTRADA_SKU)
       : null;
+  const cdk = Number(r.QTD_CROSSDOCK_SKU);
+  const temCdk = Number.isFinite(cdk) && cdk > 0;
+  const expedida = Number(r.QTD_EXPEDIDA_SKU);
+  const temExpedida = Number.isFinite(expedida) && Math.abs(expedida) > 1e-9;
+  const lotes = String(r.CROSSDOCK_LOTES_SKU || '').trim();
   return (
     `<span class="sku-badges">` +
     (entSku != null
@@ -71,7 +89,21 @@ function badgesSkuHtml(r) {
       : '') +
     `<span class="sku-badge" title="Saídas acumuladas no ledger do SKU (não por validade)">Saídas ${formatQtd(r.QTD_SAIDA_SKU)}</span>` +
     `<span class="sku-badge" title="Reservas OPL">Res. ${formatQtd(r.QTD_RESERVA_SKU)}</span>` +
-    `<span class="sku-badge sku-badge-saldo${zerado ? ' is-zero' : ''}" title="Saldo ledger do produto">Saldo <strong>${formatQtd(saldo)}</strong></span>` +
+    `<span class="sku-badge sku-badge-disp" title="Saldo menos reserva OPL. A fase do lote de cross-dock não reduz este número.">Disp. ${formatQtd(r.QTD_DISPONIVEL_SKU)}</span>` +
+    `<span class="sku-badge sku-badge-saldo${zerado ? ' is-zero' : ''}" title="Saldo físico do produto. Cross-dock não entra de novo nesta conta.">Saldo <strong>${formatQtd(saldo)}</strong></span>` +
+    (temCdk
+      ? `<span class="sku-badge sku-badge-cdk" title="${esc('Quantidade da NF encerrada vinculada a lote de cross-dock. Já está no saldo e não soma de novo.' + (lotes ? ' Lotes: ' + lotes : ''))}">Cross-dock ${formatQtd(cdk)}</span>`
+      : '') +
+    (temCdk && lotes
+      ? `<span class="sku-badge sku-badge-cdk-lote" title="Lote de cross-dock relacionado">Lote ${esc(lotes)}</span>`
+      : '') +
+    (temExpedida
+      ? `<span class="sku-badge sku-badge-exp" title="Quantidade já confirmada na expedição (saída menos estorno). Associar carga ao lote não entra aqui.">Exped. ${formatQtd(expedida)}</span>`
+      : '') +
+    (String(r.ENDERECOS || '').trim()
+      ? `<span class="sku-badge" title="Endereço físico informativo. Não altera saldo, reserva nem disponível.">End. ${esc(r.ENDERECOS)}</span>`
+      : '') +
+    seloEnderecamentoHtml(r) +
     (zerado ? `<span class="sku-badge sku-badge-hist">zerado</span>` : '') +
     `</span>`
   );
@@ -114,13 +146,19 @@ function rowValidadeHtml(r, exibirColDono, exibirColCons) {
     : r.ORIGEM_INVENTARIO
       ? ' <span class="tag-origem" title="Saldo registrado no inventário">inv.</span>'
       : '';
+  const cdkLinha = Number(r.QTD_CROSSDOCK) || 0;
+  const lotesLinha = String(r.CROSSDOCK_LOTES || '').trim();
+  const cdkTag =
+    cdkLinha > 0
+      ? ` <span class="tag-origem tag-cdk" title="Quantidade desta validade vinculada ao lote de cross-dock. Não soma ao saldo.">cross-dock ${formatQtd(cdkLinha)}${lotesLinha ? ' · ' + esc(lotesLinha) : ''}</span>`
+      : '';
   return (
     `<tr class="sku-val${fefoZero ? ' sku-val-zero' : ''}">` +
     (exibirColDono ? '<td class="muted"></td>' : '') +
     '<td class="muted sku-indent">↳ validade</td>' +
     '<td class="muted"></td>' +
     (exibirColCons ? `<td class="muted">${esc(r.TIPO_ARMAZENAGEM || '—')}</td>` : '') +
-    `<td>${esc(r.LOTE || '—')}${origemLinha}</td>` +
+    `<td>${esc(r.LOTE || '—')}${origemLinha}${cdkTag}</td>` +
     `<td>${esc(r.VALIDADE_BR || r.VALIDADE || '—')}</td>` +
     `<td class="num">${formatQtd(r.QTD_ENTRADA)}</td>` +
     `<td class="num fefo">${fefo}</td>` +
@@ -198,7 +236,7 @@ function buildTabelasAgrupadasPorDono(linhas, optsSeparadores) {
     const tit = labelDonoLinha(rows[0]);
     parts.push(
       `<h2 class="grupo-dono">${esc(tit)}</h2>` +
-        `<table>${theadHtml(false, exibirColCons)}${buildTabelaCorpo(rows, false, optsSeparadores)}</table>`
+        `<div class="tabela-scroll"><table>${theadHtml(false, exibirColCons)}${buildTabelaCorpo(rows, false, optsSeparadores)}</table></div>`
     );
   }
   return parts.join('');
@@ -230,13 +268,13 @@ function buildPosicaoEstoqueHtml({
   const dh = geradoEm ? new Date(geradoEm) : new Date();
   const dhBr = esc(dh.toLocaleString('pt-BR'));
   const donosUnicos = new Set(lista.map((r) => (r.CD_DONO != null ? String(r.CD_DONO) : '')));
-  /** Sempre agrupa por dono (cabeçalho "1 — Mana") — mesmo com 1 dono no
+  /** Sempre agrupa por dono (cabeçalho "1 — Cliente 01") — mesmo com 1 dono no
    *  resultado. Evita dúvida quando o filtro pede vários donos e só um tem linhas. */
   const exibirColCons = exibirColunaConservacao(camposQuebra);
   const optsSep = { modo: modoSep, exibirColCons };
   const tabelaHtml = lista.length
     ? buildTabelasAgrupadasPorDono(lista, optsSep)
-    : `<table>${theadHtml(false, exibirColCons)}<tbody><tr><td colspan="${contarColunasPosicao(false, exibirColCons)}">Sem linhas.</td></tr></tbody></table>`;
+    : `<div class="tabela-scroll"><table>${theadHtml(false, exibirColCons)}<tbody><tr><td colspan="${contarColunasPosicao(false, exibirColCons)}">Sem linhas.</td></tr></tbody></table></div>`;
 
   const avisoHtml = (avisos || [])
     .map((a) => `<li>${esc(a)}</li>`)
@@ -289,9 +327,10 @@ function buildPosicaoEstoqueHtml({
 <head>
 <meta charset="utf-8"/>
 <title>Posição de estoque — WMS</title>
+<script>try{if(localStorage.getItem('theme')==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
 <style>
 @page { size: A4 portrait; margin: 12mm; }
-body { font-family: system-ui, "Segoe UI", sans-serif; font-size: 10pt; color: #0f172a; margin: 0; padding-bottom: 48px; }
+body { font-family: system-ui, "Segoe UI", sans-serif; font-size: 10pt; color: #0f172a; background: #fff; margin: 0; padding-bottom: 48px; }
 h1 { font-size: 16pt; margin: 0 0 6px; }
 h2.grupo-dono { font-size: 12pt; margin: 18px 0 8px; padding: 6px 8px; background: #f1f5f9; border-left: 4px solid #0ea5e9; }
 .meta { font-size: 9.5pt; line-height: 1.45; color: #334155; margin-bottom: 10px; }
@@ -304,6 +343,7 @@ td.fefo { font-weight: 600; color: #0f766e; }
 td.muted { color: #94a3b8; border-color: #e2e8f0; }
 .sku-indent { padding-left: 14px !important; font-size: 8.5pt; }
 tr.sku-cab td { background: #f8fafc; border-top: 2px solid #94a3b8; font-weight: 600; }
+tr.sku-val td { background: #fff; }
 tr.sku-cab-zero td { background: #f1f5f9; color: #64748b; }
 tr.sku-val-zero td { color: #94a3b8; }
 .sku-cod { white-space: nowrap; }
@@ -312,9 +352,54 @@ tr.sku-val-zero td { color: #94a3b8; }
 .sku-badge { display: inline-block; font-size: 8pt; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: #e2e8f0; color: #334155; white-space: nowrap; }
 .sku-badge-saldo { background: #ccfbf1; color: #0f766e; }
 .sku-badge-saldo.is-zero { background: #e2e8f0; color: #64748b; }
+.sku-badge-disp { background: #e0f2fe; color: #075985; }
+.sku-badge-cdk, .sku-badge-cdk-lote { background: #ffedd5; color: #9a3412; }
+.sku-badge-exp { background: #ede9fe; color: #5b21b6; }
+.sku-badge-end { background: #dbeafe; color: #1e3a8a; }
+.sku-badge-sem { background: #f1f5f9; color: #334155; }
+.sku-badge-div { background: #fee2e2; color: #991b1b; }
 .sku-badge-hist { background: #fee2e2; color: #991b1b; }
 .tag-origem { color: #1d4ed8; font-size: 8pt; font-weight: 600; }
+.tag-cdk { color: #9a3412; }
 .tag-alerta { color: #b45309; }
+.tabela-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media screen and (max-width: 800px) {
+  body { padding: 8px 8px 64px; }
+  h1 { font-size: 14pt; }
+  th, td { padding: 4px; }
+  .sku-cod { white-space: normal; }
+}
+@media screen {
+  html[data-theme="dark"] body { background: #0f172a; color: #e2e8f0; }
+  html[data-theme="dark"] h1,
+  html[data-theme="dark"] h2.grupo-dono { color: #e2e8f0; }
+  html[data-theme="dark"] h2.grupo-dono { background: #1e293b; border-left-color: #38bdf8; }
+  html[data-theme="dark"] .meta,
+  html[data-theme="dark"] .aviso { color: #94a3b8; }
+  html[data-theme="dark"] th,
+  html[data-theme="dark"] td { border-color: #334155; color: #e2e8f0; }
+  html[data-theme="dark"] th { background: #1e293b; }
+  html[data-theme="dark"] tr.sku-cab td { background: #1e293b; border-top-color: #475569; }
+  html[data-theme="dark"] tr.sku-cab-zero td { background: #0f172a; color: #94a3b8; }
+  html[data-theme="dark"] tr.sku-val td { background: #0f172a; }
+  html[data-theme="dark"] td.muted,
+  html[data-theme="dark"] tr.sku-val-zero td { color: #94a3b8; }
+  html[data-theme="dark"] td.fefo { color: #5eead4; }
+  html[data-theme="dark"] .sku-badge { background: #334155; color: #e2e8f0; }
+  html[data-theme="dark"] .sku-badge-saldo { background: #134e4a; color: #ccfbf1; }
+  html[data-theme="dark"] .sku-badge-disp { background: #0c4a6e; color: #e0f2fe; }
+  html[data-theme="dark"] .sku-badge-cdk,
+  html[data-theme="dark"] .sku-badge-cdk-lote { background: #7c2d12; color: #ffedd5; }
+  html[data-theme="dark"] .sku-badge-exp { background: #4c1d95; color: #ede9fe; }
+  html[data-theme="dark"] .sku-badge-end { background: #1e3a8a; color: #dbeafe; }
+  html[data-theme="dark"] .sku-badge-sem { background: #334155; color: #e2e8f0; }
+  html[data-theme="dark"] .sku-badge-div { background: #7f1d1d; color: #fecaca; }
+  html[data-theme="dark"] .tag-origem { color: #93c5fd; }
+  html[data-theme="dark"] .tag-cdk { color: #fdba74; }
+  html[data-theme="dark"] .saldo-grp-sep td { background: #1e293b; color: #e2e8f0; border-top-color: #334155; }
+  html[data-theme="dark"] .toolbar { background: #1e293b; border-top-color: #334155; }
+  html[data-theme="dark"] .toolbar button { background: #334155; color: #e2e8f0; border: 1px solid #475569; }
+}
 .saldo-grp-sep td {
   background: #eff6ff; font-weight: 700; font-size: 9.5pt; color: #1e3a8a;
   border-top: 2px solid #93c5fd; padding: 6px 8px;

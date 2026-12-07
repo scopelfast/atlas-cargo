@@ -1,7 +1,7 @@
 # WMS — Inventário: orientação de processo
 
-**Status:** documento de referência operacional — **Fase 1 implementada** (documento, snapshot, CSV, encerramento com `INVENTARIO_AJUSTE` por SKU).  
-**Relaciona com:** `docs/WMS_ESTRATEGIA_INVENTARIO_ALERTAS_DASHBOARDS.md`, `docs/RF_WMS_ATLAS_v1.md` (M12 Inventário).  
+**Status:** documento de referência operacional. No código estão a carga inicial, o inventário geral, o cíclico (fase 3a) e as fases 3b a 3b.7. A fase 2 deste roadmap (saldo oficial por lote) não foi implementada. As fases 3c e 3d não foram implementadas. Consolidado em 03/12/2026 com o código de `wms-inventario.service.js` e de `wms-recebimento.controller.js`. Esta passagem não reexecutou teste e não consultou `atlas_cargo_prd`.  
+**Relaciona com:** `docs/WMS_ESTRATEGIA_INVENTARIO_ALERTAS_DASHBOARDS.md`, `docs/RF_WMS_ATLAS_v1.md` (M12 Inventário), `docs/EVOLUCAO_WMS_PLANO_MESTRE.md` (seção 18).  
 **Tela no Atlas:** menu **WMS — Inventário** (`estoque-inventario`).
 
 ---
@@ -16,13 +16,17 @@ Garantir que **contagem física** do armazém se reflita no saldo do Atlas com *
 
 | Camada | Fonte |
 |--------|--------|
-| Entradas | NF-e de entrada **encerradas** — quantidades em `CONFERENCIA_JSON` (produto, lote, validade, qtd convertida) |
-| Saídas / ajustes | `WMS_MOVIMENTO_ESTOQUE` (ex.: `EXPEDICAO_SAIDA` na confirmação da expedição) |
-| Saldo por produto (SKU) | Soma entradas encerradas + soma movimentos |
-| Detalhe lote/validade | Vem das linhas de recebimento; movimento ainda é **por produto** no MVP |
-| Reservas | `WMS_RESERVA_ESTOQUE_OPL` reduz **disponível** na separação (não altera o físico) |
+| Entradas | NF-e de entrada **encerradas** — `qtdConvertida` numérica em `CONFERENCIA_JSON`, também zero e negativa |
+| Saídas / ajustes | `WMS_MOVIMENTO_ESTOQUE` (expedição, baixa, transferência, `INVENTARIO_AJUSTE`) |
+| Saldo oficial | Por SKU: soma das entradas encerradas + soma de `QTD` no ledger. É a conta que separação, reserva e cobertura usam |
+| Lote e validade na contagem | Informação da linha do inventário e, depois do encerramento, de `WMS_INVENTARIO_SALDO_LOTE`. Não são, por si só, saldo oficial por lote |
+| Lote e validade na posição | Linhas de detalhe (NF, contagem publicada ou transferência). O saldo do cabeçalho do SKU não é a soma dessas linhas |
+| Endereço | Texto livre na planilha, ou o cadastro informativo quando o script dele estiver no banco. Nenhum dos dois altera o saldo oficial |
+| Reservas | `WMS_RESERVA_ESTOQUE_OPL` reduz o **disponível** (`saldo − reserva`). Não altera o físico |
 
-**Regra de ouro:** inventário futuro grava apenas **diferença** (ajuste), não substitui NF-e nem reimporta XML com mesma chave.
+**Regra de ouro:** o encerramento grava apenas a **diferença por SKU** (`INVENTARIO_AJUSTE`). Não substitui a NF-e, não reimporta XML com a mesma chave e não cria saldo por endereço nem por lote.
+
+O encerramento também publica, quando a tabela existe, a quantidade contada em `WMS_INVENTARIO_SALDO_LOTE` para linhas `CONTADO` ou `APROVADO` com quantidade maior que zero. O comentário do script diz que o saldo do SKU continua no ledger. Se a tabela não existir, o ajuste do SKU segue e essa publicação é ignorada.
 
 ---
 
@@ -64,29 +68,33 @@ Os três tipos coexistem. O cíclico **não substitui** o geral: ele aumenta a f
 - Alinhar com operação: recebimento/expedição durante a contagem (pausar ou registrar que movimentos após o corte entram no próximo ciclo).
 - Verificar **reservas OPL** (relatório de posição mostra saldo e reserva).
 
-### 5.2 Abertura (no Atlas — quando implementado)
+### 5.2 Abertura (na tela Inventário)
 
-- Documento **Inventário**: tenant, dono, tipo `GERAL` ou `INICIAL`, status `EM_CONTAGEM`, responsável, **data/hora de corte**.
-- Exportar **snapshot** (equivalente ao relatório **Posição de estoque** na data de corte).
-
-**Enquanto o módulo não encerra inventário:** use **WMS → Relatórios → Saldo / posição → CSV** como snapshot manual e guarde o arquivo com data no nome.
+- **Novo**: tipo Geral, Carga inicial ou Cíclico. O cíclico também nasce em **Gerar lista de ciclo**.
+- **Gerar snapshot** grava o saldo do sistema naquele corte. É a base da comparação. Não conte antes de ter esse corte no inventário geral.
+- Itens não contados: **Manter saldo** (o padrão) ou **Zerar**, este só com o supervisor.
 
 ### 5.3 Contagem física (campo)
 
-- Contar por endereço/pallet conforme procedimento interno.
-- Registrar na planilha canônica (seção 6).
+- Contar o que está fisicamente no armazém. O endereço na tela, quando aparecer, só indica o lugar. Não movimenta saldo.
+- Registrar na planilha canônica (seção 6) ou digitar na tabela.
 
-### 5.4 Importação e divergências (futuro)
+### 5.4 Importação e divergências
 
-- Validar: produto existe; lote/validade obrigatórios; datas; duplicidade código+lote+validade.
-- Calcular: `QTD_AJUSTE = QTD_CONTADA − QTD_SISTEMA_SNAPSHOT`.
-- Itens só no sistema (não contados): decidir política antes do dia D — **zerar** ou **não alterar** (ver seção 8).
+- **Importar CSV** ou **Adicionar SKU**. A chave que não duplica é código + lote + validade.
+- O ajuste da linha é contado menos o snapshot. Revise o resumo por produto antes de encerrar.
+- Divergência se aprova ou se manda **Recontar**. Não encerre uma divergência grande sem o supervisor olhar.
 
 ### 5.5 Encerramento
 
-- Supervisor aprova quando necessário.
-- Gravar `WMS_MOVIMENTO_ESTOQUE` com `TP_MOVIMENTO = INVENTARIO_AJUSTE` (implementação pendente).
-- Status do documento: `ENCERRADO` (irreversível; estorno só com documento futuro).
+- **Encerrar** grava um `INVENTARIO_AJUSTE` por SKU com diferença. A chave é `INV_AJUSTE|I{id}|P{produto}`. `ON CONFLICT DO NOTHING` impede o mesmo ajuste duas vezes enquanto essa chave existir. O endereço da linha não entra no movimento. No cíclico, linha `PENDENTE`, `DIVERGENTE` ou `RECONTAR` bloqueia o encerramento. No geral e na carga inicial, esse bloqueio não existe.
+- **Reabrir** está no botão da própria tela, para documento `CANCELADO` ou `ENCERRADO`. Não se usa baixa nem XML inventado.
+
+Reabrir `CANCELADO` só devolve o documento para `EM_CONTAGEM`. O ledger não muda.
+
+Reabrir `ENCERRADO` estorna. Para cada `INVENTARIO_AJUSTE` cuja chave ainda é `INV_AJUSTE|I{id}|%`, o serviço grava a quantidade inversa, com chave `INV_ESTORNO_REABERTURA|I{id}|P{produto}|M{movimento}` e `ON CONFLICT DO NOTHING`. A chave original passa a `INV_AJUSTE_REABERTO|...`, para um encerramento seguinte poder gravar de novo. O movimento antigo permanece. As linhas de `WMS_INVENTARIO_SALDO_LOTE` daquele inventário são apagadas quando a tabela existe. O documento volta para `EM_CONTAGEM` e `DH_ENCERRAMENTO` fica nulo.
+
+Uma segunda reabertura, com o documento já em contagem, responde que só é possível reabrir cancelado ou encerrado. Não lança outro estorno. Se o inventário for encerrado de novo, a reabertura seguinte estorna só os ajustes novos, porque os antigos já não usam a chave `INV_AJUSTE|I{id}|`.
 
 ### 5.6 Pós-inventário
 
@@ -236,10 +244,10 @@ A tolerância vem em ordem de precedência:
 
 | Fase | Entrega |
 |------|---------|
-| **3a** | Geração da lista por 6 critérios + criação automática do inventário |
-| **3b (atual)** | Status por SKU + tolerância configurável + recontagem + aprovação supervisor + bloqueio do encerramento |
-| **3c** | Calendário de ciclos (A semanal / B quinzenal / C mensal) + KPI cobertura/acuracidade |
-| **3d** | Mobile (scanner + contagem cega) |
+| **3a** | Geração da lista por 6 critérios + criação automática do inventário. **No código.** |
+| **3b a 3b.7** | Status, tolerância, recontagem, aprovação, e as entregas 3b.1 a 3b.7 da seção 11. **No código.** Suíte automatizada não localizada. Aplicação dos scripts no operacional não reconfirmada em 03/12/2026 |
+| **3c** | Calendário de ciclos (A semanal / B quinzenal / C mensal) + KPI cobertura/acuracidade. **Não implementado** |
+| **3d** | Mobile (scanner + contagem cega). **Não implementado** |
 
 ---
 
@@ -296,7 +304,7 @@ Registrar as respostas na ata interna e revisar antes de cada inventário.
 |------|---------|
 | **0** | Documento + menu + template CSV |
 | **1** | `WMS_INVENTARIO` + snapshot + import CSV + encerrar → `WMS_MOVIMENTO_ESTOQUE` (`INVENTARIO_AJUSTE`) por SKU |
-| **2** | Ajuste e saldo por lote/validade |
+| **2** | Saldo oficial por lote/validade. **Não implementado.** O que existe é a publicação da contagem em `WMS_INVENTARIO_SALDO_LOTE`, detalhe, não saldo |
 | **3a** | Inventário cíclico — geração da lista por 6 critérios + criação automática do inventário CICLICO |
 | **3b** | Status por SKU + tolerância configurável + recontagem + aprovação supervisor + bloqueio do encerramento |
 | **3b.1** | Edição inline (Contada / Lote / Validade) + **Dividir linha** (múltiplas validades por SKU) + **Reativar inventário** cancelado + auto-heal de `ST_LINHA` no detalhe e no encerramento |
@@ -305,17 +313,17 @@ Registrar as respostas na ata interna e revisar antes de cada inventário.
 | **3b.4** | **Auditoria de Saúde do Estoque** — varredura batch do tenant: NF-e encerradas com itens zerados / sem cdProduto (agrupado por NF), SKUs `(só mov.)`, saldo SKU negativo, NF-e abertas há > N dias, cadastros duplicados. Aba dedicada em `estoque-relatorios` + HTML imprimível com lupa de diagnóstico em cada linha. |
 | **3b.5** | **Trava anti-"NF encerrada em branco"** — bloqueia o `encerrarRecebimento` quando qualquer item da `CONFERENCIA_JSON` tem produto resolvido mas `qtdRecebida == null`. Aceita `0` explícito (operador confirmou "não recebi"). Defesa em profundidade: validação no front (botão **Encerrar NF**) + no backend (controller). Salvar continua permitido em branco. |
 | **3b.6** | **Reservas OPL órfãs** — diagnóstico + saneamento. Serviço classifica reservas em `ATIVA` (espelho ainda tem carga pendente) ou `ORFA` (todas expedidas). Endpoints `GET/POST /api/wms/reservas-opl/[orfas|limpar-orfas]`. Bloco F na Auditoria de Saúde com botão de limpeza segura. Bloco "Reservas OPL" no modal de diagnóstico de SKU (lupa) dos relatórios Posição, Movimentação e Auditoria. |
-| **3b.7 (atual)** | **`DH_PRIMEIRO_ENCERRAMENTO`** — coluna nova em `WMS_NFE_ENTRADA` que **não é sobrescrita em reaberturas**. `encerrarRecebimento` usa `COALESCE("DH_PRIMEIRO_ENCERRAMENTO", CURRENT_TIMESTAMP)`. Relatório de Movimentação usa `DH_PRIMEIRO_ENCERRAMENTO` como data oficial da entrada (fallback `DH_ENCERRAMENTO`). Script `adicionar_dh_primeiro_encerramento_nfe_postgres.sql` faz `ALTER TABLE ADD COLUMN IF NOT EXISTS` + backfill. Resiliente a schema antigo via cache de `information_schema.columns`. Também: **corrigidos nomes de colunas** (`CD_NFE`, `NUMERO_NF`, `SERIE` no lugar de `CD_NFE_ENTRADA`/`NU_NF`/`NU_SERIE`) nos services 3b.3/3b.4/3b.6 que estavam quebrando o diagnóstico. Script `wms_diagnostico_nf_nao_soma_postgres.sql` reescrito com `WITH params AS (...)` no lugar de `\set` (psql-only) para rodar em pgAdmin/DBeaver. |
+| **3b.7** | **`DH_PRIMEIRO_ENCERRAMENTO`** — coluna em `WMS_NFE_ENTRADA` que o `COALESCE` não sobrescreve na reabertura. O relatório de Movimentação usa essa coluna quando ela existe e, na falta, `DH_ENCERRAMENTO`. O código consulta `information_schema.columns` e segue no schema antigo se a coluna não estiver no banco. Script `adicionar_dh_primeiro_encerramento_nfe_postgres.sql` (`ADD COLUMN IF NOT EXISTS` + backfill). Aplicação em `atlas_cargo_prd` não reconfirmada em 03/12/2026. Também: nomes de coluna corrigidos nos serviços 3b.3/3b.4/3b.6 (`CD_NFE`, `NUMERO_NF`, `SERIE`). O script `wms_diagnostico_nf_nao_soma_postgres.sql` usa `WITH params AS (...)` em vez de `\set` |
 | **3c** | Calendário de ciclos (A/B/C) + KPI cobertura/acuracidade |
 | **3d** | Mobile contagem (scanner + cega) |
 
-**DDL:** `backend/scripts/criar_wms_inventario_postgres.sql` + `backend/scripts/adicionar_tipo_ciclico_inventario_postgres.sql` (Fase 3a) + `backend/scripts/adicionar_status_recontagem_inventario_postgres.sql` (Fase 3b) + `backend/scripts/criar_wms_transferencia_dono_postgres.sql` (Fase 3b.2)  
+**DDL:** `backend/scripts/criar_wms_inventario_postgres.sql` + `backend/scripts/adicionar_tipo_ciclico_inventario_postgres.sql` (Fase 3a) + `backend/scripts/adicionar_status_recontagem_inventario_postgres.sql` (Fase 3b) + `backend/scripts/adicionar_wms_inventario_saldo_lote_postgres.sql` (detalhe da contagem, não saldo oficial) + `backend/scripts/criar_wms_transferencia_dono_postgres.sql` (Fase 3b.2) + `backend/scripts/adicionar_dh_primeiro_encerramento_nfe_postgres.sql` (Fase 3b.7). Aplicação desses scripts em `atlas_cargo_prd` não foi reconfirmada em 03/12/2026.  
 **API (Fase 3b.1):**
 - `PATCH /api/wms/inventario/:cdInventario/linhas/:cdLinha/contagem` — registra/atualiza `QTD_CONTADA` de uma linha (edição inline da coluna *Contada*). Recalcula `ST_LINHA` no servidor.
 - `PATCH /api/wms/inventario/:cdInventario/linhas/:cdLinha` — atualiza `LOTE` e/ou `VALIDADE` da linha. Valida formato `YYYY-MM-DD` e rejeita se já existir outra linha com mesma chave (`CODIGO_PRODUTO + LOTE + VALIDADE`) no mesmo inventário.
 - `POST /api/wms/inventario/:cdInventario/linhas/:cdLinha/dividir` — cria uma **linha-irmã** do mesmo SKU com `LOTE`/`VALIDADE`/`QTD_CONTADA` informados; novas linhas têm `QTD_SISTEMA_SNAPSHOT=0`, `ORIGEM='MANUAL'` e referência da linha-mãe na `OBSERVACAO` (rastreabilidade sem alterar o schema).
 - `DELETE /api/wms/inventario/:cdInventario/linhas/:cdLinha` — exclui uma linha do inventário. Útil para descartar "linhas-fantasma" do snapshot que sobraram após o `Dividir`. Regras: inventário não pode estar `ENCERRADO`/`CANCELADO` (use `reativar` se necessário) e a linha não pode estar `APROVADO` (use `recontar` para destravar antes). Auditoria via `SG_USER` no cabeçalho. Não afeta saldo — o inventário ainda está em janela operacional.
-- `POST /api/wms/inventario/:cdInventario/reativar` — só admite quando `ST_INVENTARIO='CANCELADO'`; retorna o inventário para `EM_CONTAGEM` preservando linhas/contagens. Auditado por `SG_USUARIO_ALTERACAO` + `DH_ATUALIZACAO`.
+- `POST /api/wms/inventario/:cdInventario/reativar` — admite `CANCELADO` e `ENCERRADO`. Cancelado volta para `EM_CONTAGEM` sem ledger. Encerrado estorna como na seção 5.5 e também volta para `EM_CONTAGEM`. Outro status responde 409. O usuário da sessão entra em `SG_USER`.
 - `obterInventarioDetalhe` aplica **auto-heal de `ST_LINHA`**: se uma linha vier `PENDENTE` com `QTD_CONTADA` preenchida (legado), o status é recalculado em memória para o cliente e um `UPDATE` assíncrono corrige o banco sem bloquear a resposta. `encerrarInventario` chama `recalcularStatusLinhasInventario` **antes** de gerar movimentos para garantir consistência final.
 
 **API (Fase 3b.2 — adicionar SKU manual + transferência entre donos):**
@@ -394,10 +402,10 @@ Registrar as respostas na ata interna e revisar antes de cada inventário.
 
 **Dividir linha (múltiplas validades no mesmo SKU):** ícone de bifurcação na coluna *Ações* abre o modal `#modalDividir`. Caso de uso típico: inventário inicial subido com validade fictícia (`31/12/2026`) que precisa ser desmembrado em datas reais.
 
-**Reativar inventário cancelado:** botão `#btnReativarInv` aparece apenas quando `ST_INVENTARIO='CANCELADO'`. Retorna o inventário para `EM_CONTAGEM` sem perder histórico.
+**Reabrir:** o botão `#btnReativarInv` aparece com `CANCELADO` ou `ENCERRADO`. No cancelado, o rótulo reativa e o ledger não muda. No encerrado, o rótulo é **Reabrir** e a confirmação avisa o estorno. O comportamento é o da seção 5.5. Linhas e contagens permanecem.
 
 **Coluna "Sist. linha":** mostra `QTD_SISTEMA_SNAPSHOT` apenas na **primeira linha** de cada SKU. Linhas subsequentes do mesmo código exibem `↑ mesmo SKU` (evita o erro de interpretação "o saldo está duplicado"). Quantidades formatadas pela função `fmtQtd()` no front: inteiros aparecem sem decimais (`1709`), frações até 3 casas (`1.234,567`).
 
 ---
 
-*Última atualização: Fase 3b.6 — **Reservas OPL órfãs**: classifica reservas em `ATIVA`/`ORFA` reusando o matching de `listarCargasNaoExpedidasMesmoEspelhoOpl`. Auditoria de Saúde ganhou cartão e bloco F com botão `🧹 Limpar reservas órfãs`. Diagnóstico de SKU mostra reservas pendentes por espelho. Resolve o caso "tenho saldo mas a trava diz que falta" (caso DETERGENTE ALKIM). Mantém 3b.1 a 3b.5.*
+*Última atualização: 03/12/2026. O saldo oficial permanece por SKU. Lote e validade da contagem, e `WMS_INVENTARIO_SALDO_LOTE`, não são saldo oficial por lote. O encerramento gera `INVENTARIO_AJUSTE` por SKU. Endereço não altera esse saldo. A reabertura de documento encerrado estorna com chave própria e não apaga o movimento antigo; a de documento cancelado não mexe no ledger. As fases 3b.1 a 3b.7 estão no código. A 3b.7 depende da coluna `DH_PRIMEIRO_ENCERRAMENTO`, cujo script não foi reconfirmado em `atlas_cargo_prd`. As fases 3c, 3d e o saldo oficial por lote continuam fora. A 3b.6 (reservas órfãs) permanece como descrita acima.*

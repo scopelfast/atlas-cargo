@@ -61,7 +61,7 @@ SELECT trim(n."NUMERO_NF") AS numero_nf,
    AND trim(n."NUMERO_NF") = '17689'   -- <<< TROQUE pelo numero_nf do passo 1
  ORDER BY ln->>'cProd';
 
--- ========== 3) NUTRIVILLE 6004 (sem precisar do número da NF) ==========
+-- ========== 3) CLIENTE 02 6004 (sem precisar do número da NF) ==========
 SELECT trim(n."NUMERO_NF") AS numero_nf,
        trim(ln->>'cProd') AS codigo,
        ln->>'qCom' AS qcom,

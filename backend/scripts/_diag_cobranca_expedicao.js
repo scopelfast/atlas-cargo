@@ -4,7 +4,7 @@ const { pool } = require('../config/db');
 const svc = require('../services/wms-cobranca-operacional.service');
 const { isoDateFromDb } = require('../services/wms-estoque-valor.service');
 
-const REF = { Nutriville: 20085.08, Mana: 133818.89 };
+const REF = { Cliente 02: 20085.08, Cliente 01: 133818.89 };
 
 async function main() {
   const tenant = 'default';
@@ -38,27 +38,27 @@ async function main() {
       if (nome.includes('mana')) mana += ln.VALOR_NF || 0;
       else if (nome.includes('nutri')) nutri += ln.VALOR_NF || 0;
     }
-    console.log(dt, 'Mana:', mana.toFixed(2), 'Nutriville:', nutri.toFixed(2));
+    console.log(dt, 'Cliente 01:', mana.toFixed(2), 'Cliente 02:', nutri.toFixed(2));
   }
 
   for (const corte of ['2026-06-15', '2026-06-20', '2026-06-25', '2026-06-28']) {
-    const ate = { Mana: 0, Nutriville: 0, outros: 0 };
-    const depois = { Mana: 0, Nutriville: 0, outros: 0 };
+    const ate = { Cliente 01: 0, Cliente 02: 0, outros: 0 };
+    const depois = { Cliente 01: 0, Cliente 02: 0, outros: 0 };
     for (const ln of linhas) {
       const dt = isoDateFromDb(ln.DH_SAIDA);
       const v = ln.VALOR_NF || 0;
       const nome = (ln.NM_DONO || '').toLowerCase();
-      const bucket = nome.includes('mana') ? 'Mana' : nome.includes('nutri') ? 'Nutriville' : 'outros';
+      const bucket = nome.includes('mana') ? 'Cliente 01' : nome.includes('nutri') ? 'Cliente 02' : 'outros';
       if (dt <= corte) ate[bucket] += v;
       else depois[bucket] += v;
     }
     console.log(`\n--- Corte ${corte} ---`);
     console.log('Até:', ate, '| Depois:', depois);
     console.log(
-      'Até diff Mana vs ref:',
-      (ate.Mana - REF.Mana).toFixed(2),
-      '| Nutriville:',
-      (ate.Nutriville - REF.Nutriville).toFixed(2)
+      'Até diff Cliente 01 vs ref:',
+      (ate.Cliente 01 - REF.Cliente 01).toFixed(2),
+      '| Cliente 02:',
+      (ate.Cliente 02 - REF.Cliente 02).toFixed(2)
     );
   }
 
@@ -98,24 +98,24 @@ async function main() {
   console.log('\n=== Cobrança sistema (8% típico) ===');
   for (const d of dash.expedicao.resumoPorDono) {
     const pct = d.PCT_COBRANCA_EXPEDICAO || 8;
-    console.log(d.NM_DONO, 'cobr', d.cobrancaEstimada, `(${pct}%)`, 'ref diff', (d.cobrancaEstimada - (REF[d.NM_DONO] || REF[d.NM_DONO?.includes?.('Mana') ? 'Mana' : ''] || 0)).toFixed(2));
+    console.log(d.NM_DONO, 'cobr', d.cobrancaEstimada, `(${pct}%)`, 'ref diff', (d.cobrancaEstimada - (REF[d.NM_DONO] || REF[d.NM_DONO?.includes?.('Cliente 01') ? 'Cliente 01' : ''] || 0)).toFixed(2));
   }
 
   // Cargas por dono com cobrança
   const porCarga = {};
   for (const ln of linhas) {
     const nome = (ln.NM_DONO || '').toLowerCase();
-    const dono = nome.includes('mana') ? 'Mana' : nome.includes('nutri') ? 'Nutriville' : 'outros';
+    const dono = nome.includes('mana') ? 'Cliente 01' : nome.includes('nutri') ? 'Cliente 02' : 'outros';
     const k = ln.CD_CARGA;
     if (!porCarga[k]) porCarga[k] = { CD_CARGA: k, dono, nf: 0, nfs: 0, dt: isoDateFromDb(ln.DH_SAIDA) };
     porCarga[k].nf += ln.VALOR_NF || 0;
     porCarga[k].nfs += 1;
   }
-  const cargasMana = Object.values(porCarga).filter((c) => c.dono === 'Mana').sort((a, b) => b.dt.localeCompare(a.dt) || b.nf - a.nf);
-  const cargasNutri = Object.values(porCarga).filter((c) => c.dono === 'Nutriville').sort((a, b) => b.dt.localeCompare(a.dt) || b.nf - a.nf);
-  console.log('\n=== Últimas 5 cargas Mana (por NF total) ===');
+  const cargasMana = Object.values(porCarga).filter((c) => c.dono === 'Cliente 01').sort((a, b) => b.dt.localeCompare(a.dt) || b.nf - a.nf);
+  const cargasNutri = Object.values(porCarga).filter((c) => c.dono === 'Cliente 02').sort((a, b) => b.dt.localeCompare(a.dt) || b.nf - a.nf);
+  console.log('\n=== Últimas 5 cargas Cliente 01 (por NF total) ===');
   console.log(cargasMana.slice(0, 5).map((c) => ({ ...c, nf: c.nf.toFixed(2), cobr8: (c.nf * 0.08).toFixed(2) })));
-  console.log('\n=== Últimas 5 cargas Nutriville ===');
+  console.log('\n=== Últimas 5 cargas Cliente 02 ===');
   console.log(cargasNutri.slice(0, 5).map((c) => ({ ...c, nf: c.nf.toFixed(2), cobr8: (c.nf * 0.08).toFixed(2) })));
 
   // Alternativa: data emissão NF
@@ -193,11 +193,11 @@ async function main() {
   const cortes = ['2026-06-26', '2026-06-27', '2026-06-28', '2026-06-29', '2026-06-30'];
   console.log('\n=== Cobrança 8% excluindo saídas a partir de... ===');
   for (const corte of cortes) {
-    const t = { Mana: 0, Nutriville: 0 };
+    const t = { Cliente 01: 0, Cliente 02: 0 };
     for (const r of rawRows.rows) {
       const dt = isoDateFromDb(r.DH_SAIDA);
       if (!dt || dt >= corte) continue;
-      const nome = (r.NOME || '').includes('Mana') ? 'Mana' : (r.NOME || '').includes('Nutri') ? 'Nutriville' : '?';
+      const nome = (r.NOME || '').includes('Cliente 01') ? 'Cliente 01' : (r.NOME || '').includes('Nutri') ? 'Cliente 02' : '?';
       t[nome] = (t[nome] || 0) + svc.valorNfNota(r);
     }
     console.log(

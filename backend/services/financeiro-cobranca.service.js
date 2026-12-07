@@ -73,6 +73,32 @@ function centavosParaReais(centavos) {
   return Math.round(c) / 100;
 }
 
+function fmtBRLCentavos(centavos) {
+  const n = Math.round(Number(centavos) || 0);
+  return (n / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+/** Linha única para baixa e WhatsApp. Sem ajuste, linha vazia e o valor exibido é a fatura. */
+function textoAjusteFinanceiro(valorCentavos, ajusteCentavos, liquidadoCentavos) {
+  const fatura = Math.round(Number(valorCentavos) || 0);
+  const temAjuste =
+    ajusteCentavos != null && ajusteCentavos !== '' && Number.isFinite(Number(ajusteCentavos));
+  const ajuste = temAjuste ? Math.round(Number(ajusteCentavos)) : 0;
+  const liquidado =
+    liquidadoCentavos != null &&
+    liquidadoCentavos !== '' &&
+    Number.isFinite(Number(liquidadoCentavos))
+      ? Math.round(Number(liquidadoCentavos))
+      : fatura + ajuste;
+  if (!ajuste) {
+    return { fatura, ajuste: 0, liquidado: fatura, linha: '', valorExibir: fatura };
+  }
+  const nome = ajuste > 0 ? 'acréscimo' : 'desconto';
+  const linha =
+    `fatura ${fmtBRLCentavos(fatura)} · ${nome} ${fmtBRLCentavos(Math.abs(ajuste))} · liquidado ${fmtBRLCentavos(liquidado)}`;
+  return { fatura, ajuste, liquidado, linha, valorExibir: liquidado };
+}
+
 /**
  * Calcula centavos a partir da base VLFRETE e componentes CONEXAO ativos.
  * Arredonda cada parcela comercialmente e soma.
@@ -626,25 +652,32 @@ async function listarDecisoesCobranca(tenantId, filtros = {}) {
   const where = [];
   if (tid && tid !== '__all__') {
     params.push(tid);
-    where.push(`"TENANT_ID" = $${params.length}`);
+    where.push(`d."TENANT_ID" = $${params.length}`);
   }
   if (filtros.resultado) {
     params.push(String(filtros.resultado).toUpperCase());
-    where.push(`"RESULTADO" = $${params.length}`);
+    where.push(`d."RESULTADO" = $${params.length}`);
   }
   if (filtros.idConvocacao != null && String(filtros.idConvocacao).trim() !== '') {
     params.push(parseInt(filtros.idConvocacao, 10));
-    where.push(`"IDCONVOCACAO" = $${params.length}`);
+    where.push(`d."IDCONVOCACAO" = $${params.length}`);
   }
   if (filtros.idViagem != null && String(filtros.idViagem).trim() !== '') {
     params.push(filtros.idViagem);
-    where.push(`"IDVIAGEM" = $${params.length}`);
+    where.push(`d."IDVIAGEM" = $${params.length}`);
   }
   params.push(lim);
   const sql = `
-    SELECT * FROM "FIN_COBRANCA_DECISAO"
+    SELECT d.*,
+           c."AJUSTE_CENTAVOS",
+           c."VL_LIQUIDADO_CENTAVOS",
+           c."STATUS" AS "STATUS_COBRANCA"
+      FROM "FIN_COBRANCA_DECISAO" d
+      LEFT JOIN "FIN_COBRANCA" c
+        ON c."ID" = d."ID_COBRANCA"
+       AND c."TENANT_ID" = d."TENANT_ID"
      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-     ORDER BY "DH" DESC, "ID" DESC
+     ORDER BY d."DH" DESC, d."ID" DESC
      LIMIT $${params.length}`;
   const r = await pool.query(sql, params);
   return r.rows || [];
@@ -1152,10 +1185,8 @@ async function baixarCobrancaManual(tenantId, id, usuario, motivo, ip, opts) {
       throw new ErroFinanceiro('Valor liquidado inválido.', 400, 'LIQUIDADO_INVALIDO');
     }
 
-    const det =
-      (ajuste === 0
-        ? detBase
-        : `${detBase} | original=${valorOrig}c ajuste=${ajuste}c liquidado=${liquidado}c`).slice(0, 400);
+    const txtAj = textoAjusteFinanceiro(valorOrig, ajuste, liquidado);
+    const det = (txtAj.linha ? `${detBase} | ${txtAj.linha}` : detBase).slice(0, 400);
 
     await client.query(
       `UPDATE "FIN_COBRANCA"
@@ -1261,7 +1292,9 @@ async function resumoTenant(tenantId) {
         COUNT(*) FILTER (WHERE "STATUS" = 'PAGA')::int AS pagas,
         COUNT(*) FILTER (WHERE "STATUS" = 'CANCELADA')::int AS canceladas,
         COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'ABERTA'), 0)::bigint AS centavos_abertos,
-        COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos,
+        COALESCE(SUM(COALESCE("VL_LIQUIDADO_CENTAVOS", "VALOR_CENTAVOS")) FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos,
+        COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_fatura,
+        COALESCE(SUM(COALESCE("AJUSTE_CENTAVOS", 0)) FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_ajuste,
         COUNT(*) FILTER (WHERE "STATUS" = 'ABERTA' AND "MODALIDADE" = 'CONEXAO')::int AS abertas_conexao,
         COUNT(*) FILTER (WHERE "STATUS" = 'ABERTA' AND "MODALIDADE" = 'USO_PLATAFORMA')::int AS abertas_uso,
         COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'ABERTA' AND "MODALIDADE" = 'CONEXAO'), 0)::bigint AS centavos_abertos_conexao,
@@ -1294,7 +1327,7 @@ async function resumoConsolidado() {
         COUNT(*) FILTER (WHERE "STATUS" = 'PAGA')::int AS pagas,
         COUNT(*) FILTER (WHERE "STATUS" = 'CANCELADA')::int AS canceladas,
         COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'ABERTA'), 0)::bigint AS centavos_abertos,
-        COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos
+        COALESCE(SUM(COALESCE("VL_LIQUIDADO_CENTAVOS", "VALOR_CENTAVOS")) FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos
        FROM "FIN_COBRANCA"
       WHERE "MODALIDADE" = 'USO_PLATAFORMA'
         AND (
@@ -1310,7 +1343,9 @@ async function resumoConsolidado() {
         COUNT(*) FILTER (WHERE "STATUS" = 'PAGA')::int AS pagas,
         COUNT(*) FILTER (WHERE "STATUS" = 'CANCELADA')::int AS canceladas,
         COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'ABERTA'), 0)::bigint AS centavos_abertos,
-        COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos
+        COALESCE(SUM(COALESCE("VL_LIQUIDADO_CENTAVOS", "VALOR_CENTAVOS")) FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos,
+        COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_fatura,
+        COALESCE(SUM(COALESCE("AJUSTE_CENTAVOS", 0)) FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_ajuste
        FROM "FIN_COBRANCA"
       WHERE "MODALIDADE" = 'CONEXAO'`
   );
@@ -1324,7 +1359,7 @@ async function resumoConsolidado() {
           COUNT(*) FILTER (WHERE c."STATUS" = 'ABERTA')::int AS abertas,
           COALESCE(SUM(c."VALOR_CENTAVOS") FILTER (WHERE c."STATUS" = 'ABERTA'), 0)::bigint AS centavos_abertos,
           COUNT(*) FILTER (WHERE c."STATUS" = 'PAGA')::int AS pagas,
-          COALESCE(SUM(c."VALOR_CENTAVOS") FILTER (WHERE c."STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos
+          COALESCE(SUM(COALESCE(c."VL_LIQUIDADO_CENTAVOS", c."VALOR_CENTAVOS")) FILTER (WHERE c."STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos
          FROM "FIN_COBRANCA" c
          LEFT JOIN "SAAS_CLIENTE_CONTRATANTE" s
            ON TRIM(s."TENANT_ID") = COALESCE(NULLIF(TRIM(c."PAGADOR_TENANT_ID"), ''), TRIM(c."TENANT_ID"))
@@ -1352,7 +1387,7 @@ async function resumoConsolidado() {
           COUNT(*) FILTER (WHERE c."STATUS" = 'ABERTA')::int AS abertas,
           COALESCE(SUM(c."VALOR_CENTAVOS") FILTER (WHERE c."STATUS" = 'ABERTA'), 0)::bigint AS centavos_abertos,
           COUNT(*) FILTER (WHERE c."STATUS" = 'PAGA')::int AS pagas,
-          COALESCE(SUM(c."VALOR_CENTAVOS") FILTER (WHERE c."STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos
+          COALESCE(SUM(COALESCE(c."VL_LIQUIDADO_CENTAVOS", c."VALOR_CENTAVOS")) FILTER (WHERE c."STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos
          FROM "FIN_COBRANCA" c
          LEFT JOIN "SAAS_CLIENTE_CONTRATANTE" s
            ON TRIM(s."TENANT_ID") = TRIM(COALESCE(NULLIF(c."BENEFICIARIO_TENANT_ID", ''), c."TENANT_ID"))
@@ -1417,10 +1452,15 @@ async function topMotoristasConexao(opts) {
         ) AS nome,
         COUNT(*) FILTER (WHERE c."STATUS" = 'ABERTA')::int AS abertas,
         COUNT(*) FILTER (WHERE c."STATUS" = 'PAGA')::int AS pagas,
-        COUNT(*)::int AS qtd,
+        COUNT(*) FILTER (WHERE c."STATUS" IN ('ABERTA', 'PAGA'))::int AS qtd,
         COALESCE(SUM(c."VALOR_CENTAVOS") FILTER (WHERE c."STATUS" = 'ABERTA'), 0)::bigint AS centavos_abertos,
-        COALESCE(SUM(c."VALOR_CENTAVOS") FILTER (WHERE c."STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos,
-        COALESCE(SUM(c."VALOR_CENTAVOS") FILTER (WHERE c."STATUS" IN ('ABERTA','PAGA')), 0)::bigint AS centavos_total
+        COALESCE(SUM(COALESCE(c."VL_LIQUIDADO_CENTAVOS", c."VALOR_CENTAVOS")) FILTER (WHERE c."STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos,
+        COALESCE(SUM(c."VALOR_CENTAVOS") FILTER (WHERE c."STATUS" = 'PAGA'), 0)::bigint AS centavos_fatura,
+        COALESCE(SUM(COALESCE(c."AJUSTE_CENTAVOS", 0)) FILTER (WHERE c."STATUS" = 'PAGA'), 0)::bigint AS centavos_ajuste,
+        (
+          COALESCE(SUM(c."VALOR_CENTAVOS") FILTER (WHERE c."STATUS" = 'ABERTA'), 0)
+          + COALESCE(SUM(COALESCE(c."VL_LIQUIDADO_CENTAVOS", c."VALOR_CENTAVOS")) FILTER (WHERE c."STATUS" = 'PAGA'), 0)
+        )::bigint AS centavos_total
        FROM "FIN_COBRANCA" c
       WHERE c."MODALIDADE" = 'CONEXAO'
         AND c."PAGADOR_TIPO" = 'MOTORISTA'
@@ -1444,7 +1484,9 @@ async function rankingAgenciadores() {
          COALESCE(NULLIF(TRIM(c."PAGADOR_TENANT_ID"), ''), TRIM(c."TENANT_ID")) AS tenant_uso,
          c."MODALIDADE",
          c."STATUS",
-         c."VALOR_CENTAVOS"
+         c."VALOR_CENTAVOS",
+         COALESCE(c."VL_LIQUIDADO_CENTAVOS", c."VALOR_CENTAVOS") AS "VALOR_LIQUIDADO",
+         COALESCE(c."AJUSTE_CENTAVOS", 0) AS "AJUSTE"
        FROM "FIN_COBRANCA" c
      ),
      cx AS (
@@ -1452,7 +1494,9 @@ async function rankingAgenciadores() {
               COUNT(*) FILTER (WHERE "STATUS" = 'ABERTA')::int AS cx_abertas,
               COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'ABERTA'), 0)::bigint AS cx_abertos,
               COUNT(*) FILTER (WHERE "STATUS" = 'PAGA')::int AS cx_pagas,
-              COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS cx_pagos
+              COALESCE(SUM("VALOR_LIQUIDADO") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS cx_pagos,
+              COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS cx_fatura,
+              COALESCE(SUM("AJUSTE") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS cx_ajuste
          FROM base
         WHERE "MODALIDADE" = 'CONEXAO'
         GROUP BY 1
@@ -1462,7 +1506,7 @@ async function rankingAgenciadores() {
               COUNT(*) FILTER (WHERE "STATUS" = 'ABERTA')::int AS uso_abertas,
               COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'ABERTA'), 0)::bigint AS uso_abertos,
               COUNT(*) FILTER (WHERE "STATUS" = 'PAGA')::int AS uso_pagas,
-              COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS uso_pagos
+              COALESCE(SUM("VALOR_LIQUIDADO") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS uso_pagos
          FROM base
         WHERE "MODALIDADE" = 'USO_PLATAFORMA'
           AND tenant_uso <> $1
@@ -1479,6 +1523,8 @@ async function rankingAgenciadores() {
             COALESCE(cx.cx_abertos, 0) AS cx_abertos,
             COALESCE(cx.cx_pagas, 0) AS cx_pagas,
             COALESCE(cx.cx_pagos, 0) AS cx_pagos,
+            COALESCE(cx.cx_fatura, 0) AS cx_fatura,
+            COALESCE(cx.cx_ajuste, 0) AS cx_ajuste,
             COALESCE(u.uso_abertas, 0) AS uso_abertas,
             COALESCE(u.uso_abertos, 0) AS uso_abertos,
             COALESCE(u.uso_pagas, 0) AS uso_pagas,
@@ -1548,6 +1594,8 @@ async function dashAtlas(opts) {
     resumoConexao: consolidado.resumoConexao || {},
     conexaoAtlas: {
       centavos_pagos: Number((cxDefault && cxDefault.cx_pagos) || 0),
+      centavos_fatura: Number((cxDefault && cxDefault.cx_fatura) || 0),
+      centavos_ajuste: Number((cxDefault && cxDefault.cx_ajuste) || 0),
       centavos_abertos: Number((cxDefault && cxDefault.cx_abertos) || 0),
       abertas: Number((cxDefault && cxDefault.cx_abertas) || 0),
       pagas: Number((cxDefault && cxDefault.cx_pagas) || 0),
@@ -1570,8 +1618,8 @@ async function dashMeuFaturamento(tenantId) {
   const base = await resumoTenant(tid);
   const rExtra = await pool.query(
     `SELECT
-        COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA' AND "MODALIDADE" = 'CONEXAO'), 0)::bigint AS cx_pagos,
-        COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA' AND "MODALIDADE" = 'USO_PLATAFORMA'), 0)::bigint AS uso_pagos,
+        COALESCE(SUM(COALESCE("VL_LIQUIDADO_CENTAVOS", "VALOR_CENTAVOS")) FILTER (WHERE "STATUS" = 'PAGA' AND "MODALIDADE" = 'CONEXAO'), 0)::bigint AS cx_pagos,
+        COALESCE(SUM(COALESCE("VL_LIQUIDADO_CENTAVOS", "VALOR_CENTAVOS")) FILTER (WHERE "STATUS" = 'PAGA' AND "MODALIDADE" = 'USO_PLATAFORMA'), 0)::bigint AS uso_pagos,
         COUNT(*) FILTER (WHERE "STATUS" = 'PAGA' AND "MODALIDADE" = 'CONEXAO')::int AS cx_pagas_qtd,
         COUNT(*) FILTER (WHERE "STATUS" = 'PAGA' AND "MODALIDADE" = 'USO_PLATAFORMA')::int AS uso_pagas_qtd
        FROM "FIN_COBRANCA"
@@ -1586,7 +1634,9 @@ async function dashMeuFaturamento(tenantId) {
         COUNT(*) FILTER (WHERE "STATUS" = 'ABERTA')::int AS abertas,
         COUNT(*) FILTER (WHERE "STATUS" = 'PAGA')::int AS pagas,
         COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'ABERTA'), 0)::bigint AS centavos_abertos,
-        COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos
+        COALESCE(SUM(COALESCE("VL_LIQUIDADO_CENTAVOS", "VALOR_CENTAVOS")) FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos,
+        COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_fatura,
+        COALESCE(SUM(COALESCE("AJUSTE_CENTAVOS", 0)) FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_ajuste
        FROM "FIN_COBRANCA"
       WHERE "MODALIDADE" = 'CONEXAO'
         AND TRIM(COALESCE(NULLIF("BENEFICIARIO_TENANT_ID", ''), "TENANT_ID")) = $1`,
@@ -1598,7 +1648,7 @@ async function dashMeuFaturamento(tenantId) {
         COUNT(*) FILTER (WHERE "STATUS" = 'ABERTA')::int AS abertas,
         COUNT(*) FILTER (WHERE "STATUS" = 'PAGA')::int AS pagas,
         COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'ABERTA'), 0)::bigint AS centavos_abertos,
-        COALESCE(SUM("VALOR_CENTAVOS") FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos
+        COALESCE(SUM(COALESCE("VL_LIQUIDADO_CENTAVOS", "VALOR_CENTAVOS")) FILTER (WHERE "STATUS" = 'PAGA'), 0)::bigint AS centavos_pagos
        FROM "FIN_COBRANCA"
       WHERE "MODALIDADE" = 'USO_PLATAFORMA'
         AND COALESCE(NULLIF(TRIM("PAGADOR_TENANT_ID"), ''), TRIM("TENANT_ID")) = $1`,
@@ -1622,6 +1672,7 @@ module.exports = {
   ipDe,
   reaisParaCentavos,
   centavosParaReais,
+  textoAjusteFinanceiro,
   calcularConexaoCentavos,
   buscarContratoVigente,
   listarComponentes,

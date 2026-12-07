@@ -22,6 +22,26 @@ function chaveBaixaLinha(cdDono, cdProduto, lote, validadeIso) {
   return `${cdDono}|${cdProduto}|${normLote(lote)}|${validadeIso || ''}`;
 }
 
+/**
+ * Teto da quantidade a baixar.
+ * Saldo do SKU zero, negativo ou inválido limita a zero: o número 0 não pode
+ * cair no fallback da quantidade pedida (`qtdMaxSku || qtd`).
+ * Saldo positivo mantém o teto anterior — mínimo entre o pedido, o saldo do SKU
+ * e, na linha de shelf-life, o saldo estimado da linha quando ele é positivo.
+ */
+function limitarQtdBaixaPorSaldo(qtdPedida, qtdSaldoSku, qtdSaldoEst, usaShelf) {
+  const qtd = Number(qtdPedida);
+  if (!Number.isFinite(qtd) || qtd <= 0) return 0;
+  const saldoSku = Number(qtdSaldoSku);
+  const qtdMaxSku = Number.isFinite(saldoSku) ? Math.max(0, saldoSku) : 0;
+  if (usaShelf) {
+    const est = Number(qtdSaldoEst);
+    const tetoEst = Number.isFinite(est) && est > 0 ? est : qtd;
+    return Math.min(qtd, tetoEst, qtdMaxSku);
+  }
+  return Math.min(qtd, qtdMaxSku);
+}
+
 function parseLinhaEntradaBaixa(r, cdDonoFallback) {
   if (!r) return null;
   const cdDono = parseInt(r.CD_DONO != null ? r.CD_DONO : cdDonoFallback, 10);
@@ -215,11 +235,7 @@ async function previewBaixaEstoque(tenantId, cdMotivoBaixa, linhasRaw, opts = {}
       continue;
     }
     const jaBaixada = chavesBaixadas.has(ck);
-    const qtdMaxSku = Math.max(0, p.qtdSaldoSku);
-    const qtdMax = usaShelf
-      ? Math.min(qtd, p.qtdSaldoEst > 0 ? p.qtdSaldoEst : qtd, qtdMaxSku || qtd)
-      : Math.min(qtd, qtdMaxSku || qtd);
-    const qtdFinal = Math.min(qtd, qtdMax);
+    const qtdFinal = limitarQtdBaixaPorSaldo(qtd, p.qtdSaldoSku, p.qtdSaldoEst, usaShelf);
     if (qtdFinal <= 1e-9) {
       avisos.push(`Saldo insuficiente: ${p.codigoProduto || p.cdProduto}.`);
       continue;
@@ -617,4 +633,5 @@ module.exports = {
   estornarBaixaEstoque,
   carregarBaixaPorMovimentos,
   parseLinhaEntradaBaixa,
+  limitarQtdBaixaPorSaldo,
 };

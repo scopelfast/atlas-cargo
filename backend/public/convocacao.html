@@ -757,10 +757,13 @@
           Envie sua localização com o botão acima. Depois confirme o celular cadastrado.
         </p>
         <p id="statusLocalizacaoAceite" style="display: none; font-size: 14px; font-weight: 600; margin-bottom: 12px;"></p>
+        <div id="grupoConfirmarCelular">
         <label id="labelTelefoneConfirmacao" for="inputTelefoneConfirmacao" class="info-label" style="display: block; margin-bottom: 6px;">Celular cadastrado (DDD + número)</label>
         <input type="tel" id="inputTelefoneConfirmacao" inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000"
           style="width: 100%; max-width: 320px; padding: 12px 14px; border: 1px solid var(--ac-border); border-radius: 8px; font-size: 16px;" />
         <p id="hintCelularFinal4" style="margin-top: 8px; font-size: 13px; color: var(--ac-text-secondary);"></p>
+        </div>
+        <div id="grupoFretePretendido">
         <label for="inputValorFretePropostoMotorista" class="info-label" style="display: block; margin: 18px 0 6px 0;">
           Valor de frete pretendido <span style="font-weight: 400; color: var(--ac-text-secondary);">(opcional)</span>
         </label>
@@ -768,6 +771,7 @@
           placeholder="Ex.: 1500 ou 1.500,50"
           style="width: 100%; max-width: 320px; padding: 12px 14px; border: 1px solid var(--ac-border); border-radius: 8px; font-size: 16px;" />
         <p id="hintValorFretePropostoMotorista" style="margin-top: 6px; font-size: 12px; color: var(--ac-text-secondary); max-width: 420px; line-height: 1.45;"></p>
+        </div>
         <p id="avisoHttpGeo" style="display: none; margin-top: 10px; font-size: 13px; color: #b45309; font-weight: 600;" data-i18n="responderConvocacao.avisoHttpGeo">
           Neste endereço (HTTP) o navegador pode não permitir GPS. Use HTTPS ou localhost para enviar localização e aceitar.
         </p>
@@ -791,18 +795,18 @@
         </div>
       </div>
       
-      <div class="info-section">
+      <div class="info-section" id="secaoDadosViagem">
         <h2 data-i18n="responderConvocacao.dadosViagem">📋 Dados da Viagem</h2>
         <div class="info-grid">
-          <div class="info-item">
+          <div class="info-item" id="itemIdViagem">
             <span class="info-label" data-i18n="responderConvocacao.idViagem">ID da Viagem</span>
             <span class="info-value" id="idViagem">-</span>
           </div>
-          <div class="info-item">
+          <div class="info-item" id="itemTipoViagem">
             <span class="info-label" data-i18n="responderConvocacao.tipo">Tipo</span>
             <span class="info-value" id="tipoViagem">-</span>
           </div>
-          <div class="info-item">
+          <div class="info-item" id="itemClasseFrota">
             <span class="info-label" data-i18n="responderConvocacao.classeFrotaViagem">Classe de Frota (exigência da viagem)</span>
             <span class="info-value" id="classeFrota">-</span>
           </div>
@@ -810,7 +814,7 @@
             <span class="info-label" data-i18n="responderConvocacao.classeFrotaConjunto">Classe do conjunto (veículos cadastrados na viagem)</span>
             <span class="info-value" id="classeFrotaConjunto">-</span>
           </div>
-          <div class="info-item">
+          <div class="info-item" id="itemRastreado">
             <span class="info-label" data-i18n="responderConvocacao.exigeRastreado">Exige Rastreado</span>
             <span class="info-value" id="rastreado">-</span>
           </div>
@@ -843,32 +847,32 @@
         </div>
       </div>
       
-      <div class="info-section">
+      <div class="info-section" id="secaoHorarios">
         <h2 data-i18n="responderConvocacao.horarios">⏰ Horários</h2>
         <div class="info-grid">
-          <div class="info-item">
+          <div class="info-item" id="itemCarregamento">
             <span class="info-label" data-i18n="responderConvocacao.carregamento">Carregamento</span>
             <span class="info-value" id="carregamento">-</span>
           </div>
-          <div class="info-item">
+          <div class="info-item" id="itemDescarga">
             <span class="info-label" data-i18n="responderConvocacao.descarga">Descarga</span>
             <span class="info-value" id="descarga">-</span>
           </div>
         </div>
       </div>
       
-      <div class="info-section">
+      <div class="info-section" id="secaoValores">
         <h2 data-i18n="responderConvocacao.valores">💰 Valores</h2>
         <div class="info-grid">
-          <div class="info-item">
+          <div class="info-item" id="itemFrete">
             <span class="info-label" data-i18n="responderConvocacao.frete">Frete</span>
             <span class="info-value" id="frete">-</span>
           </div>
-          <div class="info-item">
+          <div class="info-item" id="itemPeso">
             <span class="info-label" data-i18n="responderConvocacao.peso">Peso</span>
             <span class="info-value" id="peso">-</span>
           </div>
-          <div class="info-item">
+          <div class="info-item" id="itemCubagem">
             <span class="info-label" data-i18n="responderConvocacao.cubagem">Cubagem</span>
             <span class="info-value" id="cubagem">-</span>
           </div>
@@ -877,7 +881,7 @@
       
       <div id="detalhesSection" class="info-section" style="display: none;">
         <h2 data-i18n="responderConvocacao.detalhesViagem">📝 Detalhes da Viagem</h2>
-        <p id="detalhes" style="color: #1c1a16; line-height: 1.6;"></p>
+        <p id="detalhes" style="color: #1c1a16; line-height: 1.6; white-space: pre-wrap; margin: 0;"></p>
       </div>
       
       <!-- Mensagem de Status (quando não está pendente) -->
@@ -1089,6 +1093,30 @@
     }
 
     /** País padrão do tenant (Configurações » contexto). Sem campo = trata como BR. */
+    function linkPedeCelular(data) {
+      if (!data || data.exigeConfirmacaoCelular == null) return true;
+      return data.exigeConfirmacaoCelular !== false && String(data.exigeConfirmacaoCelular).toUpperCase() !== 'N';
+    }
+
+    function linkPedeFrete(data) {
+      if (!data || data.exibirFretePretendido == null) return true;
+      return data.exibirFretePretendido !== false && String(data.exibirFretePretendido).toUpperCase() !== 'N';
+    }
+
+    function textoDepoisDaLocalizacao() {
+      if (!linkPedeCelular(convocacaoData)) {
+        return 'Localização já registrada. Você já pode aceitar.';
+      }
+      return 'Localização já registrada. Confirme o celular abaixo para aceitar.';
+    }
+
+    function aplicarVisibilidadeLinkAceite(data) {
+      var gCel = document.getElementById('grupoConfirmarCelular');
+      var gFr = document.getElementById('grupoFretePretendido');
+      if (gCel) gCel.style.display = linkPedeCelular(data) ? '' : 'none';
+      if (gFr) gFr.style.display = linkPedeFrete(data) ? '' : 'none';
+    }
+
     function convocacaoEhPaisBR(data) {
       if (!data || data.paisPadrao == null || String(data.paisPadrao).trim() === '') return true;
       var p = String(data.paisPadrao).trim().toUpperCase();
@@ -1117,12 +1145,16 @@
       if (txtIntro) {
         var kIntro = br ? 'responderConvocacao.validacaoLocalizacaoTexto' : 'responderConvocacao.validacaoLocalizacaoTextoIntl';
         var iv = tw(kIntro);
+        if (!linkPedeCelular(data)) {
+          txtIntro.textContent = 'Envie sua localização com o botão acima.';
+        } else {
         txtIntro.textContent =
           iv !== kIntro
             ? iv
             : (br
               ? 'Envie sua localização com o botão acima. Depois, confirme o celular cadastrado na empresa (mesmo número do seu cadastro).'
               : 'Envie sua localização com o botão acima. Depois, digite o telefone exatamente como está no cadastro, com código do país (DDI) se aplicável.');
+        }
       }
     }
 
@@ -1447,11 +1479,7 @@
         stLocEl.style.color = 'var(--ac-success)';
         stLocEl.textContent =
           '✓ ' +
-          (msg ||
-            tConv(
-              'responderConvocacao.localizacaoServidorOk',
-              'Localização registrada no servidor. Confirme o celular para aceitar.',
-            ));
+          (msg || textoDepoisDaLocalizacao());
       }
       var btnEnv = document.getElementById('btnEnviarLocalizacao');
       if (btnEnv) {
@@ -1460,7 +1488,29 @@
           tConv('responderConvocacao.localizacaoEnviada', 'Localização enviada com sucesso!');
         btnEnv.style.background = '#41573b';
       }
+      var infoGeo = document.getElementById('geolocalizacaoInfo');
+      if (infoGeo) infoGeo.style.display = 'none';
+      var hintEnvio = document.querySelector('#botaoEnviarLocalizacao p');
+      if (hintEnvio) hintEnvio.style.display = 'none';
       sincronizarBotoesAceitePendente();
+    }
+
+    function chaveLocEnviadaSessao() {
+      return 'atlasConvLocEnviada:' + String(idConvocacao || '');
+    }
+
+    function localizacaoEnviadaNestaSessao() {
+      try {
+        return sessionStorage.getItem(chaveLocEnviadaSessao()) === '1';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function lembrarLocalizacaoEnviada() {
+      try {
+        sessionStorage.setItem(chaveLocEnviadaSessao(), '1');
+      } catch (e) { /* sessão indisponível */ }
     }
 
     function sincronizarBotoesAceitePendente() {
@@ -1477,9 +1527,10 @@
       )
         .trim()
         .toUpperCase();
+      var pedeCelular = linkPedeCelular(convocacaoData);
       var telDigits = inp ? String(inp.value || '').replace(/\D/g, '') : '';
       var minDig = convocacaoEhPaisBR(convocacaoData) ? 10 : 8;
-      var telOk = telDigits.length >= minDig;
+      var telOk = !pedeCelular || telDigits.length >= minDig;
       var precisaPlacas = publicPrecisaConfirmarPlacas(convocacaoData);
       var placasOk;
       if (fgBloq === 'D') {
@@ -1506,7 +1557,7 @@
               ),
             );
           }
-          if (!telOk) {
+          if (pedeCelular && !telOk) {
             faltas.push(
               tConv(
                 'responderConvocacao.faltaCelular',
@@ -1934,6 +1985,70 @@
       if (br) br.disabled = true;
     }
 
+    function textoInformado(valor) {
+      if (valor == null) return '';
+      var s = String(valor).trim();
+      if (!s || s === '-' || s === '—' || s === '–') return '';
+      return s;
+    }
+
+    function numeroInformado(valor) {
+      if (valor == null || valor === '') return null;
+      var n = parseFloat(valor);
+      if (!Number.isFinite(n) || n <= 0) return null;
+      return n;
+    }
+
+    function mostrarCampo(idValor, texto) {
+      var el = document.getElementById(idValor);
+      if (!el) return false;
+      var item = el.closest('.info-item');
+      var preenchido = textoInformado(texto);
+      if (!preenchido) {
+        if (item) item.style.display = 'none';
+        return false;
+      }
+      el.textContent = preenchido;
+      if (item) item.style.display = '';
+      return true;
+    }
+
+    function mostrarSecaoSeTiverCampo(idSecao) {
+      var secao = document.getElementById(idSecao);
+      if (!secao) return;
+      var algum = Array.from(secao.querySelectorAll('.info-item')).some(function (el) {
+        return el.style.display !== 'none';
+      });
+      secao.style.display = algum ? '' : 'none';
+    }
+
+    function textoRotaPreenchida(data) {
+      var roteiro = textoInformado(data.DSROTEIRO);
+      if (roteiro) return roteiro;
+      var origem = [data.ORIGEM_CIDADE, data.ORIGEM_ESTADO].map(textoInformado).filter(Boolean).join('/');
+      var destino = [data.DESTINO_CIDADE, data.DESTINO_ESTADO].map(textoInformado).filter(Boolean).join('/');
+      if (origem && destino) return origem + ' → ' + destino;
+      return origem || destino || '';
+    }
+
+    function atualizarSecaoRota() {
+      var grid = document.getElementById('rotaGrid');
+      var unica = document.getElementById('rotaUnica');
+      var pontos = document.getElementById('pontosParadaSection');
+      var dist = document.getElementById('distanciaRotaItem');
+      var secao = document.getElementById('rotaSection');
+      if (grid) {
+        var filhoVisivel = Array.from(grid.querySelectorAll('.info-item')).some(function (el) {
+          return el.style.display !== 'none';
+        });
+        grid.style.display = filhoVisivel ? '' : 'none';
+      }
+      function visivel(el) { return !!(el && el.style.display !== 'none'); }
+      if (secao) {
+        secao.style.display = (visivel(grid) || visivel(unica) || visivel(pontos) || visivel(dist)) ? '' : 'none';
+      }
+    }
+
     async function exibirConvocacao(data) {
       var t = typeof window.tWeb === 'function' ? window.tWeb : function(k) { return k; };
       document.getElementById('loading').style.display = 'none';
@@ -1947,57 +2062,52 @@
       var blocoValInit = document.getElementById('blocoValidacaoAceite');
       if (blocoValInit) blocoValInit.style.display = 'none';
       
-      // Mostrar mensagem de geolocalização após o conteúdo estar visível
-      // Sempre mostrar no primeiro acesso para informar o motorista
-      setTimeout(() => {
-        const permissaoNegada = verificarPermissaoNegada();
-        // Se não tem permissão negada anteriormente, mostrar mensagem informativa
-        // (se foi negada, o modal bloqueante já será mostrado)
-        if (!permissaoNegada) {
-          mostrarMensagemGeolocalizacao();
-        }
-      }, 500);
+      // O aviso de permissão só aparece se o GPS falhar. Abrir o link não é envio.
       
       // Status
       const statusBadge = document.getElementById('statusBadge');
       statusBadge.textContent = data.STATUS;
       statusBadge.className = 'status-badge status-' + data.STATUS.toLowerCase();
       
-      // Dados básicos
-      document.getElementById('idViagem').textContent = data.IDVIAGEM || '-';
-      document.getElementById('tipoViagem').textContent = data.DSTIPOVIAGEM || '-';
-      document.getElementById('classeFrota').textContent = data.DSCLASSEFROTA || '-';
+      // Dados básicos: o que a viagem não preencheu não entra no link
+      mostrarCampo('idViagem', data.IDVIAGEM);
+      mostrarCampo('tipoViagem', data.DSTIPOVIAGEM);
+      mostrarCampo('classeFrota', data.DSCLASSEFROTA);
       var conjTxt = String(
         data.DSCLASSEFROTA_CONJUNTO != null ? data.DSCLASSEFROTA_CONJUNTO : data.dsclassefrota_conjunto || ''
       ).trim();
       var itemConj = document.getElementById('itemClasseConjunto');
       var elConj = document.getElementById('classeFrotaConjunto');
       if (itemConj && elConj) {
-        if (conjTxt) {
+        if (conjTxt && conjTxt !== '-') {
           elConj.textContent = conjTxt;
           itemConj.style.display = '';
         } else {
-          elConj.textContent = '-';
+          elConj.textContent = '';
           itemConj.style.display = 'none';
         }
       }
-      document.getElementById('rastreado').textContent = data.FGRASTREADO === 'S' ? (typeof tWeb === 'function' ? tWeb('responderConvocacao.sim') : 'Sim') : (typeof tWeb === 'function' ? tWeb('responderConvocacao.nao') : 'Não');
+      var rastreadoTxt = data.FGRASTREADO === 'S'
+        ? (typeof tWeb === 'function' ? tWeb('responderConvocacao.sim') : 'Sim')
+        : (data.FGRASTREADO === 'N'
+          ? (typeof tWeb === 'function' ? tWeb('responderConvocacao.nao') : 'Não')
+          : '');
+      mostrarCampo('rastreado', rastreadoTxt);
+      mostrarSecaoSeTiverCampo('secaoDadosViagem');
       
-      // Rota: se tiver origem/destino (cidade ou estado), mostrar em duas linhas; senão usar DSROTEIRO ou "Rota não informada"
-      const origemStr = [data.ORIGEM_CIDADE, data.ORIGEM_ESTADO].filter(Boolean).join('/') || '-';
-      const destinoStr = [data.DESTINO_CIDADE, data.DESTINO_ESTADO].filter(Boolean).join('/') || '-';
-      const rotaGrid = document.getElementById('rotaGrid');
+      // Rota: origem, destino ou roteiro preenchidos. Sem isso, a seção some.
+      const origemStr = [data.ORIGEM_CIDADE, data.ORIGEM_ESTADO].map(textoInformado).filter(Boolean).join('/');
+      const destinoStr = [data.DESTINO_CIDADE, data.DESTINO_ESTADO].map(textoInformado).filter(Boolean).join('/');
       const rotaUnica = document.getElementById('rotaUnica');
       const rotaTexto = document.getElementById('rotaTexto');
-      if (origemStr !== '-' || destinoStr !== '-') {
-        rotaGrid.style.display = '';
-        rotaUnica.style.display = 'none';
-        document.getElementById('origem').textContent = origemStr;
-        document.getElementById('destino').textContent = destinoStr;
-      } else {
-        rotaGrid.style.display = 'none';
+      mostrarCampo('origem', origemStr);
+      mostrarCampo('destino', destinoStr);
+      var roteiroTxt = textoInformado(data.DSROTEIRO);
+      if (roteiroTxt && !origemStr && !destinoStr) {
         rotaUnica.style.display = 'block';
-        rotaTexto.textContent = (data.DSROTEIRO && data.DSROTEIRO.trim()) ? data.DSROTEIRO.trim() : (typeof tWeb === 'function' ? tWeb('responderConvocacao.rotaNaoInformada') : 'Rota não informada');
+        rotaTexto.textContent = roteiroTxt;
+      } else if (rotaUnica) {
+        rotaUnica.style.display = 'none';
       }
 
       var kmBruto = data.DISTANCIAKM != null ? data.DISTANCIAKM : data.distanciakm;
@@ -2014,6 +2124,7 @@
       } else if (distanciaItem) {
         distanciaItem.style.display = 'none';
       }
+      atualizarSecaoRota();
       
       // Pontos de parada: API pública por ID da convocação (multi-tenant; não usa /api/roteiros/... sem JWT)
       const pontosParadaSection = document.getElementById('pontosParadaSection');
@@ -2040,6 +2151,7 @@
           console.warn('Erro ao carregar pontos de parada:', e);
         }
       }
+      atualizarSecaoRota();
       
       // Horários (locale e timezone do contexto)
       const loc = contextoConvocacao.locale || 'pt-BR';
@@ -2054,8 +2166,9 @@
           return new Intl.DateTimeFormat(loc, { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(d);
         } catch (e) { return '-'; }
       };
-      document.getElementById('carregamento').textContent = formatarData(data.DTPREVINICIO);
-      document.getElementById('descarga').textContent = formatarData(data.DTPREVFINAL);
+      mostrarCampo('carregamento', formatarData(data.DTPREVINICIO));
+      mostrarCampo('descarga', formatarData(data.DTPREVFINAL));
+      mostrarSecaoSeTiverCampo('secaoHorarios');
       
       // Valores (moeda da viagem + locale do contexto)
       const moeda = (data.MOEDA && data.MOEDA.trim()) || 'BRL';
@@ -2069,7 +2182,8 @@
         } catch (e) {}
         return new Intl.NumberFormat(loc, { style: 'currency', currency: moeda }).format(parseFloat(v) || 0);
       };
-      document.getElementById('frete').textContent = data.VLFRETE ? fmtFrete(data.VLFRETE) : '-';
+      var freteNum = numeroInformado(data.VLFRETE);
+      mostrarCampo('frete', freteNum != null ? fmtFrete(freteNum) : '');
       var hintVp = document.getElementById('hintValorFretePropostoMotorista');
       if (hintVp) {
         hintVp.textContent =
@@ -2092,13 +2206,19 @@
         );
       }
 
-      document.getElementById('peso').textContent = data.PESO ? `${parseFloat(data.PESO).toFixed(3).replace('.', ',')} ton` : '-';
-      document.getElementById('cubagem').textContent = data.CUBAGEM ? `${parseFloat(data.CUBAGEM).toFixed(3).replace('.', ',')} m³` : '-';
+      var pesoNum = numeroInformado(data.PESO);
+      var cubagemNum = numeroInformado(data.CUBAGEM);
+      mostrarCampo('peso', pesoNum != null ? (pesoNum.toFixed(3).replace('.', ',') + ' ton') : '');
+      mostrarCampo('cubagem', cubagemNum != null ? (cubagemNum.toFixed(3).replace('.', ',') + ' m³') : '');
+      mostrarSecaoSeTiverCampo('secaoValores');
       
       // Detalhes
-      if (data.OBSERV) {
+      var observTxt = textoInformado(data.OBSERV);
+      if (observTxt) {
         document.getElementById('detalhesSection').style.display = 'block';
-        document.getElementById('detalhes').textContent = data.OBSERV;
+        document.getElementById('detalhes').textContent = observTxt;
+      } else {
+        document.getElementById('detalhesSection').style.display = 'none';
       }
       
       // Mensagem de status e ações
@@ -2127,7 +2247,9 @@
         if (blocoValConf) blocoValConf.style.display = 'none';
         configurarBlocoPlacasPublic(data);
         // Motorista foi CONFIRMADO - mostrar mensagem de parabéns completa!
-        const rotaTexto = data.DSROTEIRO || `${data.ORIGEM_CIDADE || '-'}/${data.ORIGEM_ESTADO || '-'} → ${data.DESTINO_CIDADE || '-'}/${data.DESTINO_ESTADO || '-'}`;
+        const rotaConfirmada = textoRotaPreenchida(data);
+        const carregamentoConfirmado = formatarData(data.DTPREVINICIO);
+        const descargaConfirmada = formatarData(data.DTPREVFINAL);
         
         // Dados do contratador para exibição
         
@@ -2152,10 +2274,10 @@
                 ${t('responderConvocacao.selecionadoParaViagem')}
               </p>
               <div style="margin: 15px 0; padding-left: 10px; border-left: 3px solid rgba(255, 255, 255, 0.5);">
-                <p style="margin: 5px 0; font-size: 14px;"><strong>🆔 ${t('responderConvocacao.idViagem')}:</strong> ${data.IDVIAGEM || '-'}</p>
-                <p style="margin: 5px 0; font-size: 14px;"><strong>🗺️ ${t('responderConvocacao.rota')}:</strong> ${rotaTexto}</p>
-                <p style="margin: 5px 0; font-size: 14px;"><strong>📅 ${t('responderConvocacao.carregamento')}:</strong> ${formatarData(data.DTPREVINICIO)}</p>
-                <p style="margin: 5px 0; font-size: 14px;"><strong>📅 ${t('responderConvocacao.descarga')}:</strong> ${formatarData(data.DTPREVFINAL)}</p>
+                ${data.IDVIAGEM ? `<p style="margin: 5px 0; font-size: 14px;"><strong>🆔 ${t('responderConvocacao.idViagem')}:</strong> ${data.IDVIAGEM}</p>` : ''}
+                ${rotaConfirmada ? `<p style="margin: 5px 0; font-size: 14px;"><strong>🗺️ ${t('responderConvocacao.rota')}:</strong> ${rotaConfirmada}</p>` : ''}
+                ${textoInformado(carregamentoConfirmado) ? `<p style="margin: 5px 0; font-size: 14px;"><strong>📅 ${t('responderConvocacao.carregamento')}:</strong> ${carregamentoConfirmado}</p>` : ''}
+                ${textoInformado(descargaConfirmada) ? `<p style="margin: 5px 0; font-size: 14px;"><strong>📅 ${t('responderConvocacao.descarga')}:</strong> ${descargaConfirmada}</p>` : ''}
               </div>
               ${linhaFretePropostoMotoristaResumo()}
               <p style="margin: 15px 0 0 0; font-size: 15px; line-height: 1.8;">
@@ -2260,27 +2382,20 @@
         actionsSection.style.display = 'flex';
         var blocoVal = document.getElementById('blocoValidacaoAceite');
         if (blocoVal) blocoVal.style.display = 'block';
+        aplicarVisibilidadeLinkAceite(data);
         aplicarUiTelefoneConvocacao(data);
-        localizacaoMotoristaOk = !!data.localizacaoMotoristaEnviada;
+        localizacaoMotoristaOk = localizacaoEnviadaNestaSessao();
         if (localizacaoMotoristaOk) garantirPosicaoRegistrada(data);
         var stLoc = document.getElementById('statusLocalizacaoAceite');
-        if (stLoc) {
+        if (localizacaoMotoristaOk) {
+          marcarLocalizacaoMotoristaOkUi();
+        } else if (stLoc) {
           stLoc.style.display = 'block';
-          if (localizacaoMotoristaOk) {
-            stLoc.style.color = 'var(--ac-success)';
-            stLoc.textContent =
-              '✓ ' +
-              tConv(
-                'responderConvocacao.localizacaoJaRegistrada',
-                'Localização já registrada. Confirme o celular abaixo para aceitar.',
-              );
-          } else {
-            stLoc.style.color = '#b45309';
-            stLoc.textContent = tConv(
-              'responderConvocacao.passoEnviarLocalizacao',
-              'Passo 1: toque em «Enviar minha localização» e permita o GPS.',
-            );
-          }
+          stLoc.style.color = '#b45309';
+          stLoc.textContent = tConv(
+            'responderConvocacao.passoEnviarLocalizacao',
+            'Passo 1: toque em «Enviar minha localização» e permita o GPS.',
+          );
         }
         var txtHint = document.getElementById('hintCelularFinal4');
         if (txtHint) {
@@ -2507,7 +2622,7 @@
         var telDig0 = telEl0 ? String(telEl0.value || '').replace(/\D/g, '') : '';
         var brAce = convocacaoEhPaisBR(convocacaoData);
         var minAlert = brAce ? 10 : 8;
-        if (telDig0.length < minAlert) {
+        if (linkPedeCelular(convocacaoData) && telDig0.length < minAlert) {
           mostrarErroInlineConvocacao(
             tConv(
               brAce ? 'responderConvocacao.alertaCelularCurto' : 'responderConvocacao.alertaCelularCurtoIntl',
@@ -2559,9 +2674,13 @@
         }
         if (status === 'ACEITA') {
           var telEl = document.getElementById('inputTelefoneConfirmacao');
-          bodyResposta.telefoneConfirmacao = telEl ? String(telEl.value || '').trim() : '';
+          if (linkPedeCelular(convocacaoData)) {
+            bodyResposta.telefoneConfirmacao = telEl ? String(telEl.value || '').trim() : '';
+          }
           var inpFreteProp = document.getElementById('inputValorFretePropostoMotorista');
-          var parsedFp = parseValorFreteOpcionalCliente(inpFreteProp ? inpFreteProp.value : '');
+          var parsedFp = linkPedeFrete(convocacaoData)
+            ? parseValorFreteOpcionalCliente(inpFreteProp ? inpFreteProp.value : '')
+            : { ok: true, value: null };
           if (!parsedFp.ok) {
             mostrarErroInlineConvocacao(parsedFp.error || 'Valor de frete inválido.');
             document.getElementById('btnAceitar').disabled = false;
@@ -2829,10 +2948,6 @@
       try {
         console.log(`[CONVOCACAO] Registrando acesso para convocação ${idConvocacao}`);
         const bodyAcesso = {};
-        if (geolocalizacao) {
-          bodyAcesso.latitude = geolocalizacao.latitude;
-          bodyAcesso.longitude = geolocalizacao.longitude;
-        }
         
         // Usar URL base do ambiente
         const baseUrl = await obterUrlBase();
@@ -2853,21 +2968,6 @@
         } else {
           const acessoData = await acessoResponse.json();
           console.log(`[CONVOCACAO] Acesso registrado com sucesso:`, acessoData);
-          if (
-            geolocalizacao &&
-            Number.isFinite(geolocalizacao.latitude) &&
-            Number.isFinite(geolocalizacao.longitude)
-          ) {
-            localizacaoAtual = geolocalizacao;
-            localizacaoAtualCapturadaEm = Date.now();
-            limparPermissaoNegada();
-            marcarLocalizacaoMotoristaOkUi(
-              tConv(
-                'responderConvocacao.localizacaoJaRegistrada',
-                'Localização já registrada. Confirme o celular abaixo para aceitar.',
-              ),
-            );
-          }
         }
       } catch (err) {
         console.error('[CONVOCACAO] Erro ao registrar acesso:', err);
@@ -2993,6 +3093,7 @@
         
         // Limpar marcação de permissão negada (conseguiu enviar!)
         limparPermissaoNegada();
+        lembrarLocalizacaoEnviada();
         
         marcarLocalizacaoMotoristaOkUi();
         const btnRecusar = document.getElementById('btnRecusar');

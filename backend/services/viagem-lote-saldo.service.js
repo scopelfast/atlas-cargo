@@ -454,8 +454,45 @@ async function devolverVaga(transaction, args) {
   return { idMae, idFilha, saldoAntes: antes, saldoDepois: depois, statusDistribuicao: statusMae, tipo };
 }
 
+/** Viagem comum já confirmada com outro motorista, ou encerrada. Lote com saldo ainda aceita. */
+async function ofertaFechadaParaNovoAceite(pool, idViagem, tenantId, idConvocacaoAtual) {
+  const r = await pool
+    .request()
+    .input('IDVIAGEM', sql.Decimal(15, 0), idViagem)
+    .input('TENANT_ID', sql.NVarChar(64), tenantId)
+    .input('IDCONVOCACAO', sql.Int, parseInt(idConvocacaoAtual, 10) || 0)
+    .query(`
+      SELECT
+        v.[FGSITVIAGEM],
+        v.[TIPO_SALDO],
+        v.[SALDO_ATUAL_EMBARQUES],
+        v.[SALDO_ATUAL_TON],
+        (
+          SELECT COUNT(*)
+          FROM [dbo].[CONVOCACAO] c
+          WHERE c.[IDVIAGEM] = v.[IDVIAGEM]
+            AND c.[TENANT_ID] = v.[TENANT_ID]
+            AND UPPER(TRIM(COALESCE(c.[STATUS], ''))) = 'CONFIRMADA'
+            AND c.[IDCONVOCACAO] <> @IDCONVOCACAO
+        ) AS [OUTRAS_CONFIRMADAS]
+      FROM [dbo].[VIAGEMMESTRE] v
+      WHERE v.[IDVIAGEM] = @IDVIAGEM AND v.[TENANT_ID] = @TENANT_ID
+    `);
+  const row = r.recordset && r.recordset[0];
+  if (!row) return { fechada: true, motivo: 'NAO_ENCONTRADA' };
+  const fg = String(campo(row, 'FGSITVIAGEM') || '').trim().toUpperCase();
+  if (fg === 'C' || fg === 'F' || fg === 'E') return { fechada: true, motivo: 'VIAGEM_ENCERRADA' };
+  const outras = Number(campo(row, 'OUTRAS_CONFIRMADAS') || 0);
+  if (!Number.isFinite(outras) || outras <= 0) return { fechada: false };
+  const tipo = String(campo(row, 'TIPO_SALDO') || '').trim().toUpperCase();
+  if (tipo === 'EMBARQUES' && Number(campo(row, 'SALDO_ATUAL_EMBARQUES')) > 0) return { fechada: false };
+  if (tipo === 'TONELADAS' && Number(campo(row, 'SALDO_ATUAL_TON')) > 0) return { fechada: false };
+  return { fechada: true, motivo: 'JA_CONFIRMADA' };
+}
+
 module.exports = {
   ErroLote,
+  ofertaFechadaParaNovoAceite,
   consumirECriarFilha,
   devolverVaga
 };

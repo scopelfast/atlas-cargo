@@ -466,6 +466,252 @@
       border: none !important;
       box-shadow: none !important;
     }
+
+    #tab-mapa.tab-content.active.mapa-com-apontar {
+      height: calc(100vh - 120px);
+      max-height: calc(100vh - 120px);
+      min-height: 0;
+      overflow: hidden;
+    }
+    #tab-mapa.mapa-com-apontar .mapa-painel-meta-scroll {
+      max-height: 120px;
+      overflow: auto;
+    }
+    #tab-mapa.mapa-com-apontar .mapa-leaflet-com-fabs {
+      min-height: 180px;
+      height: auto;
+      flex: 1 1 0;
+    }
+    .mapa-apontar-faixa {
+      flex-shrink: 0;
+      margin-top: 10px;
+      padding: 12px 14px;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: #fff;
+      color: #0f172a;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .mapa-apontar-faixa[hidden] { display: none !important; }
+    .mapa-apontar-topo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .mapa-apontar-titulo {
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .mapa-apontar-meta {
+      flex: 1;
+      min-width: 0;
+      color: #475569;
+      font-size: 13px;
+    }
+    .mapa-apontar-fechar {
+      border: 0;
+      background: transparent;
+      color: #64748b;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .mapa-apontar-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .mapa-apontar-form label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      min-width: 180px;
+    }
+    .mapa-apontar-form label.mapa-apontar-macro { flex: 1 1 240px; }
+    .mapa-apontar-form select,
+    .mapa-apontar-form input {
+      height: 40px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 0 10px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      background: #fff;
+      color: #0f172a;
+      box-sizing: border-box;
+    }
+    .mapa-apontar-acoes {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .mapa-apontar-btn {
+      height: 40px;
+      border: 0;
+      border-radius: 8px;
+      padding: 0 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mapa-apontar-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .mapa-apontar-btn--salvar { background: #0ea5e9; color: #fff; }
+    .mapa-apontar-faixa { position: relative; z-index: 30; }
+    .mapa-apontar-btn--encerrar { background: #c2410c; color: #fff; }
+    .mapa-apontar-btn--encerrar:not(:disabled) {
+      opacity: 1;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+    .mapa-apontar-ultimas {
+      margin: 10px 0 0;
+      font-size: 13px;
+      color: #475569;
+    }
+    .mapa-apontar-seq-titulo {
+      margin: 0 0 4px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+    }
+    .mapa-apontar-seq-resumo {
+      margin: 0 0 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .mapa-apontar-seq-atual { background: #fff7ed; }
+    .mapa-apontar-seq-vazia { margin: 0; }
+    .mapa-apontar-seq-lista {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      max-height: 168px;
+      overflow: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+    .mapa-apontar-seq-lista li {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr) auto auto auto;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 10px;
+      border-top: 1px solid #e2e8f0;
+      counter-increment: mapa-seq;
+    }
+    .mapa-apontar-seq-lista li:first-child { border-top: 0; }
+    .mapa-apontar-seq-lista { counter-reset: mapa-seq; }
+    .mapa-apontar-seq-lista li::before {
+      content: attr(data-n);
+      font-weight: 700;
+      color: #64748b;
+      font-variant-numeric: tabular-nums;
+    }
+    .mapa-apontar-seq-nome {
+      min-width: 0;
+      font-weight: 600;
+      color: #0f172a;
+    }
+    .mapa-apontar-seq-hora {
+      font-variant-numeric: tabular-nums;
+      color: #475569;
+      white-space: nowrap;
+    }
+    .mapa-apontar-seq-origem {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: lowercase;
+      color: #0f766e;
+      background: #ccfbf1;
+      border-radius: 999px;
+      padding: 2px 7px;
+    }
+    .mapa-apontar-desfazer {
+      border: 1px solid #fdba74;
+      background: #fff7ed;
+      color: #c2410c;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+    .mapa-apontar-desfazer:hover { background: #ffedd5; }
+    .mapa-apontar-aviso {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: #b45309;
+    }
+    html[data-theme="dark"] .mapa-apontar-faixa,
+    body[data-theme="dark"] .mapa-apontar-faixa {
+      background: #0f172a;
+      border-color: #334155;
+      color: #e2e8f0;
+    }
+    html[data-theme="dark"] .mapa-apontar-meta,
+    html[data-theme="dark"] .mapa-apontar-ultimas,
+    body[data-theme="dark"] .mapa-apontar-meta,
+    body[data-theme="dark"] .mapa-apontar-ultimas { color: #94a3b8; }
+    html[data-theme="dark"] .mapa-apontar-seq-titulo,
+    body[data-theme="dark"] .mapa-apontar-seq-titulo,
+    html[data-theme="dark"] .mapa-apontar-seq-resumo,
+    body[data-theme="dark"] .mapa-apontar-seq-resumo { color: #e2e8f0; }
+    html[data-theme="dark"] .mapa-apontar-seq-atual,
+    body[data-theme="dark"] .mapa-apontar-seq-atual { background: #431407; }
+    html[data-theme="dark"] .mapa-apontar-seq-lista,
+    body[data-theme="dark"] .mapa-apontar-seq-lista {
+      background: #1e293b;
+      border-color: #334155;
+    }
+    html[data-theme="dark"] .mapa-apontar-seq-lista li,
+    body[data-theme="dark"] .mapa-apontar-seq-lista li { border-top-color: #334155; }
+    html[data-theme="dark"] .mapa-apontar-seq-nome,
+    body[data-theme="dark"] .mapa-apontar-seq-nome { color: #e2e8f0; }
+    html[data-theme="dark"] .mapa-apontar-seq-hora,
+    html[data-theme="dark"] .mapa-apontar-seq-lista li::before,
+    body[data-theme="dark"] .mapa-apontar-seq-hora,
+    body[data-theme="dark"] .mapa-apontar-seq-lista li::before { color: #94a3b8; }
+    html[data-theme="dark"] .mapa-apontar-seq-origem,
+    body[data-theme="dark"] .mapa-apontar-seq-origem {
+      color: #99f6e4;
+      background: #134e4a;
+    }
+    html[data-theme="dark"] .mapa-apontar-desfazer,
+    body[data-theme="dark"] .mapa-apontar-desfazer {
+      background: #431407;
+      border-color: #9a3412;
+      color: #fdba74;
+    }
+    html[data-theme="dark"] .mapa-apontar-form label,
+    body[data-theme="dark"] .mapa-apontar-form label { color: #e2e8f0; }
+    html[data-theme="dark"] .mapa-apontar-form select,
+    html[data-theme="dark"] .mapa-apontar-form input,
+    body[data-theme="dark"] .mapa-apontar-form select,
+    body[data-theme="dark"] .mapa-apontar-form input {
+      background: #1e293b;
+      border-color: #334155;
+      color: #e2e8f0;
+    }
+    html[data-theme="dark"] .mapa-apontar-fechar,
+    body[data-theme="dark"] .mapa-apontar-fechar { color: #e2e8f0; }
+    .mapa-viagem-container.mapa--maximo .mapa-apontar-faixa {
+      position: absolute;
+      left: 12px;
+      right: 76px;
+      bottom: 12px;
+      z-index: 201100;
+      margin: 0;
+    }
     /* Tela cheia só mapa: ações flutuantes (centralizar, atualizar, fechar) */
     .mapa-max-fab-stack {
       display: none;
@@ -1334,6 +1580,27 @@
             </div>
           </div>
         </div>
+        <div id="mapaApontarFaixa" class="mapa-apontar-faixa" hidden>
+          <div class="mapa-apontar-topo">
+            <strong class="mapa-apontar-titulo" id="mapaApontarTitulo">Viagem</strong>
+            <span class="mapa-apontar-meta" id="mapaApontarMeta"></span>
+            <button type="button" class="mapa-apontar-fechar" id="mapaApontarFechar" aria-label="Fechar apontamento">&times;</button>
+          </div>
+          <div class="mapa-apontar-form">
+            <label class="mapa-apontar-macro">Próxima macro
+              <select id="mapaApontarMacro"></select>
+            </label>
+            <label>Data e hora do evento
+              <input type="text" id="mapaApontarQuando" inputmode="numeric" maxlength="16" placeholder="dd/mm/aaaa hh:mm" autocomplete="off" spellcheck="false" title="Dia/mês/ano e hora de 00 a 23">
+            </label>
+            <div class="mapa-apontar-acoes">
+              <button type="button" class="mapa-apontar-btn mapa-apontar-btn--salvar" id="mapaApontarSalvar">Apontar</button>
+              <button type="button" class="mapa-apontar-btn mapa-apontar-btn--encerrar" id="mapaApontarEncerrar">Encerrar</button>
+            </div>
+          </div>
+          <div class="mapa-apontar-ultimas" id="mapaApontarUltimas"></div>
+          <p class="mapa-apontar-aviso" id="mapaApontarAviso" hidden></p>
+        </div>
         <div id="mapaInfo" style="flex-shrink: 0; margin-top: 15px;">
           <i class='bx bx-info-circle'></i> 
           <span id="mapaInfoText" data-i18n="web.modulos.mapaViagem.mapaInfoApliqueFiltros">Aplique os filtros para carregar as posições dos veículos no mapa.</span>
@@ -1418,7 +1685,7 @@
   <script src="/js/map-helper.js?v=202609151845"></script>
   <script src="/js/log-helper.js"></script>
   <script src="/js/init-overlay-helper.js"></script>
-  <script src="js/script.js?v=20261125auto"></script>
+  <script src="js/script.js?v=20261206-desfazer-macro"></script>
   <script src="js/painel.js?v=20261125prazo"></script>
 </body>
 </html>

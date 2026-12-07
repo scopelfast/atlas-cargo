@@ -15,6 +15,29 @@
     return headers;
   }
 
+  function pintarEnderecoInformativo(seletorLinha, seletorCelula) {
+    fetch(apiUrl('/api/wms/enderecos/mapa'), { headers: getAuthHeaders() })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) {
+        var map = {};
+        (Array.isArray(rows) ? rows : []).forEach(function (item) {
+          if (item && item.CD_PRODUTO != null && item.ENDERECOS) map[String(item.CD_PRODUTO)] = item.ENDERECOS;
+        });
+        document.querySelectorAll(seletorLinha).forEach(function (tr) {
+          var cd = tr.getAttribute('data-cd-produto');
+          if (!cd || !map[cd] || tr.querySelector('.end-info')) return;
+          var td = seletorCelula ? tr.querySelector(seletorCelula) : tr.querySelector('td');
+          if (!td) return;
+          var s = document.createElement('div');
+          s.className = 'end-info hint';
+          s.title = 'Endereço físico informativo. Não altera a separação.';
+          s.textContent = 'Endereço: ' + map[cd];
+          td.appendChild(s);
+        });
+      })
+      .catch(function () {});
+  }
+
   function apiUrl(path) {
     return typeof window.corrigirUrl === 'function' ? window.corrigirUrl(path) : path;
   }
@@ -58,7 +81,7 @@
       .replace(/"/g, '&quot;');
   }
 
-  /** Código OL Mana / Teknisa: 10 caracteres alfanuméricos → d.dd.dd.ddd.dd (igual romaneio).
+  /** Código OL Cliente 01 / Teknisa: 10 caracteres alfanuméricos → d.dd.dd.ddd.dd (igual romaneio).
    * Ex.: 6010305100 → 6.01.03.051.00 / 63109100AA → 6.31.09.100.AA
    * Se não tiver exatamente 10 caracteres alfanuméricos, devolve o valor original (sem máscara).
    */
@@ -2515,6 +2538,12 @@
         limparFiltrosPicking();
         var tbody = document.getElementById('oplItensBody');
         tbody.innerHTML = '';
+        var mapaCdPorOl = {};
+        ((data.simulacaoEstoque && data.simulacaoEstoque.linhas) || []).forEach(function (L) {
+          if (!L || L.cdProduto == null || L.codProdutoOl == null) return;
+          var chaveOl = String(L.codProdutoOl).trim().toLowerCase();
+          if (chaveOl) mapaCdPorOl[chaveOl] = L.cdProduto;
+        });
         (data.pedidos || []).forEach(function (p) {
           (p.itens || []).forEach(function (it) {
             var codDest = String(p.COD_DESTINATARIO != null ? p.COD_DESTINATARIO : '').trim();
@@ -2570,6 +2599,11 @@
             tr.setAttribute('data-s', dataS);
             tr.setAttribute('data-dest', destBlob);
             tr.setAttribute('data-prod', prodBlob);
+            tr.setAttribute('data-cod-ol', String(it.COD_PRODUTO_OL || ''));
+            var cdLinhaMapa = mapaCdPorOl[String(it.COD_PRODUTO_OL || '').trim().toLowerCase()];
+            if (cdLinhaMapa != null && String(cdLinhaMapa).trim() !== '') {
+              tr.setAttribute('data-cd-produto', String(cdLinhaMapa));
+            }
             if (tipo0 === 'SUBSTITUTO') tr.setAttribute('data-tipo-linha', 'SUBSTITUTO');
             if (jaSubst) tr.setAttribute('data-ja-substituido', '1');
             var btnSubst =
@@ -2642,6 +2676,7 @@
         });
         aplicarBloqueioEdicaoPickingDetalhe(pickFechado, data);
         aplicarFiltroPicking();
+        pintarEnderecoInformativo('#oplItensBody tr.opl-pick-row[data-cd-produto]', 'td:nth-child(6)');
         atualizarIndicadorPickingNaoSalvo();
         vincularEventosPickingLinhas();
         popularFiltrosImpressaoOpl(data);
@@ -3082,13 +3117,6 @@
     });
   }
 
-  document.getElementById('btnVoltarHub') &&
-    document.getElementById('btnVoltarHub').addEventListener('click', function () {
-      if (window.parent && typeof window.parent.loadModuleContent === 'function') {
-        window.parent.loadModuleContent('estoque');
-      }
-    });
-
   document.querySelectorAll('.wms-sep-container .tabs .tab-btn').forEach(function (b) {
     b.addEventListener('click', function () {
       var tab = b.getAttribute('data-tab');
@@ -3362,11 +3390,6 @@
       if (ev.target === modalVal) fecharModalValidarPedidos();
     });
   }
-
-  document.getElementById('btnAtualizarLista') &&
-    document.getElementById('btnAtualizarLista').addEventListener('click', function () {
-      carregarLista();
-    });
 
   var formFiltrosOpl = document.getElementById('formFiltrosOplImportacoes');
   if (formFiltrosOpl) {
@@ -3963,7 +3986,7 @@
       return (
         '<p class="hint"><strong>Prévia:</strong> ' +
         escAud(prev.mensagem || 'Nenhum item aplicável.') +
-        '</p><p class="hint">Importe o catálogo OL (Mana) ou cadastre manualmente no WMS.</p>'
+        '</p><p class="hint">Importe o catálogo OL ou cadastre manualmente no WMS.</p>'
       );
     }
     var r = prev.resumo || {};
@@ -4258,6 +4281,288 @@
       executarExclusaoImportacao(idDel);
     });
 
+  var coletorPickSeq = 0;
+  var estadoColetorPick = { codigo: '', em: 0, emCurso: false };
+
+  function limparConfirmacaoColetorPick() {
+    var el = document.getElementById('oplColetorConfirma');
+    if (!el) return;
+    el.hidden = true;
+    el.querySelectorAll('[data-k]').forEach(function (n) {
+      n.textContent = '';
+    });
+  }
+
+  function mostrarConfirmacaoColetorPick(leitura) {
+    var el = document.getElementById('oplColetorConfirma');
+    if (!el || !leitura) return;
+    function por(k, v) {
+      var n = el.querySelector('[data-k="' + k + '"]');
+      if (n) n.textContent = v;
+    }
+    por('descricao', leitura.nome || '—');
+    por('sku', leitura.codigoEstoque || '—');
+    por('unidade', leitura.unidade || '—');
+    var q = leitura.qtdDisponivel;
+    por(
+      'qtd',
+      q == null || q === '' || !Number.isFinite(Number(q))
+        ? '—'
+        : Number(q).toLocaleString('pt-BR', { maximumFractionDigits: 6 })
+    );
+    el.hidden = false;
+  }
+
+  function escHtmlColetor(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function marcarMensagemColetorPick(texto, tipo) {
+    var el = document.getElementById('oplColetorMsg');
+    if (!el) return;
+    el.textContent = texto || '';
+    el.className = 'wms-coletor-msg' + (tipo ? ' ' + tipo : '');
+  }
+
+  function esconderSugestaoFefo() {
+    var el = document.getElementById('oplFefoSugestao');
+    if (!el) return;
+    el.hidden = true;
+    el.textContent = '';
+    el.className = 'wms-fefo-aviso';
+  }
+
+  function textoQtdFefo(n) {
+    var v = Number(n);
+    if (!Number.isFinite(v)) return '';
+    return v.toLocaleString('pt-BR', { maximumFractionDigits: 6 });
+  }
+
+  function mostrarSugestaoFefo(body) {
+    var el = document.getElementById('oplFefoSugestao');
+    if (!el) return;
+    var lotes = body && Array.isArray(body.lotes) ? body.lotes : [];
+    var ok = !!(body && body.confiavel === true && lotes.length);
+    el.hidden = false;
+    el.className = 'wms-fefo-aviso' + (ok ? '' : ' wms-coletor-msg erro');
+    if (!ok) {
+      el.textContent = (body && body.mensagem) || 'Não há sugestão FEFO confiável.';
+      return;
+    }
+    var linhas = lotes
+      .map(function (l) {
+        var qtd = l && l.qtdDisponivel != null ? l.qtdDisponivel : l && l.qtdEstimada;
+        var validade = l && l.semValidade ? 'Sem validade' : (l && (l.validadeBr || l.validade)) || '';
+        return (
+          '<tr><td>' +
+          escHtmlColetor(l && l.ordem) +
+          '</td><td>' +
+          escHtmlColetor(l && l.lote) +
+          '</td><td>' +
+          escHtmlColetor(validade) +
+          '</td><td>' +
+          escHtmlColetor(textoQtdFefo(qtd)) +
+          '</td></tr>'
+        );
+      })
+      .join('');
+    var teto = body.qtdDisponivelSku;
+    var intro = 'Sugestão de separação, da validade mais próxima para a mais distante.';
+    if (teto != null && Number.isFinite(Number(teto))) {
+      intro += ' Disponível do SKU: ' + textoQtdFefo(teto) + '.';
+    }
+    el.innerHTML =
+      '<p>' +
+      escHtmlColetor(intro) +
+      '</p><table class="wms-fefo-tabela"><thead><tr><th>Ordem</th><th>Lote</th><th>Validade</th><th>Qtd disponível</th></tr></thead><tbody>' +
+      linhas +
+      '</tbody></table>' +
+      (body.aviso ? '<p class="hint">' + escHtmlColetor(body.aviso) + '</p>' : '');
+  }
+
+  function linhasPickingParaColetor() {
+    var out = [];
+    document.querySelectorAll('#oplItensBody tr.opl-pick-row').forEach(function (tr) {
+      var inp = tr.querySelector('input.pick-qtd[data-cd-item]');
+      out.push({
+        cdOplItem: inp ? inp.getAttribute('data-cd-item') : '',
+        codOl: tr.getAttribute('data-cod-ol') || '',
+        cdProduto: tr.getAttribute('data-cd-produto'),
+      });
+    });
+    return out;
+  }
+
+  function acharLinhaPickingPorItem(id) {
+    var alvo = null;
+    document.querySelectorAll('#oplItensBody tr.opl-pick-row').forEach(function (tr) {
+      var inp = tr.querySelector('input.pick-qtd[data-cd-item]');
+      if (inp && inp.getAttribute('data-cd-item') === String(id)) alvo = tr;
+    });
+    return alvo;
+  }
+
+  function consultarSugestaoFefo(cdDono, cdProduto, seq) {
+    if (!Number.isFinite(cdDono) || !Number.isFinite(cdProduto)) {
+      mostrarSugestaoFefo('Não há sugestão FEFO confiável. O SKU da leitura não está identificado.', false);
+      return;
+    }
+    fetch(
+      apiUrl(
+        '/api/wms/separacao/opl/sugestao-fefo?cdDono=' +
+          encodeURIComponent(cdDono) +
+          '&cdProduto=' +
+          encodeURIComponent(cdProduto)
+      ),
+      { headers: getAuthHeaders() }
+    )
+      .then(function (r) {
+        return r.json().then(function (body) {
+          return body || {};
+        });
+      })
+      .then(function (body) {
+        if (seq !== coletorPickSeq) return;
+        mostrarSugestaoFefo(body);
+      })
+      .catch(function () {
+        if (seq !== coletorPickSeq) return;
+        mostrarSugestaoFefo({
+          confiavel: false,
+          mensagem: 'Não há sugestão FEFO confiável. A consulta não respondeu.',
+        });
+      });
+  }
+
+  function concluirEstadoColetorPick(seq) {
+    if (seq !== coletorPickSeq || !window.WmsColetorLeitura) return;
+    estadoColetorPick = window.WmsColetorLeitura.concluirLeitura(estadoColetorPick, Date.now());
+  }
+
+  function lerColetorPicking(codigo) {
+    var inp = document.getElementById('oplColetorCodigo');
+    var cod = String(codigo || '').trim();
+    if (!cod) return;
+    if (window.WmsColetorLeitura && window.WmsColetorLeitura.avaliarLeituraRepetida) {
+      var decisao = window.WmsColetorLeitura.avaliarLeituraRepetida(estadoColetorPick, cod, Date.now(), 600);
+      if (!decisao.aceitar) {
+        if (decisao.motivo === 'repetida' || decisao.motivo === 'em-curso') {
+          marcarMensagemColetorPick('Leitura repetida ignorada. Nada foi gravado.', 'erro');
+        }
+        return;
+      }
+      estadoColetorPick = decisao.estado;
+    }
+    var seq = ++coletorPickSeq;
+    esconderSugestaoFefo();
+    limparConfirmacaoColetorPick();
+    if (!lastDetalhe || !lastDetalhe.arquivo) {
+      marcarMensagemColetorPick('Abra um espelho de picking. Nada foi gravado.', 'erro');
+      concluirEstadoColetorPick(seq);
+      return;
+    }
+    var cdDono = cdDonoDoArquivo(lastDetalhe.arquivo);
+    if (!Number.isFinite(cdDono)) {
+      marcarMensagemColetorPick('Associe o dono do estoque antes da leitura. Nada foi gravado.', 'erro');
+      concluirEstadoColetorPick(seq);
+      return;
+    }
+    var linhas = linhasPickingParaColetor();
+    if (!linhas.length) {
+      marcarMensagemColetorPick('Este espelho não tem itens. Nada foi gravado.', 'erro');
+      concluirEstadoColetorPick(seq);
+      return;
+    }
+    if (!window.WmsColetorLeitura) {
+      marcarMensagemColetorPick('Leitura indisponível nesta tela. Nada foi gravado.', 'erro');
+      concluirEstadoColetorPick(seq);
+      return;
+    }
+    marcarMensagemColetorPick('Lendo código…', '');
+    fetch(
+      apiUrl(
+        '/api/wms/separacao/opl/coletor-codigo?cdDono=' +
+          encodeURIComponent(cdDono) +
+          '&codigo=' +
+          encodeURIComponent(cod)
+      ),
+      { headers: getAuthHeaders() }
+    )
+      .then(function (r) {
+        return r.json().then(function (body) {
+          return { ok: r.ok, body: body || {} };
+        });
+      })
+      .then(function (resp) {
+        if (seq !== coletorPickSeq) return;
+        if (!resp.ok) {
+          limparConfirmacaoColetorPick();
+          marcarMensagemColetorPick(
+            (resp.body && resp.body.error) || 'Código não encontrado para este dono. Nada foi gravado.',
+            'erro'
+          );
+          return;
+        }
+        var escolha = window.WmsColetorLeitura.escolherPicking(linhasPickingParaColetor(), cod, resp.body);
+        document.querySelectorAll('#oplItensBody tr.wms-coletor-alvo').forEach(function (tr) {
+          tr.classList.remove('wms-coletor-alvo');
+        });
+        var ids = escolha.cdOplItems || [];
+        if (!ids.length) {
+          limparConfirmacaoColetorPick();
+          marcarMensagemColetorPick('Código lido não corresponde a um item deste espelho. Nada foi gravado.', 'erro');
+          return;
+        }
+        var oculto = false;
+        var primeiro = null;
+        ids.forEach(function (id) {
+          var tr = acharLinhaPickingPorItem(id);
+          if (!tr) return;
+          tr.classList.add('wms-coletor-alvo');
+          if (!primeiro) primeiro = tr;
+          if (tr.classList.contains('opl-pick-hidden')) oculto = true;
+        });
+        if (primeiro && primeiro.scrollIntoView) primeiro.scrollIntoView({ block: 'nearest' });
+        var nome = resp.body && resp.body.nome ? ' ' + resp.body.nome : '';
+        var frase =
+          ids.length +
+          ' item(ns) localizado(s)' +
+          nome +
+          '. A quantidade coletada não foi alterada.';
+        if (oculto) frase += ' Há item oculto pelo filtro atual.';
+        mostrarConfirmacaoColetorPick(resp.body);
+        marcarMensagemColetorPick(frase, 'ok');
+        var cdProduto = parseInt(resp.body && resp.body.cdProduto, 10);
+        consultarSugestaoFefo(cdDono, cdProduto, seq);
+      })
+      .catch(function () {
+        if (seq !== coletorPickSeq) return;
+        limparConfirmacaoColetorPick();
+        marcarMensagemColetorPick('Não foi possível ler o código. Nada foi gravado.', 'erro');
+      })
+      .then(function () {
+        concluirEstadoColetorPick(seq);
+        if (inp && seq === coletorPickSeq) inp.select();
+      });
+  }
+
+  function ligarColetorPicking() {
+    var inp = document.getElementById('oplColetorCodigo');
+    if (!inp || inp.getAttribute('data-coletor') === '1') return;
+    inp.setAttribute('data-coletor', '1');
+    inp.addEventListener('keydown', function (ev) {
+      if (ev.repeat) return;
+      if (ev.key !== 'Enter' && ev.key !== 'NumpadEnter') return;
+      ev.preventDefault();
+      lerColetorPicking(inp.value);
+    });
+  }
+
+  ligarColetorPicking();
   definirProgAmanha();
   fillDonoSelect();
   carregarLista();

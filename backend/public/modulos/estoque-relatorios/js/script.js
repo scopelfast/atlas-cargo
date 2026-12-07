@@ -1190,7 +1190,7 @@
     var isDivergExp = tab === 'divergExp';
     var isNfOpl = tab === 'nfOpl';
     var isDemanda = tab === 'demanda';
-    if (filtrosBox) filtrosBox.classList.toggle('is-hidden-tab', isDivergExp || isNfOpl || isDemanda);
+    if (filtrosBox) filtrosBox.classList.toggle('is-hidden-tab', isDivergExp || isNfOpl || isDemanda || tab === 'comousar');
     sincronizarDonoNasAbas('filtro_cd_dono');
     atualizarResumoFiltrosColapsados();
     if (tab === 'shelf') {

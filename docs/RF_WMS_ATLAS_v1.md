@@ -33,7 +33,7 @@ Registrar **o que entra na primeira entrega (MVP)** e o que fica para **fase 2+*
 | RF-02 | **Entrada** com NF-e (XML), espelho de conferência, tratativa de divergência, **lote** e **validade** quando exigido pelo tipo de produto. |
 | RF-03 | **De-para** entre código NF/fornecedor e **código do dono** (máscara hierárquica) + **fator de conversão** de unidades. |
 | RF-04 | **Etiqueta de pallet** com campos alinhados ao modelo em `ANEXO_MODELOS_IMPRESSOS_WMS.md` §4. |
-| RF-05 | **Pedido de separação** a partir do arquivo OPL (layout Teknisa / SUP07910) + **romaneio** (PDF espelhando modelos Mana/Nutriville). |
+| RF-05 | **Pedido de separação** a partir do arquivo OPL (layout Teknisa / SUP07910) + **romaneio** (PDF espelhando modelos Cliente 01/Cliente 02). |
 | RF-06 | **Separação** com quantidade coletada obrigatória; validade na linha quando política exigir (FEFO/FIFO — ver P3 no plano). |
 | RF-07 | **Conferência** (espelho + registro sistêmico). |
 | RF-08 | **Carga programada** com agregação peso/volume e vínculo com **viagem / rota** no Atlas. |

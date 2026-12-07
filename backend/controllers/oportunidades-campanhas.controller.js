@@ -13,6 +13,7 @@ const { getSgUser } = require('../utils/audit');
 const alertNotificationService = require('../services/alert-notification-service');
 const { horaMinutoAgora } = require('../services/whatsapp-switch-digital.service');
 const finInad = require('../services/financeiro-inadimplencia.service');
+const ritmoWa = require('../services/whatsapp-ritmo.service');
 
 let schemaReady = false;
 const runningDispatches = new Set();
@@ -408,9 +409,9 @@ async function processarDisparoCampanha({
     );
     const campanha = (campRs.rows || [])[0];
     if (!campanha) return;
-    const intervaloMs = Math.max(200, Math.min(10000, Number(campanha.INTERVALO_MS || campanha.intervalo_ms || 650)));
-    const maxPorExecucao = Math.max(1, Math.min(50000, Number(campanha.MAX_POR_EXECUCAO || campanha.max_por_execucao || 5000)));
-    const retryMax = Math.max(0, Math.min(10, Number(campanha.RETRY_MAX || campanha.retry_max || 3)));
+    const intervaloMs = Math.max(ritmoWa.DELAY_MIN_MS, Math.min(60000, Number(campanha.INTERVALO_MS || campanha.intervalo_ms || ritmoWa.DELAY_MIN_MS)));
+    const maxPorExecucao = 100000;
+    const retryMax = Math.max(0, Math.min(1, Number(campanha.RETRY_MAX || campanha.retry_max || 1)));
     const onlyValidCell = String(campanha.SOMENTE_CELULAR_VALIDO || campanha.somente_celular_valido || 'N').toUpperCase() === 'S';
     const viagensRs = await pool.query(
       `SELECT "IDVIAGEM" FROM "OPORT_CAMPANHA_VIAGEM" WHERE "TENANT_ID"=$1 AND "ID_CAMPANHA"=$2 AND "FGACTIVE"='S'`,
@@ -618,6 +619,7 @@ async function processarDisparoCampanha({
       if (env.ok) enviadosCount += 1;
       else falhasCount += 1;
       processados += 1;
+      if (!env.ok && (env.interromperFila || ritmoWa.erroInterrompeFila(env.error))) break;
       await pool.query(
         `UPDATE "OPORT_CAMPANHA"
             SET "TOTAL_ENVIADOS"=$1, "TOTAL_FALHAS"=$2, "PROCESSADOS"=$3, "ATUALIZADO_EM"=CURRENT_TIMESTAMP
@@ -865,9 +867,9 @@ const controller = {
       const nome = String(body.nome || '').trim();
       const template = String(body.mensagemTemplate || '').trim();
       const expiraHoras = Math.max(1, Math.min(240, Number(body.expiraHoras) || 48));
-      const intervaloMs = Math.max(200, Math.min(10000, Number(body.intervaloMs) || 650));
-      const maxPorExecucao = Math.max(1, Math.min(50000, Number(body.maxPorExecucao) || 5000));
-      const retryMax = Math.max(0, Math.min(10, Number(body.retryMax) || 3));
+      const intervaloMs = Math.max(ritmoWa.DELAY_MIN_MS, Math.min(60000, Number(body.intervaloMs) || ritmoWa.DELAY_MIN_MS));
+      const maxPorExecucao = Math.max(1, Math.min(100000, Number(body.maxPorExecucao) || 100000));
+      const retryMax = Math.max(0, Math.min(1, Number(body.retryMax) || 1));
       const somenteCelularValido = String(body.somenteCelularValido || 'N').toUpperCase() === 'S' ? 'S' : 'N';
       const viagemIds = Array.isArray(body.viagemIds) ? body.viagemIds.map(toNum).filter((n) => n != null) : [];
       const motoristaIds = Array.isArray(body.motoristaIds) ? body.motoristaIds.map(toNum).filter((n) => n != null) : [];
@@ -1032,9 +1034,9 @@ const controller = {
       const campRs = await pool.query(`SELECT * FROM "OPORT_CAMPANHA" WHERE "TENANT_ID"=$1 AND "ID"=$2`, [tenantId, idCampanha]);
       const campanha = (campRs.rows || [])[0];
       if (!campanha) return res.status(404).json({ error: 'Campanha não encontrada.' });
-      const intervaloMs = Math.max(200, Math.min(10000, Number(req.body && req.body.intervaloMs) || Number(campanha.INTERVALO_MS || 650)));
-      const maxPorExecucao = Math.max(1, Math.min(50000, Number(req.body && req.body.maxPorExecucao) || Number(campanha.MAX_POR_EXECUCAO || 5000)));
-      const retryMax = Math.max(0, Math.min(10, Number(req.body && req.body.retryMax) || Number(campanha.RETRY_MAX || 3)));
+      const intervaloMs = Math.max(ritmoWa.DELAY_MIN_MS, Math.min(60000, Number(req.body && req.body.intervaloMs) || Number(campanha.INTERVALO_MS || ritmoWa.DELAY_MIN_MS)));
+      const maxPorExecucao = Math.max(1, Math.min(100000, Number(req.body && req.body.maxPorExecucao) || Number(campanha.MAX_POR_EXECUCAO || 100000)));
+      const retryMax = Math.max(0, Math.min(1, Number(req.body && req.body.retryMax) || Number(campanha.RETRY_MAX || 1)));
       const somenteCelularValido = String((req.body && req.body.somenteCelularValido) || campanha.SOMENTE_CELULAR_VALIDO || 'N').toUpperCase() === 'S' ? 'S' : 'N';
       const pendRs = await pool.query(
         `SELECT COUNT(1)::int AS total

@@ -1,0 +1,82 @@
+/* Texto da aba Como usar. Título, corpo e link herdam o filtros-box da tela (padrão Separação). */
+.wms-como-usar h3 { margin: 18px 0 8px; }
+.wms-como-usar h3:first-child { margin-top: 0; }
+.wms-como-usar p,
+.wms-como-usar li { line-height: 1.55; }
+.wms-como-usar ol,
+.wms-como-usar ul { margin: 0 0 8px; padding-left: 1.25rem; }
+.wms-como-usar a { color: inherit; text-decoration: underline; }
+html[data-theme='dark'] .wms-como-usar,
+body[data-theme='dark'] .wms-como-usar {
+  background: #0f172a !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+html[data-theme='dark'] .wms-como-usar h3,
+body[data-theme='dark'] .wms-como-usar h3,
+html[data-theme='dark'] .wms-como-usar strong,
+body[data-theme='dark'] .wms-como-usar strong { color: #e2e8f0 !important; }
+html[data-theme='dark'] .wms-como-usar p,
+html[data-theme='dark'] .wms-como-usar li,
+body[data-theme='dark'] .wms-como-usar p,
+body[data-theme='dark'] .wms-como-usar li { color: #94a3b8 !important; }
+html[data-theme='dark'] .wms-como-usar a,
+body[data-theme='dark'] .wms-como-usar a { color: inherit !important; }
+
+/* Abas do Valor e da Cobrança — mesma faixa da Separação (OPL). */
+.wms-val-container .tabs.tabs-com-icones,
+.wms-cob-container .tabs.tabs-com-icones {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 25px;
+  border-bottom: 2px solid var(--light-gray, #e2e8f0);
+  gap: 0;
+}
+.wms-val-container .tabs.tabs-com-icones .tab-btn,
+.wms-cob-container .tabs.tabs-com-icones .tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  border-radius: 0;
+  box-shadow: none;
+  transition: color 0.2s, border-color 0.2s;
+  font-family: inherit;
+}
+.wms-val-container .tabs.tabs-com-icones .tab-btn i,
+.wms-cob-container .tabs.tabs-com-icones .tab-btn i { font-size: 1.15rem; color: inherit; }
+.wms-val-container .tabs.tabs-com-icones .tab-btn:hover,
+.wms-cob-container .tabs.tabs-com-icones .tab-btn:hover { color: #64748b; }
+.wms-val-container .tabs.tabs-com-icones .tab-btn.active,
+.wms-cob-container .tabs.tabs-com-icones .tab-btn.active {
+  color: var(--ac-primary, #0d2137);
+  border-bottom-color: var(--ac-primary, #0d2137);
+  background: transparent;
+}
+html[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones,
+html[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones,
+body[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones,
+body[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones { border-bottom-color: #334155; }
+html[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones .tab-btn,
+html[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn,
+body[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones .tab-btn,
+body[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn { color: #94a3b8; }
+html[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones .tab-btn:hover,
+html[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn:hover,
+body[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones .tab-btn:hover,
+body[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn:hover { color: #cbd5e1; }
+html[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones .tab-btn.active,
+html[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn.active,
+body[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones .tab-btn.active,
+body[data-theme='dark'] .wms-cob-container .tabs.tabs-com-icones .tab-btn.active {
+  color: var(--dc-accent, #82a077);
+  border-bottom-color: var(--dc-accent, #82a077);
+}

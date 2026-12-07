@@ -26,7 +26,7 @@
 DO $$
 BEGIN
   PERFORM set_config('wms.unificar.tenant', 'default', true);
-  PERFORM set_config('wms.unificar.cd_dono', '', true);  -- '' = TODOS os donos (1 e 2); ou '2' só Nutriville
+  PERFORM set_config('wms.unificar.cd_dono', '', true);  -- '' = TODOS os donos (1 e 2); ou '2' só Cliente 02
   PERFORM set_config('wms.unificar.executar', 'false', true);  -- SOMENTE LISTA! Para EXCLUIR no banco use: wms_unificar_duplicados_produto_APLICAR_postgres.sql
 END $$;
 

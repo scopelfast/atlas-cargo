@@ -31,7 +31,7 @@ WITH params AS (
   SELECT 'default'::text         AS tenant_id,    -- TROQUE pelo seu tenant
          '6.03.15.507.00'::text  AS codigo,       -- código com máscara
          '6031550700'::text      AS codigo_num,   -- código sem máscara
-         1::integer              AS cd_dono       -- número do dono (1 = Mana etc.)
+         1::integer              AS cd_dono       -- número do dono (1 = Cliente 01 etc.)
 )
 SELECT
   e."CD_NFE"                                            AS cd_nfe,

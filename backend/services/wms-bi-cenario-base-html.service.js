@@ -10,7 +10,7 @@ function buildBiCenarioBaseHtml() {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Maranata · Cenário de Base · Colombo → SC</title>
+<title>Cenário de Base · Cidade Teste → SC</title>
 <meta name="bi-def" content="cenario-base; pauta; v=2026-10-20-iss-colombo-3" />
 <meta http-equiv="Cache-Control" content="no-store" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -200,17 +200,16 @@ tr.hl td{background:rgba(10,61,46,.35);font-weight:700}
     <div class="brand-bar">
       <div class="brand-pair">
         <div class="slot atlas"><img src="/img/logoAtlasTransparente.png" alt="Atlas Cargo" /></div>
-        <div class="slot mara"><img src="/img/logo_maranata.png" alt="Maranata" /></div>
       </div>
       <div class="eyebrow"><i></i> Cenário de base</div>
-      <p class="tagline"><b>Colombo → SC</b> · Mana + Nutriville<br/>Ajuste premissas e veja a faixa ao vivo.</p>
+      <p class="tagline"><b>Cidade Teste → SC</b><br/>Ajuste premissas e veja a faixa ao vivo.</p>
       <div class="live"><i></i> Simulação · jun–set/26</div>
     </div>
     <div class="side-scroll">
       <div class="side-block">
         <h4>Abrir na sala</h4>
         <div class="side-links">
-          <a href="/apresentacao-cenario-cd.html" target="_blank" rel="noopener">Deck pauta CD<small>Lâminas para Maranata × Mana/Nutriville</small></a>
+          <a href="/apresentacao-cenario-cd.html" target="_blank" rel="noopener">Deck pauta CD<small>Lâminas da operação</small></a>
           <a href="/bi-volume-pr-sc.html" target="_blank" rel="noopener">BI Volume PR/SC<small>Retrato operacional ao vivo</small></a>
           <a href="/" target="_blank" rel="noopener">Atlas Cargo<small>Login · painel · WMS</small></a>
         </div>
@@ -246,7 +245,7 @@ tr.hl td{background:rgba(10,61,46,.35);font-weight:700}
       <div>
         <div class="eyebrow"><i></i> Pauta · recorte ao vivo</div>
         <h1>Colombo/PR → <em>Santa Catarina</em> · <span class="r">Vale migrar o CD?</span></h1>
-        <p class="sub">Maranata: <b>7% pico</b> + <b>11% NF</b>. Recolhe <b>ISS</b> (município do CD) e <b>ICMS frete</b> (onde a prestação começa).</p>
+        <p class="sub">Operação: <b>7% pico</b> + <b>11% NF</b>. Recolhe <b>ISS</b> (município do CD) e <b>ICMS frete</b> (onde a prestação começa).</p>
       </div>
       <div class="actions">
         <button class="btn prim" type="button" id="btnRecalc">Recalcular</button>
@@ -331,7 +330,7 @@ tr.hl td{background:rgba(10,61,46,.35);font-weight:700}
         <b>Reunião:</b> Araquari (ISS 2%) · ICMS SC 17% · PR→PR isento · PR↔SC 12%.
         <br/><span id="footMeta"></span>
       </div>
-      <div class="right">ATLAS · MARANATA · MANA + NUTRIVILLE</div>
+      <div class="right">ATLAS · OPERAÇÃO · DONOS DO CADASTRO</div>
     </div>
   </main>
 </div>
@@ -461,8 +460,8 @@ function render(){
     '<div class="kpi '+(central.dIcms<=0?'c':'w')+'"><div class="k">Δ ICMS frete / mês</div><div class="v">'+fmtRs(-central.dIcms/nMes)+'</div><div class="d">SC interno '+p.icmsScInt+'% · PR 0%→12%</div></div>'+
     '<div class="kpi a"><div class="k">Δ ISS arm. / mês</div><div class="v">'+fmtRs(-central.dIss/nMes)+'</div><div class="d">Colombo '+fmt1(p.issCol)+'% → Araquari '+fmt1(p.issAra)+'%</div></div>';
 
-  document.getElementById('hintSc').textContent = nMes + ' meses · Mana+Nutriville · com CD em SC = frete interno';
-  document.getElementById('hintPr').textContent = (p.exHc?'Sem HC.UFPR · ':'') + nMes + ' meses · Mana+Nutriville · com CD em SC = interestadual';
+  document.getElementById('hintSc').textContent = nMes + ' meses · todos os donos · com CD em SC = frete interno';
+  document.getElementById('hintPr').textContent = (p.exHc?'Sem HC.UFPR · ':'') + nMes + ' meses · todos os donos · com CD em SC = interestadual';
   document.getElementById('blkSc').innerHTML = mini(sc);
   document.getElementById('blkPr').innerHTML = mini(pr) +
     (p.exHc && prFull.hc.viagens ? '<p style="margin:8px 0 0;font-size:11px;color:var(--warn)">HC.UFPR fora: '+fmtN(prFull.hc.viagens)+' via. · '+fmtRs(prFull.hc.valor)+'</p>' : '');

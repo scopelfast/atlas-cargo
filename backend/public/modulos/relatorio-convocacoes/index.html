@@ -180,6 +180,48 @@
       box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
     }
 
+    .relatorio-container .data-dia-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .relatorio-container .data-dia-wrap .form-control {
+      width: 100%;
+      padding-right: 40px;
+    }
+    .relatorio-container .btn-data-dia {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 32px;
+      border: 0;
+      background: transparent;
+      color: var(--ac-accent, #506d48);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .relatorio-container .data-dia-nativo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      border: 0;
+      padding: 0;
+    }
+    html[data-theme='dark'] .relatorio-container .btn-data-dia,
+    body[data-theme='dark'] .relatorio-container .btn-data-dia {
+      color: #e2e8f0;
+    }
+
     .filtros-actions {
       display: flex;
       gap: 10px;
@@ -1175,11 +1217,23 @@
       <div class="filtros-grid">
         <div>
           <label for="filtroDataInicio" data-i18n="web.modulos.relatorioConvocacoes.dataInicio">Data Início</label>
-          <input type="date" id="filtroDataInicio" class="form-control">
+          <div class="data-dia-wrap">
+            <input type="text" id="filtroDataInicio" class="form-control" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" spellcheck="false" title="Dia/mês/ano">
+            <button type="button" class="btn-data-dia" title="Escolher data" aria-label="Escolher data">
+              <i class='bx bx-calendar' aria-hidden="true"></i>
+              <input type="date" class="data-dia-nativo" data-alvo="filtroDataInicio" tabindex="-1" aria-hidden="true">
+            </button>
+          </div>
         </div>
         <div>
           <label for="filtroDataFim" data-i18n="web.modulos.relatorioConvocacoes.dataFim">Data Fim</label>
-          <input type="date" id="filtroDataFim" class="form-control">
+          <div class="data-dia-wrap">
+            <input type="text" id="filtroDataFim" class="form-control" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off" spellcheck="false" title="Dia/mês/ano">
+            <button type="button" class="btn-data-dia" title="Escolher data" aria-label="Escolher data">
+              <i class='bx bx-calendar' aria-hidden="true"></i>
+              <input type="date" class="data-dia-nativo" data-alvo="filtroDataFim" tabindex="-1" aria-hidden="true">
+            </button>
+          </div>
         </div>
         <div>
           <label for="filtroStatus">Status</label>
@@ -1405,7 +1459,7 @@
     })();
   </script>
   <script src="/js/map-config.js"></script>
-  <script src="/modulos/relatorio-convocacoes/js/script.js?v=20261125popup"></script>
+  <script src="/modulos/relatorio-convocacoes/js/script.js?v=20261206-mascara-data"></script>
 </body>
 </html>
 

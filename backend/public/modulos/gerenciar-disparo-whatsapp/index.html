@@ -451,15 +451,12 @@
           <div class="dw-field">
             <label for="listaLinhas" data-i18n="web.modulos.disparoWhatsappOportunidades.labelListaLinhas">Lista de destinatários (uma linha por pessoa)</label>
             <textarea id="listaLinhas" data-i18n-placeholder="web.modulos.disparoWhatsappOportunidades.placeholderLista" placeholder=""></textarea>
+            <p class="dw-info" id="listaResumo"></p>
           </div>
           <div class="dw-row-inline">
             <div class="dw-field">
               <label for="delayMs" data-i18n="web.modulos.disparoWhatsappOportunidades.labelDelayMs">Intervalo entre envios (ms)</label>
-              <input type="number" id="delayMs" value="650" min="200" max="5000" step="50" />
-            </div>
-            <div class="dw-field">
-              <label for="maxLinhas" data-i18n="web.modulos.disparoWhatsappOportunidades.labelMaxLinhas">Máximo de envios nesta rodada</label>
-              <input type="number" id="maxLinhas" value="200" min="1" max="2000" step="1" />
+              <input type="number" id="delayMs" value="8000" min="8000" max="60000" step="500" />
             </div>
           </div>
         </div>
@@ -544,6 +541,6 @@
   </div>
 
   <script src="/js/utils.js"></script>
-  <script src="js/script.js"></script>
+  <script src="js/script.js?v=20261206-lote"></script>
 </body>
 </html>

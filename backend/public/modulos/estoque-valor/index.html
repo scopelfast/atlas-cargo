@@ -7,13 +7,22 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/modulos.css" />
+  <link rel="stylesheet" href="/css/wms-como-usar.css?v=20261203b" />
   <link rel="stylesheet" href="/css/dark-mode.css" />
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
   <style>
     .wms-val-container { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; }
-    .wms-val-header { margin-bottom: 25px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
+    .wms-val-header { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
     .wms-val-header h2 { margin: 0; font-size: 28px; font-weight: 700; color: var(--ac-primary, #0d2137); display: flex; align-items: center; gap: 10px; }
-    .wms-val-header p { margin: 8px 0 0; color: #64748b; font-size: 14px; line-height: 1.5; }
+    .wms-val-header p { margin: 8px 0 0; color: #64748b; font-size: 14px; line-height: 1.5; max-width: 52rem; }
+    .wms-val-container .tabs.tabs-com-icones { display: flex; flex-wrap: wrap; margin-bottom: 25px; border-bottom: 2px solid var(--light-gray, #e2e8f0); gap: 0; }
+    .wms-val-container .tabs.tabs-com-icones .tab-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border: none; background: transparent; color: #94a3b8; font-weight: 600; font-size: 15px; cursor: pointer;
+      border-bottom: 2px solid transparent; margin-bottom: -2px; transition: color 0.2s, border-color 0.2s; font-family: inherit;
+    }
+    .wms-val-container .tabs.tabs-com-icones .tab-btn i { font-size: 1.15rem; color: inherit; }
+    .wms-val-container .tabs.tabs-com-icones .tab-btn:hover { color: #64748b; }
+    .wms-val-container .tabs.tabs-com-icones .tab-btn.active { color: var(--ac-primary, #0d2137); border-bottom-color: var(--ac-primary, #0d2137); }
     .filtros-box {
       background: #fff; border-radius: 12px; padding: 25px;
       box-shadow: var(--shadow, 0 4px 6px -1px rgba(0, 0, 0, 0.08));
@@ -118,6 +127,11 @@
     html[data-theme='dark'] .stat-card-content h4, html[data-theme='dark'] .stat-label { color: #94a3b8; }
     html[data-theme='dark'] .stat-value { color: #f1f5f9; }
     html[data-theme='dark'] .badge-sem-preco, body[data-theme='dark'] .badge-sem-preco { color: #fdba74; }
+    html[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones { border-bottom-color: #334155; }
+    html[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones .tab-btn { color: #94a3b8; }
+    html[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones .tab-btn:hover { color: #cbd5e1; }
+    html[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones .tab-btn.active,
+    html[data-theme='dark'] .wms-val-container .tabs.tabs-com-icones .tab-btn.active span { color: var(--dc-accent, #82a077); border-bottom-color: var(--dc-accent, #82a077); }
     html[data-theme='dark'] .wms-val-header h2, body[data-theme='dark'] .wms-val-header h2 { color: #e2e8f0; }
     html[data-theme='dark'] .wms-val-header p, body[data-theme='dark'] .wms-val-header p { color: #94a3b8; }
     html[data-theme='dark'] .filtros-box, body[data-theme='dark'] .filtros-box { background: #0f172a; border-color: #334155; }
@@ -165,16 +179,21 @@
     <div class="wms-val-header">
       <h2><i class="bx bx-money"></i> Valor de estoque (cobrança %)</h2>
       <p>
-        Valor em <strong>R$</strong> do estoque (saldo × preço na <strong>mesma UM</strong> do ledger).
-        NF: vProd ÷ qtdConvertida na conversão de UM; conferência parcial na mesma UM usa vProd ÷ qCom.
-        Cobrança = valor × % do dono. <strong>Audite UM</strong> antes de snapshots.
+        Mostra o valor em R$ do estoque (saldo × preço na mesma unidade) e a cobrança pelo % do dono.
+        Confira a unidade de medida antes de gravar o snapshot.
       </p>
     </div>
 
+    <div class="tabs tabs-com-icones" id="valTabs">
+      <button type="button" class="tab-btn active" data-tab="consulta"><i class="bx bx-line-chart"></i> Consulta</button>
+      <button type="button" class="tab-btn" data-tab="comousar"><i class="bx bx-book-open"></i> Como usar</button>
+    </div>
+
+    <div id="valPainelConsulta">
     <div id="message" class="message" style="display:none;"></div>
 
     <div class="filtros-box">
-      <h3 style="margin:0 0 14px;font-size:16px;">Filtros</h3>
+      <h3>Filtros</h3>
       <form id="formFiltrosValor">
         <div class="filtros-grid">
           <div>
@@ -200,7 +219,6 @@
           <button type="button" class="btn-filtro btn-filtro-outline" id="btnExportSemPreco" title="Lista para preencher VLR_UNITARIO e reimportar"><i class="bx bx-error-circle"></i> Exportar sem preço</button>
           <button type="button" class="btn-filtro btn-filtro-novo" id="btnImportValor" title="CSV/XLSX exportado com coluna VLR_UNITARIO preenchida"><i class="bx bx-upload"></i> Importar valores</button>
           <input type="file" id="inputImportValor" accept=".csv,.txt,.xlsx,.xls" style="display:none;" />
-          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnVoltar"><i class="bx bx-arrow-back"></i> Painel Estoque</button>
         </div>
       </form>
     </div>
@@ -281,7 +299,45 @@
         </table>
       </div>
     </div>
+    </div>
+
+    <div id="tab-comousar" hidden>
+      <div class="filtros-box wms-como-usar">
+        <h3>Para que serve</h3>
+        <p>Valoriza o saldo que já existe: quantidade vezes preço na mesma unidade. O pico do mês alimenta a cobrança percentual. Não cria nem tira quantidade.</p>
+        <h3>O que o operador faz</h3>
+        <ol>
+          <li>Filtre o dono e o mês. <strong>Só SKUs sem preço</strong> mostra o que ainda não entra no valor.</li>
+          <li><strong>Auditar UM</strong> compara o preço antigo com o preço na unidade da conferência. Não grave snapshot se o total corrigido não fizer sentido.</li>
+          <li><strong>Exportar sem preço</strong>, preencha <strong>VLR_UNITARIO</strong> e <strong>Importar valores</strong>. Isso grava preço, não quantidade.</li>
+          <li><strong>Gerar snapshot hoje</strong> fotografa o valor do dia. <strong>Gerar snapshots do mês</strong> preenche os dias que faltam no mês da referência. Os dois pedem confirmação.</li>
+          <li>A tabela de pico é a base da cobrança de armazenagem. A cobrança fechada do período está em Cobrança operacional.</li>
+        </ol>
+        <h3>O que esta tela não faz</h3>
+        <ul>
+          <li>Não encerra NF, não dá baixa e não confirma expedição.</li>
+          <li>Não recalcula o saldo físico. Saldo errado se corrige no recebimento, na baixa, na transferência ou no inventário.</li>
+          <li>Snapshot repetido do mesmo dia substitui a foto daquele dia. Não some quantidade.</li>
+        </ul>
+      </div>
+    </div>
   </div>
+  <script>
+    (function () {
+      var consulta = document.getElementById('valPainelConsulta');
+      var guia = document.getElementById('tab-comousar');
+      document.querySelectorAll('#valTabs .tab-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-tab');
+          document.querySelectorAll('#valTabs .tab-btn').forEach(function (x) {
+            x.classList.toggle('active', x === b);
+          });
+          if (consulta) consulta.hidden = id !== 'consulta';
+          if (guia) guia.hidden = id !== 'comousar';
+        });
+      });
+    })();
+  </script>
 
   <div id="loadingOverlay" class="calculando-overlay" style="display:none;">
     <div class="calculando-content">

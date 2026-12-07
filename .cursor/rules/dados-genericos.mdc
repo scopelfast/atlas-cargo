@@ -1,0 +1,28 @@
+---
+description: Dados de exemplo sempre genéricos, sem nome real de cliente
+alwaysApply: true
+---
+
+# Dados genéricos
+
+O sistema é genérico e atende vários clientes. Nome de cliente, embarcador, destinatário, fornecedor, transportadora e produto vem do cadastro. Nunca fica fixo no código.
+
+Proibido em tela, tabela de exemplo, seed, mock, placeholder, impresso, log, comentário, teste e documentação:
+
+- Nome real de empresa ou de pessoa usada como cliente
+- CNPJ, endereço ou telefone real
+- Regra do tipo `if (cliente === "Nome")`
+
+No lugar, use:
+
+- Cliente 01, Cliente 02, Cliente 03
+- Embarcador 01, Embarcador 02
+- Destinatário 01, Destinatário 02
+- Transportadora 01
+- Fornecedor 01
+- Produto 001, descrição "Produto Teste 001"
+- SKU 001, SKU 002
+- NF 000001, NF 000002
+- Cidade Teste, Rua Teste 123
+
+Se a tela não tiver dado cadastrado, mostre "Sem dados - Cadastre um cliente". Não invente um nome real para preencher o vazio.

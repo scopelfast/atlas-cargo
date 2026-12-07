@@ -10,8 +10,8 @@ Preencha o bloco **Entrada** (ou anexe PDF/Excel/CSV). A análise seguirá a se�
 ```
 Data do relatório: ____/____/________
 Período coberto: ____/____/________ a ____/____/________
-Filial / dono: [ ] Mana (1)  [ ] Nutriville (2)  [ ] Ambos  [ ] Outro: ________
-Origem ERP: (ex.: Movimentação Analítico OL / Mana / Nutri)
+Filial / dono: [ ] Cliente 01 (1)  [ ] Cliente 02 (2)  [ ] Ambos  [ ] Outro: ________
+Origem ERP: (ex.: Movimentação Analítico OL / Cliente 01 / Cliente 02)
 Origem WMS: (ex.: Relatório Movimentação itens Atlas)
 Critério do “total”: [ ] saldo final qty  [ ] R$  [ ] ambos
 Arquivos anexos:
@@ -53,7 +53,7 @@ Para cada SKU com `|Dif| > 0`, classificar em **uma** causa principal (ou compos
 ## Roteiro de análise (o agente segue isto)
 
 1. **Totais**
-   - Soma Dif (ERP−WMS) geral e por dono (Mana / Nutri).
+   - Soma Dif (ERP−WMS) geral e por dono (Cliente 01 / Cliente 02).
    - Top N SKUs por `|Dif|` (qty e, se houver, R$).
 
 2. **Sanidade do relatório**
@@ -67,8 +67,8 @@ Para cada SKU com `|Dif| > 0`, classificar em **uma** causa principal (ou compos
      `Saldo_WMS + lacunas_WMS − extras_WMS ≈ Saldo_ERP`  
      (ex.: falta T-OUT −200 ⇒ WMS = ERP + 200).
 
-4. **Pares Mana ↔ Nutri**
-   - Transferências SNF / doc comum (ex.: `189149849`): saída Mana + entrada Nutri.
+4. **Pares Cliente 01 ↔ Cliente 02**
+   - Transferências SNF / doc comum (ex.: `189149849`): saída Cliente 01 + entrada Cliente 02.
    - Se um lado falta no WMS, o outro costuma faltar também.
 
 5. **Parecer**
@@ -105,7 +105,7 @@ Para cada SKU com `|Dif| > 0`, classificar em **uma** causa principal (ou compos
 ## Checklist rápido (antes de mandar o relatório)
 
 - [ ] Período explícito (de/até) e data de emissão
-- [ ] Dono(s) identificados (Mana / Nutri)
+- [ ] Dono(s) identificados (Cliente 01 / Cliente 02)
 - [ ] Código + descrição do produto
 - [ ] Saldo ERP e saldo WMS **na mesma UM**
 - [ ] Diferença = ERP − WMS (ou dizer se for o inverso)
@@ -120,7 +120,7 @@ SKU `6.03.04.012.00` — ARROZ BRANCO 1 kg:
 
 | Dono | ERP | WMS real | Gap | Causa |
 |------|----:|---------:|----:|-------|
-| Mana | 1.949 | 2.149 | WMS +200 | **T-OUT** ausente: SNF **189149849** −200 |
-| Nutri | 124 | −76 | WMS −200 | **T-IN** ausente: mesma **189149849** +200 |
+| Cliente 01 | 1.949 | 2.149 | WMS +200 | **T-OUT** ausente: SNF **189149849** −200 |
+| Cliente 02 | 124 | −76 | WMS −200 | **T-IN** ausente: mesma **189149849** +200 |
 
-Equação: transferência única não lançada no WMS explica o par Mana/Nutri.
+Equação: transferência única não lançada no WMS explica o par Cliente 01/Cliente 02.

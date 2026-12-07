@@ -605,6 +605,21 @@
         window.loadModuleContent('gerenciar-viagens', { convocacoesDivergenciaPlacas: true });
       }
     });
+    document.getElementById('headerBtnWhatsappErros')?.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const panel = document.getElementById('headerWaErrosPanel');
+      const btn = document.getElementById('headerBtnWhatsappErros');
+      if (panel) {
+        panel.classList.remove('is-open');
+        panel.hidden = true;
+      }
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+      if (typeof window.loadModuleContent === 'function') window.loadModuleContent('falhas-whatsapp');
+    });
+    document.addEventListener('click', (ev) => {
+      const wrap = document.getElementById('headerWaErrosWrap');
+      if (wrap && !wrap.contains(ev.target)) fecharPainelWaErros();
+    });
 
     // Aplicar identidade visual configurada (logos)
     fetch(corrigirUrl('/api/configuracoes/identidade'), { headers: getAuthHeaders() })
@@ -1152,6 +1167,94 @@
     return 0;
   };
 
+  let waErrosItens = [];
+
+  function textoOndeWaErro(item) {
+    const partes = [];
+    if (item && item.idViagem != null && String(item.idViagem) !== '') partes.push('Viagem ' + item.idViagem);
+    if (item && item.idConvocacao != null && String(item.idConvocacao) !== '') partes.push('Convocação ' + item.idConvocacao);
+    if (item && item.idCobranca != null && String(item.idCobranca) !== '') partes.push('Cobrança ' + item.idCobranca);
+    return partes.join(' · ') || 'Sem viagem vinculada';
+  }
+
+  function fecharPainelWaErros() {
+    const panel = document.getElementById('headerWaErrosPanel');
+    const btn = document.getElementById('headerBtnWhatsappErros');
+    if (panel) {
+      panel.classList.remove('is-open');
+      panel.hidden = true;
+    }
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderPainelWaErros() {
+    const panel = document.getElementById('headerWaErrosPanel');
+    if (!panel) return;
+    panel.replaceChildren();
+    const titulo = document.createElement('h4');
+    titulo.textContent = 'Falhas de WhatsApp';
+    panel.appendChild(titulo);
+    waErrosItens.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'header-wa-erro-item';
+      const forte = document.createElement('strong');
+      forte.textContent = item.rotulo || 'Envio de WhatsApp';
+      const onde = document.createElement('span');
+      onde.textContent = textoOndeWaErro(item);
+      const erro = document.createElement('span');
+      erro.textContent = item.erro || 'Falha no envio';
+      btn.append(forte, onde, erro);
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        fecharPainelWaErros();
+        if (typeof window.loadModuleContent === 'function') {
+          window.loadModuleContent('falhas-whatsapp');
+        }
+      });
+      panel.appendChild(btn);
+    });
+  }
+
+  const atualizarBadgeWhatsappErros = async () => {
+    try {
+      const response = await fetch(corrigirUrl('/api/relatorio-convocacoes/whatsapp-erros'), { headers: getAuthHeaders() });
+      const btn = document.getElementById('headerBtnWhatsappErros');
+      const badge = document.getElementById('headerBadgeWhatsappErros');
+      const shortcuts = document.getElementById('headerShortcuts');
+      if (!btn || !badge) return 0;
+      let total = 0;
+      waErrosItens = [];
+      if (response.ok) {
+        const data = await response.json();
+        waErrosItens = Array.isArray(data.itens) ? data.itens : [];
+        total = Number(data.total) || waErrosItens.length;
+      }
+      if (total > 0) {
+        if (shortcuts) shortcuts.style.display = 'flex';
+        btn.style.display = 'inline-flex';
+        btn.classList.add('has-erro');
+        badge.textContent = total > 99 ? '99+' : String(total);
+        badge.style.display = 'inline-flex';
+        badge.setAttribute('data-count', String(total));
+      } else {
+        btn.style.display = 'none';
+        btn.classList.remove('has-erro');
+        badge.textContent = '0';
+        badge.style.display = 'none';
+        badge.setAttribute('data-count', '0');
+        fecharPainelWaErros();
+      }
+      const panel = document.getElementById('headerWaErrosPanel');
+      if (panel && panel.classList.contains('is-open')) renderPainelWaErros();
+      return total;
+    } catch (err) {
+      console.warn('Erro ao atualizar falhas de WhatsApp:', err);
+      return 0;
+    }
+  };
+  window.atualizarBadgeWhatsappErros = atualizarBadgeWhatsappErros;
+
   /**
    * Atualizar todos os contadores
    */
@@ -1181,6 +1284,7 @@
         atualizarContadorPedidosAcesso()
       ]);
       await atualizarBadgeDivergenciaPlacas();
+      await atualizarBadgeWhatsappErros();
       
       // Salvar estado atual
       localStorage.setItem('ultimoContador', JSON.stringify({
@@ -1679,6 +1783,7 @@
           headerBtnSos.style.display = hasSos ? 'inline-flex' : 'none';
         }
         atualizarBadgeDivergenciaPlacas().catch(() => {});
+        atualizarBadgeWhatsappErros().catch(() => {});
       } else {
         const semPerm = (typeof window.tWeb === 'function' ? window.tWeb('web.menu.semPermissoes') : 'Sem permissões');
         menuContainer.innerHTML = '<div class="menu-item"><span>' + semPerm + '</span></div>';
@@ -1699,6 +1804,10 @@
     const iconsPorPrograma = {
       'estoque': 'package',
       'estoque-recebimento': 'download',
+      'estoque-acondicionamento': 'map-pin',
+      'estoque-crossdock': 'package',
+      'estoque-coletor': 'barcode',
+      'estoque-enderecos': 'map',
       'estoque-separacao': 'list-ul',
       'estoque-cargas': 'bxs-truck',
       'estoque-expedicao': 'export',
@@ -1760,7 +1869,11 @@
       items: [
         { programa: 'estoque', icon: 'bx-package' },
         { programa: 'estoque-recebimento', icon: 'bx-download' },
+        { programa: 'estoque-acondicionamento', icon: 'bx-map-pin' },
+        { programa: 'estoque-crossdock', icon: 'bx-package' },
         { programa: 'estoque-separacao', icon: 'bx-list-ul' },
+        { programa: 'estoque-coletor', icon: 'bx-barcode' },
+        { programa: 'estoque-enderecos', icon: 'bx-map' },
         { programa: 'estoque-cargas', icon: 'bx-truck' },
         { programa: 'estoque-expedicao', icon: 'bx-export' },
         { programa: 'estoque-cadastros-wms', icon: 'bx-cog' },
@@ -2332,6 +2445,24 @@
       };
       setTimeout(() => tentarEq(0), 400);
     }
+    if (params.integracaoSwitch) {
+      const tentarSw = (tentativa) => {
+        if (typeof window.__aplicarAbrirIntegracaoSwitch === 'function') {
+          window.__aplicarAbrirIntegracaoSwitch({
+            idViagem: params.idViagem,
+            idConvocacao: params.idConvocacao,
+            idCobranca: params.idCobranca,
+            rotulo: params.rotuloWhatsapp,
+            erro: params.erroWhatsapp
+          });
+          return;
+        }
+        if (tentativa < 35) {
+          setTimeout(() => tentarSw(tentativa + 1), 200);
+        }
+      };
+      setTimeout(() => tentarSw(0), 400);
+    }
     if (params.convocacoesDivergenciaPlacas) {
       const tentarDiv = (tentativa) => {
         if (typeof window.__aplicarAbrirConvocacoesDivergenciaPlacas === 'function') {
@@ -2605,6 +2736,18 @@
           </div>
         </div>
         <p>${escHtml(_t('web.dashboard.homeEstoqueSub'))}</p>
+        <div class="wms-como-usar" style="margin-top:14px;">
+          <h3 style="margin:0 0 8px;font-size:16px;">Como ler este painel</h3>
+          <ol>
+            <li>Os números são da empresa em que você entrou. Quando o card lista IDs, use esses números para achar o documento.</li>
+            <li>NF em operação ainda não entrou no saldo. NF encerrada já entra na conta.</li>
+            <li>Picking pendente é o espelho das cargas em montagem. O total de espelhos é histórico.</li>
+            <li>Carga em montagem ainda aceita NF. Expedição pendente é saída não confirmada.</li>
+            <li>Validade no horizonte e saldo negativo pedem investigação antes de expedir ou baixar.</li>
+            <li>Inventário aberto está em contagem. O encerramento fica na própria tela, na aba Manual operador.</li>
+            <li>O dia segue Recebimento, Separação, Cargas e Expedição. Cada programa tem a aba <strong>Como usar</strong>. O texto longo do ciclo está no manual operacional.</li>
+          </ol>
+        </div>
       </div>
       <div class="dashboard-stats-grid">
         <div class="dashboard-stat-card primary">
@@ -2747,6 +2890,7 @@
         viagensPendentes: 0,
         convocacoesPendentes: 0,
         divergenciaPlacas: 0,
+        whatsappErros: 0,
       };
       try {
         const apiUrlTorre = corrigirUrl('/api/relatorio-convocacoes/estatisticas');
@@ -2758,6 +2902,7 @@
           statsTorre.convocacoesPendentes = dataConvT.PENDENTE_ACIONAVEL ?? dataConvT.PENDENTE ?? 0;
           statsTorre.viagensPendentes = dataConvT.VIAGENS_PENDENTES || 0;
           statsTorre.divergenciaPlacas = Number(dataConvT.DIVERGENCIA_PLACAS ?? dataConvT.divergencia_placas ?? 0) || 0;
+          statsTorre.whatsappErros = Number(dataConvT.WHATSAPP_ERROS ?? dataConvT.whatsapp_erros ?? 0) || 0;
         }
       } catch (e) {
         console.warn('Erro ao carregar estatísticas (home Torre):', e);
@@ -2836,13 +2981,25 @@
           </div>
         </div>`
         }
+        ${
+          statsTorre.whatsappErros > 0
+            ? `<div class="dashboard-stat-card warning" style="cursor:pointer" role="button" tabindex="0" onclick="window.loadModuleContent('falhas-whatsapp')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.loadModuleContent('falhas-whatsapp');}">
+          <div class="stat-card-icon"><i class='bx bxl-whatsapp'></i></div>
+          <div class="stat-card-content">
+            <h4>${escHtml(_t('web.dashboard.whatsappErrosEnvio'))}</h4>
+            <p class="stat-value">${fmtKpi(statsTorre.whatsappErros)}</p>
+            <span class="stat-label">${escHtml(_t('web.dashboard.whatsappErrosEnvioSub'))}</span>
+          </div>
+        </div>`
+            : ''
+        }
       </div>
       ${
-        statsTorre.viagensPendentes > 0 || statsTorre.convocacoesPendentes > 0 || statsTorre.divergenciaPlacas > 0
+        statsTorre.viagensPendentes > 0 || statsTorre.convocacoesPendentes > 0 || statsTorre.divergenciaPlacas > 0 || statsTorre.whatsappErros > 0
           ? `
       <div class="dashboard-alerts">
         <div class="alert-card ${
-          statsTorre.convocacoesPendentes > 0 || statsTorre.divergenciaPlacas > 0 ? 'alert-warning' : ''
+          statsTorre.convocacoesPendentes > 0 || statsTorre.divergenciaPlacas > 0 || statsTorre.whatsappErros > 0 ? 'alert-warning' : ''
         }">
           <i class='bx bx-error-circle'></i>
           <div>
@@ -2860,6 +3017,11 @@
             ${
               statsTorre.viagensPendentes > 0
                 ? `<p>${escHtml(_t('web.dashboard.viagensPendentesMsg').replace('{n}', String(statsTorre.viagensPendentes)))}</p>`
+                : ''
+            }
+            ${
+              statsTorre.whatsappErros > 0
+                ? `<p><button type="button" onclick="window.loadModuleContent('falhas-whatsapp')" style="background:none;border:none;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;">${escHtml(_t('web.dashboard.whatsappErrosEnvioMsg').replace('{n}', String(statsTorre.whatsappErros)))}</button></p>`
                 : ''
             }
           </div>
@@ -2910,6 +3072,7 @@
       totalUsuarios: 0,
       convocacoesPendentes: 0,
       divergenciaPlacas: 0,
+      whatsappErros: 0,
     };
     
     try {
@@ -2926,6 +3089,7 @@
         // Viagens pendentes = mesma regra de /api/viagens-pendentes (P/D ativas sem ACEITA/CONFIRMADA)
         stats.viagensPendentes = dataConv.VIAGENS_PENDENTES || 0;
         stats.divergenciaPlacas = Number(dataConv.DIVERGENCIA_PLACAS ?? dataConv.divergencia_placas ?? 0) || 0;
+        stats.whatsappErros = Number(dataConv.WHATSAPP_ERROS ?? dataConv.whatsapp_erros ?? 0) || 0;
       }
     } catch (e) {
       console.warn('Erro ao carregar estatísticas de convocações:', e);
@@ -3056,18 +3220,33 @@
           </div>
         </div>`
         }
+        ${
+          stats.whatsappErros > 0
+            ? `<div class="dashboard-stat-card warning" style="cursor:pointer" role="button" tabindex="0" onclick="window.loadModuleContent('falhas-whatsapp')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.loadModuleContent('falhas-whatsapp');}">
+          <div class="stat-card-icon">
+            <i class='bx bxl-whatsapp'></i>
+          </div>
+          <div class="stat-card-content">
+            <h4>${_t('web.dashboard.whatsappErrosEnvio')}</h4>
+            <p class="stat-value">${stats.whatsappErros.toLocaleString(localeForNumber)}</p>
+            <span class="stat-label">${_t('web.dashboard.whatsappErrosEnvioSub')}</span>
+          </div>
+        </div>`
+            : ''
+        }
       </div>
 
       <!-- Avisos e Alertas -->
-      ${stats.viagensPendentes > 0 || stats.convocacoesPendentes > 0 || stats.divergenciaPlacas > 0 ? `
+      ${stats.viagensPendentes > 0 || stats.convocacoesPendentes > 0 || stats.divergenciaPlacas > 0 || stats.whatsappErros > 0 ? `
       <div class="dashboard-alerts">
-        <div class="alert-card ${stats.convocacoesPendentes > 0 || stats.divergenciaPlacas > 0 ? 'alert-warning' : ''}">
+        <div class="alert-card ${stats.convocacoesPendentes > 0 || stats.divergenciaPlacas > 0 || stats.whatsappErros > 0 ? 'alert-warning' : ''}">
           <i class='bx bx-error-circle'></i>
           <div>
             <strong>${_t('web.dashboard.atencao')}</strong>
             ${stats.convocacoesPendentes > 0 ? `<p>${_t('web.dashboard.convocacoesPendentesMsg').replace('{n}', stats.convocacoesPendentes)}</p>` : ''}
             ${stats.divergenciaPlacas > 0 ? `<p>${_t('web.dashboard.divergenciaPlacasMotoristaMsg').replace('{n}', stats.divergenciaPlacas)}</p>` : ''}
             ${stats.viagensPendentes > 0 ? `<p>${_t('web.dashboard.viagensPendentesMsg').replace('{n}', stats.viagensPendentes)}</p>` : ''}
+            ${stats.whatsappErros > 0 ? `<p><button type="button" onclick="window.loadModuleContent('falhas-whatsapp')" style="background:none;border:none;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline;">${_t('web.dashboard.whatsappErrosEnvioMsg').replace('{n}', stats.whatsappErros)}</button></p>` : ''}
           </div>
         </div>
       </div>

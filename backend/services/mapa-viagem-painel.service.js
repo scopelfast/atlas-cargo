@@ -562,7 +562,7 @@ async function enriquecer(pool, viagens, rast, tenantId) {
         LEFT JOIN [dbo].[TIPOOCORRENCIA] [T]
           ON [VO].[CDTIPOOCORRENCIA] = [T].[CDTIPOOCORRENCIA]
         WHERE [VO].[IDVIAGEM] IN (${lista})
-        ORDER BY [VO].[IDVIAGEM], [VO].[DTOCORRENCIA] DESC NULLS LAST
+        ORDER BY [VO].[IDVIAGEM], [VO].[IDVIAGEM_OCORRENCIA] DESC
       `);
       rows.forEach((row) => {
         const id = num(pick(row, 'IDVIAGEM'));
@@ -654,6 +654,7 @@ async function enriquecer(pool, viagens, rast, tenantId) {
     const destCidade = pick(v, 'DESTINO_CIDADE');
     const destUf = pick(v, 'DESTINO_UF');
     const fg = String(pick(v, 'FGSITVIAGEM') || '').trim().toUpperCase();
+    const nomeSit = String(pick(v, 'DSSITUACAO') || '').trim();
     const dist = num(pick(v, 'DIST_VIAGEM')) || num(pick(v, 'DIST_ROTEIRO'));
     const idRoteiro = num(pick(v, 'IDROTEIRO'));
     const visitas = (trilha.get(id) || []).slice();
@@ -713,7 +714,7 @@ async function enriquecer(pool, viagens, rast, tenantId) {
       viagem: id,
       placa: pick(v, 'PLACA') || '',
       motorista: pick(v, 'NMMOTORISTA') || '',
-      situacao: rotuloSit[fg] || fg || '',
+      situacao: nomeSit || rotuloSit[fg] || fg || '',
       fgsit: fg,
       prazo: prazo.prazo,
       prazoTexto: prazo.prazoTexto,

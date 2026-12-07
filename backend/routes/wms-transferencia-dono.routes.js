@@ -2,8 +2,11 @@
 
 const express = require('express');
 const ctrl = require('../controllers/wms-transferencia-dono.controller');
+const { towerAuthAndTenant } = require('../middleware/tower-auth-chain.middleware');
 
 const router = express.Router();
+
+router.use(towerAuthAndTenant);
 
 /** Preview (não grava). Valida payload, donos, produto, saldo e diz se
  *  precisa cadastrar o SKU no destino. */

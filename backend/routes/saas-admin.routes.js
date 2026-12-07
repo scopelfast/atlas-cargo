@@ -1120,7 +1120,7 @@ router.post('/limpeza-teste', requireSaaSAdmin, async (req, res) => {
       total,
       ...out,
       message: total
-        ? 'Limpeza feita. O contador de cada tabela volta a 1 só se ela ficou vazia; se ainda há linha de outro tenant, o próximo número é o maior id que restou.'
+        ? 'Limpeza feita. Os contadores foram reajustados: voltam a 1 se a tabela ficou vazia; se ainda há linha de outro tenant, o próximo número é o maior id que restou.'
         : 'Nada para apagar nesse tenant.',
     });
   } catch (err) {

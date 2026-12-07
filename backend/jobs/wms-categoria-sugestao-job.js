@@ -42,7 +42,7 @@ function tenantFiltroEnv() {
   return v || null;
 }
 
-/** Lista de CD_DONO (ex.: "1" para Mana piloto, ou "1,2"). Vazio = todos com pendência. */
+/** Lista de CD_DONO (ex.: "1" para Cliente 01 piloto, ou "1,2"). Vazio = todos com pendência. */
 function donosFiltroEnv() {
   const raw = String(process.env.WMS_CATEGORIA_JOB_CD_DONOS || process.env.WMS_CATEGORIA_JOB_CD_DONO || '').trim();
   if (!raw) return null;

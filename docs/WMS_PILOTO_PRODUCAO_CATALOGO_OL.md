@@ -58,7 +58,7 @@ Depois: **Ctrl+F5** no navegador e reabrir o módulo Recebimento — a lista de 
 
 ## 3. Importar catálogo OL (planilha `exportar.xlsx`)
 
-Pré-requisito: dono cadastrado (ex. Nutriville `CD_DONO=2`) com **máscara de código** em Cadastros → Dono do estoque.
+Pré-requisito: dono cadastrado (ex. Cliente 02 `CD_DONO=2`) com **máscara de código** em Cadastros → Dono do estoque.
 
 Na pasta `backend`:
 
@@ -79,13 +79,13 @@ Isso carrega:
 
 ---
 
-## 4. Sequência operacional Nutriville (sua vez)
+## 4. Sequência operacional Cliente 02 (sua vez)
 
 | # | Ação | Onde |
 |---|------|------|
 | 1 | Rodar SQL + limpar operação | pgAdmin |
 | 2 | Importar catálogo OL | comando acima |
-| 3 | Conferir cadastro | Cadastros WMS → Produto (filtro Nutriville) |
+| 3 | Conferir cadastro | Cadastros WMS → Produto (filtro Cliente 02) |
 | 4 | Inventário inicial | WMS Inventário → importar CSV → **Encerrar** |
 | 5 | Conferir saldo | WMS Relatórios → Posição |
 | 6 | Recebimento NF-e | Importar XML + de-para fornecedor (cProd) |
@@ -116,4 +116,4 @@ Após deploy dos arquivos JS/SQL:
 
 ---
 
-*Documento alinhado à Fase piloto Nutriville — maio/2026.*
+*Documento alinhado à Fase piloto Cliente 02 — maio/2026.*

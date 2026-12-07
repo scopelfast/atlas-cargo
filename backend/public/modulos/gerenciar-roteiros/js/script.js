@@ -2766,7 +2766,7 @@ async function loadRoteiroParaEdicao(id) {
           console.log('[MAPA] Desenhando rota OSRM, pontos:', coordenadasRota.length);
           
           linhaRota = L.polyline(coordenadasRota, {
-            color: '#3498db',
+            color: (window.AtlasRoteiroMapMarkers && window.AtlasRoteiroMapMarkers.corRota) ? window.AtlasRoteiroMapMarkers.corRota() : '#506d48',
             weight: 4,
             opacity: 0.8,
             smoothFactor: 1
@@ -2779,7 +2779,7 @@ async function loadRoteiroParaEdicao(id) {
           linhaRota = L.polyline(
             [[coordsOrigem.lat, coordsOrigem.lon], [coordsDestino.lat, coordsDestino.lon]],
             {
-              color: '#3498db',
+              color: (window.AtlasRoteiroMapMarkers && window.AtlasRoteiroMapMarkers.corRota) ? window.AtlasRoteiroMapMarkers.corRota() : '#506d48',
               weight: 4,
               opacity: 0.7,
               dashArray: '10, 10'
@@ -2801,7 +2801,7 @@ async function loadRoteiroParaEdicao(id) {
         linhaRota = L.polyline(
           [[coordsOrigem.lat, coordsOrigem.lon], [coordsDestino.lat, coordsDestino.lon]],
           {
-            color: '#3498db',
+            color: (window.AtlasRoteiroMapMarkers && window.AtlasRoteiroMapMarkers.corRota) ? window.AtlasRoteiroMapMarkers.corRota() : '#506d48',
             weight: 4,
             opacity: 0.7,
             dashArray: '10, 10'
@@ -4929,7 +4929,7 @@ async function loadRoteiroParaEdicao(id) {
             
             // Criar nova rota (tracejada só se 100% linha reta)
             linhaRota = L.polyline(routeLatLngs, {
-              color: '#3498db',
+              color: (window.AtlasRoteiroMapMarkers && window.AtlasRoteiroMapMarkers.corRota) ? window.AtlasRoteiroMapMarkers.corRota() : '#506d48',
               weight: 4,
               opacity: 0.7,
               dashArray: soLinhaReta ? '10, 10' : null
@@ -4949,7 +4949,7 @@ async function loadRoteiroParaEdicao(id) {
           } else {
             // Fallback: linha reta se OSRM não retornar rota válida
             linhaRota = L.polyline(latlngs, {
-              color: '#3498db',
+              color: (window.AtlasRoteiroMapMarkers && window.AtlasRoteiroMapMarkers.corRota) ? window.AtlasRoteiroMapMarkers.corRota() : '#506d48',
               weight: 4,
               opacity: 0.7,
               dashArray: '10, 10'
@@ -4965,7 +4965,7 @@ async function loadRoteiroParaEdicao(id) {
           }
           // Fallback: linha reta
           linhaRota = L.polyline(latlngs, {
-            color: '#3498db',
+            color: (window.AtlasRoteiroMapMarkers && window.AtlasRoteiroMapMarkers.corRota) ? window.AtlasRoteiroMapMarkers.corRota() : '#506d48',
             weight: 4,
             opacity: 0.7,
             dashArray: '10, 10'

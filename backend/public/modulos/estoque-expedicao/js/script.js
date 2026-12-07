@@ -85,7 +85,7 @@
   }
   function txt(v) { return v == null || v === '' ? '-' : String(v); }
 
-  /** Máscara do dono da carga (ex. Mana: 0.00.00.000.XX → 6.01.01.428.20). */
+  /** Máscara do dono da carga (ex. Cliente 01: 0.00.00.000.XX → 6.01.01.428.20). */
   function getMaskDonoCargaAtual() {
     var lista = state.donosCarga || [];
     for (var i = 0; i < lista.length; i++) {
@@ -132,7 +132,7 @@
 
   /**
    * Formata código OL/estoque com a máscara do dono.
-   * Antes: agrupava de 2 em 2 da direita (6010142820 → 60.10.14.28.20) — ERRADO para Mana.
+   * Antes: agrupava de 2 em 2 da direita (6010142820 → 60.10.14.28.20) — ERRADO para Cliente 01.
    */
   function maskCodigo(v) {
     var original = String(v == null ? '' : v).trim();
@@ -545,7 +545,7 @@
       var msg = byId('expDetalheVazioMsg');
       if (msg) {
         msg.textContent = temLista
-          ? 'Selecione uma carga na lista à esquerda.'
+          ? 'Selecione uma carga na aba Grid.'
           : 'Nenhuma carga para expedição com os filtros atuais. Cadastre ou libere cargas em WMS — Cargas programadas.';
       }
     }
@@ -1542,7 +1542,9 @@
   }
 
   function api(path, opts) {
-    return fetch('/api' + path, Object.assign({ credentials: 'include' }, opts || {}))
+    var extra = opts || {};
+    var headers = Object.assign({}, getAuthHeaders(), extra.headers || {});
+    return fetch('/api' + path, Object.assign({}, extra, { credentials: 'include', headers: headers }))
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (body) {
           if (!r.ok) throw new Error(body.error || ('HTTP ' + r.status));
@@ -1672,6 +1674,48 @@
     aplicarPermissaoLiberacaoUI();
     marcarCargaAtivaLista();
     sincronizarVisibilidadeDetalheExp();
+    syncAbaDadosExp();
+    carregarRomaneiosCrossdockExp(newId);
+  }
+
+  function escCross(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function carregarRomaneiosCrossdockExp(cd) {
+    var host = byId('expCrossdockRomaneios');
+    if (!host) return;
+    if (!cd) {
+      host.innerHTML = '<p class="hint">Nenhum romaneio de crossdock nesta carga.</p>';
+      return;
+    }
+    host.innerHTML = '<p class="hint">Carregando romaneios…</p>';
+    fetch('/api/wms/recebimento/crossdock/saida/' + encodeURIComponent(cd) + '/romaneios', { headers: getAuthHeaders() })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) throw new Error((j && j.error) || 'Não foi possível listar os romaneios.');
+          return j;
+        });
+      })
+      .then(function (j) {
+        var rows = (j && j.romaneios) || [];
+        if (!rows.length) {
+          host.innerHTML = '<p class="hint">Nenhum romaneio de crossdock nesta carga.</p>';
+          return;
+        }
+        host.innerHTML = '<table><thead><tr><th>Romaneio</th><th>Destinatário</th><th>Carga de entrada</th><th>Embarcador</th></tr></thead><tbody>' +
+          rows.map(function (r) {
+            return '<tr><td>' + escCross(r.CD_ROMANEIO) + '</td><td>' + escCross(r.NOME_DEST || 'Sem dados - Cadastre um cliente') +
+              '</td><td>' + escCross(r.codigo_carga || '') + '</td><td>' + escCross(r.embarcador || 'Sem dados - Cadastre um cliente') + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      })
+      .catch(function (e) {
+        host.innerHTML = '<p class="hint">' + escCross(e.message || 'Romaneios indisponíveis.') + '</p>';
+      });
   }
 
   function limparDetalhe() {
@@ -1700,8 +1744,10 @@
     byId('inputPlacaExp').value = '';
     byId('inputConferenteExp').value = '';
     byId('tbodyNfesExpedicao').innerHTML = '<tr><td colspan="3">Sem carga selecionada.</td></tr>';
+    carregarRomaneiosCrossdockExp(null);
     atualizarBotoesExpedicao(null);
     sincronizarVisibilidadeDetalheExp();
+    syncAbaDadosExp();
   }
 
   function carregarLista(evitarReset) {
@@ -1799,7 +1845,7 @@
     esconderPainelAlerta();
     removerDestaqueErroInputs();
     if (!state.selecionada) {
-      showPainelAlerta('Selecione uma carga na lista à esquerda.', 'warning', null, null, 7000);
+      showPainelAlerta('Selecione uma carga na aba Grid.', 'warning', null, null, 7000);
       return;
     }
     var conferente = (byId('inputConferenteExp').value || '').trim();
@@ -2044,7 +2090,7 @@
   function voltarMontagemExpedicao() {
     esconderPainelAlerta();
     if (!state.selecionada) {
-      showPainelAlerta('Selecione uma carga na lista à esquerda.', 'warning', null, null, 7000);
+      showPainelAlerta('Selecione uma carga na aba Grid.', 'warning', null, null, 7000);
       return;
     }
     var st = String(pick(state.selecionada, 'ST_EXPEDICAO') || '').toUpperCase();
@@ -2168,7 +2214,7 @@
     esconderPainelAlerta();
     removerDestaqueErroInputs();
     if (!state.selecionada) {
-      showPainelAlerta('Selecione uma carga na lista à esquerda.', 'warning', null, null, 7000);
+      showPainelAlerta('Selecione uma carga na aba Grid.', 'warning', null, null, 7000);
       return;
     }
     var conferente = (byId('inputConferenteExp').value || '').trim();
@@ -2386,21 +2432,51 @@
   }
   /** Abre o relatório de divergências (NF-e × separação física) da carga selecionada,
    *  em nova aba, para impressão. Use para validar estoque físico × fiscal contábil. */
+  function showTabExp(id) {
+    document.querySelectorAll('.expedicao-container .tab-content').forEach(function (el) {
+      el.classList.toggle('active', el.id === 'tab-' + id);
+    });
+    document.querySelectorAll('.expedicao-container .tabs .tab-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tab') === id);
+    });
+  }
+
+  function syncAbaDadosExp() {
+    var btn = byId('tabBtnDadosExp');
+    if (!btn) return;
+    var tem = !!(state.selecionada && pick(state.selecionada, 'CD_CARGA'));
+    btn.style.display = tem ? '' : 'none';
+    var painel = byId('tab-dados');
+    if (!tem && painel && painel.classList.contains('active')) showTabExp('grid');
+  }
+
   function registrarEventosExpedicao() {
+    document.querySelectorAll('.expedicao-container .tabs .tab-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-tab');
+        if (t === 'dados' && !(state.selecionada && pick(state.selecionada, 'CD_CARGA'))) return;
+        showTabExp(t);
+      });
+    });
     bindIf('listaCargasExpedicao', 'click', function (ev) {
       var item = ev.target.closest('.exp-item[data-carga]');
       if (!item) return;
       esconderPainelAlerta();
       var cd = Number(item.getAttribute('data-carga'));
-      if (Number.isFinite(cd) && cd > 0) carregarDetalhe(cd);
+      if (Number.isFinite(cd) && cd > 0) {
+        showTabExp('dados');
+        carregarDetalhe(cd);
+      }
     });
     bindIf('formFiltrosExpedicao', 'submit', function (e) {
       e.preventDefault();
+      showTabExp('grid');
       carregarLista(false);
     });
     bindIf('btnLimparExpedicao', 'click', function () {
       var f = byId('filtroStatusExpedicao');
       if (f) f.value = '';
+      showTabExp('grid');
       carregarLista(false);
     });
     bindIf('btnAtualizarExpedicao', 'click', function () {
@@ -2416,7 +2492,7 @@
     bindIf('btnReabrirExpedicao', 'click', reabrirExpedicao);
     bindIf('btnImprimirResumoExp', 'click', function () {
       if (!state.selecionada) {
-        showPainelAlerta('Selecione uma carga na lista à esquerda.', 'warning', null, null, 6000);
+        showPainelAlerta('Selecione uma carga na aba Grid.', 'warning', null, null, 6000);
         return;
       }
       var bd = byId('rsRomBackdrop');
@@ -2426,7 +2502,7 @@
     });
     bindIf('btnImprimirFriosExp', 'click', function () {
       if (!state.selecionada) {
-        showPainelAlerta('Selecione uma carga na lista à esquerda.', 'warning', null, null, 6000);
+        showPainelAlerta('Selecione uma carga na aba Grid.', 'warning', null, null, 6000);
         return;
       }
       var bd = byId('exRomBackdrop');
@@ -2444,14 +2520,9 @@
     bindIf('rsRomBackdrop', 'click', function (ev) {
       if (ev.target && ev.target.id === 'rsRomBackdrop') fecharModalRomResumoExp();
     });
-    bindIf('btnVoltarEstoque', 'click', function () {
-      if (window.parent && typeof window.parent.loadModuleContent === 'function') {
-        window.parent.loadModuleContent('estoque');
-      }
-    });
     bindIf('btnImprimirDivergenciasExp', 'click', function () {
       if (!state.selecionada) {
-        showPainelAlerta('Selecione uma carga na lista à esquerda.', 'warning', null, null, 6000);
+        showPainelAlerta('Selecione uma carga na aba Grid.', 'warning', null, null, 6000);
         return;
       }
       var cd = pick(state.selecionada, 'CD_CARGA');
@@ -2468,7 +2539,7 @@
     bindIf('btnRevalidarCargaExp', 'click', function () {
       var btnRevalCarga = byId('btnRevalidarCargaExp');
       if (!state.selecionada) {
-        showPainelAlerta('Selecione uma carga na lista à esquerda.', 'warning', null, null, 6000);
+        showPainelAlerta('Selecione uma carga na aba Grid.', 'warning', null, null, 6000);
         return;
       }
       var cd = pick(state.selecionada, 'CD_CARGA');
@@ -2514,7 +2585,7 @@
     });
     bindIf('btnExportarDivergenciasCsvExp', 'click', function () {
       if (!state.selecionada) {
-        showPainelAlerta('Selecione uma carga na lista à esquerda.', 'warning', null, null, 6000);
+        showPainelAlerta('Selecione uma carga na aba Grid.', 'warning', null, null, 6000);
         return;
       }
       var cd = pick(state.selecionada, 'CD_CARGA');

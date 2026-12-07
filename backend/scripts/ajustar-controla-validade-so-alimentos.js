@@ -107,12 +107,12 @@ function isFood(codigo) {
         revertidosN_naoAlimento: reverter.length,
         updateRowCount: nRev,
         porDonoManter: {
-          Mana: manter.filter((r) => r.cdDono === 1).length,
-          Nutriville: manter.filter((r) => r.cdDono === 2).length,
+          Cliente 01: manter.filter((r) => r.cdDono === 1).length,
+          Cliente 02: manter.filter((r) => r.cdDono === 2).length,
         },
         porDonoReverter: {
-          Mana: reverter.filter((r) => r.cdDono === 1).length,
-          Nutriville: reverter.filter((r) => r.cdDono === 2).length,
+          Cliente 01: reverter.filter((r) => r.cdDono === 1).length,
+          Cliente 02: reverter.filter((r) => r.cdDono === 2).length,
         },
         csv: out,
       },

@@ -35,6 +35,7 @@ const {
   linhasItensParaCsvBody,
   csvCell: csvCellItens,
 } = require('../services/wms-recebimento-export-itens.service');
+const crossdock = require('../services/wms-crossdock.service');
 
 const PROGRAMA_LIBERAR_VALIDADE_MIN = 'wms-recebimento-liberar-validade-min';
 
@@ -994,8 +995,27 @@ function importarXml(req, res) {
         produtos = await upsertProdutosFromNfe(client, tid, cdDono, d.linhas_json, sg);
       }
       await client.query('COMMIT');
+      let avisoCarga = null;
+      const codigoCarga = String((req.body && (req.body.codigoCarga || req.body.CODIGO_CARGA)) || '').trim();
+      if (codigoCarga) {
+        try {
+          const loteCarga = await pool.query(
+            `SELECT "CD_LOTE" FROM "WMS_CROSSDOCK_LOTE"
+              WHERE "TENANT_ID" = $1 AND "CODIGO" = $2 AND "FGACTIVE" = 'S'`,
+            [tid, codigoCarga]
+          );
+          if (!loteCarga.rows[0]) {
+            avisoCarga = 'NF importada. A carga ' + codigoCarga + ' não foi encontrada para vincular.';
+          } else {
+            await crossdock.vincularNfes(tid, sg, loteCarga.rows[0].CD_LOTE, [r.rows[0].CD_NFE]);
+          }
+        } catch (eVinc) {
+          avisoCarga = 'NF importada, mas não vinculou na carga: ' + (eVinc.message || '');
+        }
+      }
       res.status(201).json({
         ...r.rows[0],
+        avisoCarga,
         produtosImportados: produtos,
         donoOrigem,
         donoVinculado:
@@ -1231,7 +1251,9 @@ async function listarDocumentos(req, res) {
     const built = montarSqlListarDocumentosRecebimento(req.query, tid, { limit: 500 });
     if (!built.ok) return res.status(built.status).json({ error: built.error });
     const r = await pool.query(built.sql, built.params);
-    res.json(r.rows);
+    const { mascararCamposDemo } = require('../utils/demo-apresentacao');
+    const campos = ['XNOME_EMIT', 'XNOME_DEST', 'DONO_NOME', 'NM_CONFERENTE'];
+    res.json((r.rows || []).map((row) => mascararCamposDemo(tid, row, campos)));
   } catch (e) {
     if (schemaMissing(e)) {
       return res.status(503).json({
@@ -2201,130 +2223,63 @@ async function reabrirRecebimento(req, res) {
   }
 }
 
+function responderCrossdock(res, e, logTag, fallback) {
+  if (e && e.name === 'ErroCrossdock') {
+    return res.status(e.status || 400).json({ error: e.message });
+  }
+  if (e && e.code === '23505') {
+    return res.status(409).json({ error: 'Já existe lote com este código.' });
+  }
+  if (schemaMissing(e)) {
+    return res.status(503).json({
+      error:
+        'Estrutura de crossdocking desatualizada. Execute backend/scripts/wms_crossdocking_lotes_postgres.sql e backend/scripts/adicionar_wms_crossdock_fase1_postgres.sql.',
+    });
+  }
+  console.error('[WMS recebimento] ' + logTag + ':', e);
+  return res.status(500).json({ error: fallback });
+}
+
+function ctxAuditoria(req) {
+  return {
+    ip: req.ip || req.headers['x-forwarded-for'] || null,
+    userAgent: req.headers['user-agent'] || null,
+  };
+}
+
 async function criarLoteCrossdock(req, res) {
   try {
     const tid = tenantIdForRequest(req);
     const sg = getSgUser(req);
     if (!sg) return res.status(401).json({ error: 'Não autorizado.' });
-    const codigo = String(req.body?.codigo || '').trim().slice(0, 40);
-    const nome = String(req.body?.nome || '').trim().slice(0, 120) || null;
-    const observacao = String(req.body?.observacao || '').trim().slice(0, 255) || null;
-    const dhJanela = req.body?.dhJanelaExpedicao ? new Date(req.body.dhJanelaExpedicao) : null;
-    if (!codigo) return res.status(400).json({ error: 'Informe o código do lote.' });
-    if (dhJanela && Number.isNaN(dhJanela.getTime())) {
-      return res.status(400).json({ error: 'Data/hora da previsão operacional inválida.' });
-    }
-    const r = await pool.query(
-      `INSERT INTO "WMS_CROSSDOCK_LOTE"
-         ("TENANT_ID", "CODIGO", "NOME", "FASE", "DH_JANELA_EXPEDICAO", "OBSERVACAO", "FGACTIVE", "SG_USER")
-       VALUES ($1, $2::text, $3::text, 'RECEBIMENTO', $4::timestamptz, $5::text, 'S', $6::text)
-       RETURNING "CD_LOTE", "CODIGO", "NOME", "FASE", "DH_JANELA_EXPEDICAO", "OBSERVACAO", "DH_CRIACAO"`,
-      [tid, codigo, nome, dhJanela, observacao, sg]
-    );
-    return res.status(201).json({ ok: true, lote: r.rows[0] });
+    const lote = await crossdock.criarLote(tid, sg, req.body || {});
+    return res.status(201).json({ ok: true, lote });
   } catch (e) {
-    if (e && e.code === '23505') {
-      return res.status(409).json({ error: 'Já existe lote com este código.' });
-    }
-    if (schemaMissing(e)) {
-      return res.status(503).json({
-        error: 'Estrutura de crossdocking desatualizada. Execute backend/scripts/wms_crossdocking_lotes_postgres.sql.',
-      });
-    }
-    console.error('[WMS recebimento] criarLoteCrossdock:', e);
-    return res.status(500).json({ error: 'Erro ao criar lote crossdocking.' });
+    return responderCrossdock(res, e, 'criarLoteCrossdock', 'Erro ao criar lote crossdocking.');
   }
 }
 
 async function listarLotesCrossdock(req, res) {
   try {
     const tid = tenantIdForRequest(req);
-    const fase = String(req.query?.fase || '').trim().toUpperCase();
-    const codigo = String(req.query?.codigo || '').trim();
-    let sql = `
-      SELECT l."CD_LOTE", l."CODIGO", l."NOME", l."FASE", l."DH_JANELA_EXPEDICAO", l."OBSERVACAO", l."DH_CRIACAO",
-             COUNT(n."CD_NFE")::integer AS "Q_NFES"
-      FROM "WMS_CROSSDOCK_LOTE" l
-      LEFT JOIN "WMS_CROSSDOCK_LOTE_NFE" n
-        ON n."TENANT_ID" = l."TENANT_ID" AND n."CD_LOTE" = l."CD_LOTE"
-      WHERE l."TENANT_ID" = $1 AND l."FGACTIVE" = 'S'`;
-    const p = [tid];
-    let i = 2;
-    if (fase) {
-      sql += ` AND l."FASE" = $${i}`;
-      p.push(fase);
-      i++;
-    }
-    if (codigo) {
-      sql += ` AND l."CODIGO" ILIKE $${i}`;
-      p.push(`%${codigo}%`);
-      i++;
-    }
-    sql += ` GROUP BY l."CD_LOTE" ORDER BY l."DH_CRIACAO" DESC LIMIT 500`;
-    const r = await pool.query(sql, p);
-    return res.json(r.rows);
+    const rows = await crossdock.listarLotes(tid, { fase: req.query?.fase, codigo: req.query?.codigo });
+    return res.json(rows);
   } catch (e) {
-    if (schemaMissing(e)) {
-      return res.status(503).json({
-        error: 'Estrutura de crossdocking desatualizada. Execute backend/scripts/wms_crossdocking_lotes_postgres.sql.',
-      });
-    }
-    console.error('[WMS recebimento] listarLotesCrossdock:', e);
-    return res.status(500).json({ error: 'Erro ao listar lotes crossdocking.' });
+    return responderCrossdock(res, e, 'listarLotesCrossdock', 'Erro ao listar lotes crossdocking.');
   }
 }
 
-/** Aceita CD_NFE (número) ou chave NF-e (44 dígitos, com ou sem prefixo NFe). */
-async function resolverCdNfesParaVinculo(tenantId, rawList) {
-  const chaves = [];
-  const ids = [];
-  const vistoChave = new Set();
-  const vistoId = new Set();
-  for (const item of rawList || []) {
-    const s0 = String(item ?? '').trim();
-    if (!s0) continue;
-    const sans = s0.replace(/^NFe/i, '').replace(/\s/g, '');
-    const d = digits(sans);
-    if (d.length === 44) {
-      if (!vistoChave.has(d)) {
-        vistoChave.add(d);
-        chaves.push(d);
-      }
-      continue;
-    }
-    const n = parseInt(sans, 10);
-    if (Number.isFinite(n) && n > 0 && !vistoId.has(n)) {
-      vistoId.add(n);
-      ids.push(n);
-    }
+async function listarNfesLoteCrossdock(req, res) {
+  try {
+    const tid = tenantIdForRequest(req);
+    const sg = getSgUser(req);
+    if (!sg) return res.status(401).json({ error: 'Não autorizado.' });
+    const cdLote = parseInt(req.params.cdLote, 10);
+    const rows = await crossdock.listarNfesLote(tid, cdLote);
+    return res.json(rows);
+  } catch (e) {
+    return responderCrossdock(res, e, 'listarNfesLoteCrossdock', 'Erro ao listar NF-e do lote.');
   }
-  const cdSet = new Map();
-  if (ids.length) {
-    const r = await pool.query(
-      `SELECT "CD_NFE" FROM "WMS_NFE_ENTRADA" WHERE "TENANT_ID" = $1 AND "CD_NFE" = ANY($2::int[])`,
-      [tenantId, ids]
-    );
-    for (const row of r.rows || []) cdSet.set(parseInt(row.CD_NFE, 10), true);
-  }
-  const foundChaves = new Set();
-  if (chaves.length) {
-    const r2 = await pool.query(
-      `SELECT "CD_NFE", trim("CHAVE_NFE"::text) AS ck
-         FROM "WMS_NFE_ENTRADA"
-        WHERE "TENANT_ID" = $1
-          AND regexp_replace(trim("CHAVE_NFE"::text), '\\D', '', 'g') = ANY($2::text[])`,
-      [tenantId, chaves]
-    );
-    for (const row of r2.rows || []) {
-      const ck = digits(row.ck);
-      if (ck) foundChaves.add(ck);
-      cdSet.set(parseInt(row.CD_NFE, 10), true);
-    }
-  }
-  const cdNfes = [...cdSet.keys()];
-  const faltId = ids.filter((x) => !cdSet.has(x));
-  const faltChave = chaves.filter((c) => !foundChaves.has(c));
-  return { cdNfes, faltId, faltChave };
 }
 
 async function vincularNfesLote(req, res) {
@@ -2333,60 +2288,30 @@ async function vincularNfesLote(req, res) {
     const sg = getSgUser(req);
     if (!sg) return res.status(401).json({ error: 'Não autorizado.' });
     const cdLote = parseInt(req.params.cdLote, 10);
-    if (!Number.isFinite(cdLote)) return res.status(400).json({ error: 'Lote inválido.' });
     const cdNfesRaw = Array.isArray(req.body?.cdNfes) ? req.body.cdNfes : [];
-    const { cdNfes, faltId, faltChave } = await resolverCdNfesParaVinculo(tid, cdNfesRaw);
-    if (faltId.length || faltChave.length) {
-      const partes = [];
-      if (faltId.length) partes.push(`CD_NFE não encontrado(s): ${faltId.join(', ')}`);
-      if (faltChave.length) partes.push(`Chave não encontrada(s): ${faltChave.join(', ')}`);
-      return res.status(400).json({ error: partes.join(' ') });
-    }
-    if (!cdNfes.length) {
-      return res.status(400).json({
-        error:
-          'Informe ao menos uma NF-e para vincular (CD_NFE numérico ou chave de 44 dígitos, com ou sem prefixo NFe).',
-      });
-    }
-
-    const rLote = await pool.query(
-      `SELECT "CD_LOTE", "FASE" FROM "WMS_CROSSDOCK_LOTE" WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2 AND "FGACTIVE" = 'S'`,
-      [cdLote, tid]
-    );
-    if (!rLote.rows.length) return res.status(404).json({ error: 'Lote não encontrado.' });
-    if (String(rLote.rows[0].FASE || '').toUpperCase() === 'ENCERRADO') {
-      return res.status(409).json({ error: 'Lote encerrado não permite novos vínculos.' });
-    }
-
-    const rNfe = await pool.query(
-      `SELECT "CD_NFE" FROM "WMS_NFE_ENTRADA" WHERE "TENANT_ID" = $1 AND "CD_NFE" = ANY($2::int[])`,
-      [tid, cdNfes]
-    );
-    const existentes = new Set((rNfe.rows || []).map((x) => parseInt(x.CD_NFE, 10)));
-    const faltantes = cdNfes.filter((x) => !existentes.has(x));
-    if (faltantes.length) {
-      return res.status(400).json({ error: `NF-e não encontrada(s): ${faltantes.join(', ')}` });
-    }
-
-    let inseridos = 0;
-    for (const cdNfe of cdNfes) {
-      const rIns = await pool.query(
-        `INSERT INTO "WMS_CROSSDOCK_LOTE_NFE" ("CD_LOTE", "CD_NFE", "TENANT_ID", "SG_USER")
-         VALUES ($1::integer, $2::integer, $3, $4::text)
-         ON CONFLICT ("CD_LOTE", "CD_NFE") DO NOTHING`,
-        [cdLote, cdNfe, tid, sg]
-      );
-      inseridos += rIns.rowCount || 0;
-    }
-    return res.json({ ok: true, cdLote, vinculados: inseridos, solicitados: cdNfes.length });
+    const out = await crossdock.vincularNfes(tid, sg, cdLote, cdNfesRaw);
+    return res.json({ ok: true, cdLote: out.cdLote, vinculados: out.vinculados, solicitados: out.solicitados });
   } catch (e) {
-    if (schemaMissing(e)) {
-      return res.status(503).json({
-        error: 'Estrutura de crossdocking desatualizada. Execute backend/scripts/wms_crossdocking_lotes_postgres.sql.',
-      });
-    }
-    console.error('[WMS recebimento] vincularNfesLote:', e);
-    return res.status(500).json({ error: 'Erro ao vincular NF-e no lote.' });
+    return responderCrossdock(res, e, 'vincularNfesLote', 'Erro ao vincular NF-e no lote.');
+  }
+}
+
+async function desvincularNfesLote(req, res) {
+  try {
+    const tid = tenantIdForRequest(req);
+    const sg = getSgUser(req);
+    if (!sg) return res.status(401).json({ error: 'Não autorizado.' });
+    const cdLote = parseInt(req.params.cdLote, 10);
+    const cdNfesRaw = Array.isArray(req.body?.cdNfes) ? req.body.cdNfes : [];
+    const out = await crossdock.desvincularNfes(tid, sg, cdLote, cdNfesRaw, ctxAuditoria(req));
+    return res.json({
+      ok: true,
+      cdLote: out.cdLote,
+      desvinculados: out.desvinculados,
+      solicitados: out.solicitados,
+    });
+  } catch (e) {
+    return responderCrossdock(res, e, 'desvincularNfesLote', 'Erro ao desvincular NF-e do lote.');
   }
 }
 
@@ -2396,30 +2321,23 @@ async function mudarFaseLote(req, res) {
     const sg = getSgUser(req);
     if (!sg) return res.status(401).json({ error: 'Não autorizado.' });
     const cdLote = parseInt(req.params.cdLote, 10);
-    if (!Number.isFinite(cdLote)) return res.status(400).json({ error: 'Lote inválido.' });
-    const fase = String(req.body?.fase || '').trim().toUpperCase();
-    const permitidas = new Set(['RECEBIMENTO', 'SEPARACAO', 'PRE_EMBARQUE', 'EMBARCADO', 'ENCERRADO']);
-    if (!permitidas.has(fase)) return res.status(400).json({ error: 'Fase inválida.' });
-
-    const r = await pool.query(
-      `UPDATE "WMS_CROSSDOCK_LOTE"
-          SET "FASE" = $3::text,
-              "DH_MAINTENANCE" = CURRENT_TIMESTAMP,
-              "SG_USER" = $4::text
-        WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2 AND "FGACTIVE" = 'S'
-      RETURNING "CD_LOTE", "CODIGO", "FASE", "DH_MAINTENANCE"`,
-      [cdLote, tid, fase, sg]
-    );
-    if (!r.rows.length) return res.status(404).json({ error: 'Lote não encontrado.' });
-    return res.json({ ok: true, lote: r.rows[0] });
+    const lote = await crossdock.mudarFase(tid, sg, cdLote, req.body || {});
+    return res.json({ ok: true, lote });
   } catch (e) {
-    if (schemaMissing(e)) {
-      return res.status(503).json({
-        error: 'Estrutura de crossdocking desatualizada. Execute backend/scripts/wms_crossdocking_lotes_postgres.sql.',
-      });
-    }
-    console.error('[WMS recebimento] mudarFaseLote:', e);
-    return res.status(500).json({ error: 'Erro ao mudar fase do lote.' });
+    return responderCrossdock(res, e, 'mudarFaseLote', 'Erro ao mudar fase do lote.');
+  }
+}
+
+async function associarCargaLote(req, res) {
+  try {
+    const tid = tenantIdForRequest(req);
+    const sg = getSgUser(req);
+    if (!sg) return res.status(401).json({ error: 'Não autorizado.' });
+    const cdLote = parseInt(req.params.cdLote, 10);
+    const out = await crossdock.associarCarga(tid, sg, cdLote, req.body || {});
+    return res.json({ ok: true, lote: out.lote, carga: out.carga });
+  } catch (e) {
+    return responderCrossdock(res, e, 'associarCargaLote', 'Erro ao associar carga ao lote.');
   }
 }
 
@@ -2502,6 +2420,9 @@ module.exports = {
   reabrirRecebimento,
   criarLoteCrossdock,
   listarLotesCrossdock,
+  listarNfesLoteCrossdock,
   vincularNfesLote,
+  desvincularNfesLote,
   mudarFaseLote,
+  associarCargaLote,
 };

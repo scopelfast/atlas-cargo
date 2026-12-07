@@ -676,7 +676,8 @@
           ? (destinoCidade + ' - ' + destinoEstado)
           : (dsRoteiro ? ((dsRoteiro.split(/\s*->\s*|\s*→\s*/)[1] || '').trim() || 'Não informado') : 'Não informado');
 
-        const podeAceitar = c.STATUS === 'PENDENTE';
+        const viagemFechada = Number(c.VIAGEM_JA_FECHADA != null ? c.VIAGEM_JA_FECHADA : c.viagem_ja_fechada) === 1;
+        const podeAceitar = String(c.STATUS || '').toUpperCase() === 'PENDENTE' && !viagemFechada;
         const placasStr = String((c.PLACASESPERADAS != null ? c.PLACASESPERADAS : c.placasesperadas) || '').trim();
         const classeStr = String(
           (c.DSCLASSEFROTA_CONJUNTO != null ? c.DSCLASSEFROTA_CONJUNTO : c.dsclassefrota_conjunto) || ''
@@ -775,6 +776,12 @@
                       <button type="button" class="btn btn-secondary" style="width:100%;" onclick="confirmarPlacasMotoristaClick(event, ${c.IDCONVOCACAO}, 'DIVERGE')">${escapeHtml(tLoc('convocacoes.placasDivergir', 'Conjunto diferente'))}</button>
                     </div>
                   ` : ''}
+                </div>
+              ` : ''}
+
+              ${viagemFechada && String(c.STATUS || '').toUpperCase() === 'PENDENTE' ? `
+                <div class="obs-box">
+                  <div class="obs-text">Esta viagem já foi confirmada com outro motorista.</div>
                 </div>
               ` : ''}
 

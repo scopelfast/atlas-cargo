@@ -53,6 +53,7 @@ function isProgramaOcultoNoMenu(programa) {
   if (!p) return false;
   if (p === 'wms-expedicao-liberar-divergencia') return true;
   if (p === 'wms-recebimento-liberar-validade-min') return true;
+  if (p === 'wms-acondicionamento-liberar-mistura') return true;
   if (p === 'wms-separacao-liberar-cobertura-picking') return true;
   if (p.startsWith('perm:')) return true;
   return false;

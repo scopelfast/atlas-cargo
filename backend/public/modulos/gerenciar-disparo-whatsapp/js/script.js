@@ -38,6 +38,48 @@
 
   let ultimaPrevia = null;
 
+  function digitosTel(valor) {
+    return String(valor || '').replace(/\D/g, '');
+  }
+
+  function contarLinhasLista() {
+    return String((listaLinhas && listaLinhas.value) || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean).length;
+  }
+
+  function atualizarResumoLista() {
+    const el = document.getElementById('listaResumo');
+    if (!el) return;
+    const n = contarLinhasLista();
+    if (!n) {
+      el.textContent = 'O clique envia a lista inteira, uma pessoa por vez, com 8 segundos entre cada envio.';
+      return;
+    }
+    el.textContent = 'Esta lista tem ' + n + ' linha(s). Este clique envia todas, uma por vez, com 8 segundos entre cada uma.';
+  }
+
+  function retirarLinhasProcessadas(texto, detalhes) {
+    const alvos = [];
+    (detalhes || []).forEach((d) => {
+      const e164 = digitosTel(d.telefoneE164);
+      if (e164.length >= 8) alvos.push(e164);
+      const previa = ultimaPrevia && Array.isArray(ultimaPrevia.linhas) ? ultimaPrevia.linhas : [];
+      const achou = previa.find((l) => digitosTel(l.telefoneE164) === e164);
+      const original = achou ? digitosTel(achou.telefoneOriginal) : '';
+      if (original.length >= 8) alvos.push(original);
+    });
+    return String(texto || '')
+      .split(/\r?\n/)
+      .filter((linha) => {
+        const bruto = digitosTel(String(linha).split('|')[0]);
+        if (bruto.length < 8) return true;
+        return !alvos.some((a) => a === bruto || a.endsWith(bruto) || bruto.endsWith(a));
+      })
+      .join('\n');
+  }
+
   function applyI18nDwRoot() {
     if (typeof window.applyI18nWeb === 'function' && dwRoot) {
       window.applyI18nWeb(dwRoot);
@@ -67,6 +109,9 @@
     try {
       return JSON.parse(text);
     } catch {
+      if (/<html|cloudflare|524|502|504/i.test(text)) {
+        throw new Error('A conexão fechou antes da resposta. A fila segue no servidor; não dispare de novo até ver o resultado.');
+      }
       throw new Error(tco('erroJsonInvalido'));
     }
   }
@@ -190,7 +235,7 @@
     });
   }
 
-  function renderPreview(data) {
+  function renderPreview(data, envioPorTelefone) {
     if (!previewTable) return;
     const tbody = previewTable.querySelector('tbody');
     if (!tbody) return;
@@ -199,9 +244,19 @@
     const invLabel = tco('statusInvalido');
     (data.linhas || []).forEach((row) => {
       const tr = document.createElement('tr');
-      const st = row.erro
-        ? '<span class="dw-err">' + escapeHtml(invLabel) + '</span>'
-        : '<span class="dw-ok">' + escapeHtml(okLabel) + '</span>';
+      const envio = envioPorTelefone && row.telefoneE164 ? envioPorTelefone[row.telefoneE164] : null;
+      let st;
+      let detalheEnvio = '';
+      if (row.erro) {
+        st = '<span class="dw-err">' + escapeHtml(invLabel) + '</span>';
+      } else if (envio && envio.ok) {
+        st = '<span class="dw-ok">Enviado</span>';
+      } else if (envio && !envio.ok) {
+        st = '<span class="dw-err">Falha</span>';
+        detalheEnvio = envio.erro ? String(envio.erro) : 'A Switch não aceitou esta mensagem.';
+      } else {
+        st = '<span class="dw-ok">' + escapeHtml(okLabel) + '</span>';
+      }
       const inicio = (row.previewCorpo || '').slice(0, 80).replace(/\s+/g, ' ');
       tr.innerHTML =
         '<td>' +
@@ -215,6 +270,7 @@
         '</td><td>' +
         st +
         (row.erro ? '<div style="font-size:0.75rem;margin-top:4px;color:#b91c1c;">' + escapeHtml(row.erro) + '</div>' : '') +
+        (detalheEnvio ? '<div style="font-size:0.75rem;margin-top:4px;color:#b91c1c;">' + escapeHtml(detalheEnvio) + '</div>' : '') +
         (row.aviso && !row.erro
           ? '<div style="font-size:0.75rem;margin-top:4px;color:#a16207;">' + escapeHtml(row.aviso) + '</div>'
           : '') +
@@ -240,7 +296,7 @@
     applyI18nDwRoot();
   }
 
-  async function doPreview() {
+  async function doPreview(opcoes) {
     const template = (templateMsg && templateMsg.value) || '';
     const linhas = (listaLinhas && listaLinhas.value) || '';
     if (!String(template).trim()) {
@@ -260,8 +316,16 @@
         throw new Error(data.error || data.details || tco('erroPrevia'));
       }
       ultimaPrevia = data;
-      renderPreview(data);
-      showLocalMessage(tco('msgPreviewAtualizada'), 'success');
+      const mapaEnvio = {};
+      if (opcoes && opcoes.envio) {
+        opcoes.envio.forEach(function (item) {
+          if (item && item.telefoneE164) mapaEnvio[item.telefoneE164] = item;
+        });
+      }
+      renderPreview(data, opcoes && opcoes.envio ? mapaEnvio : null);
+      if (!(opcoes && opcoes.manterMensagem)) {
+        showLocalMessage(tco('msgPreviewAtualizada'), 'success');
+      }
     } catch (e) {
       showLocalMessage(e.message || tco('erroPreviaHttp'), 'error');
     } finally {
@@ -285,44 +349,74 @@
       showLocalMessage(tco('erroNenhumaValida'), 'error');
       return;
     }
-    let bodyMsg;
-    if (validos != null && validos > 0) {
-      const maxN = Math.min(validos, parseInt(maxLinhas.value, 10) || 200);
-      bodyMsg = twReplace('confirmarEnvioComPrevia', { n: maxN });
-    } else {
-      bodyMsg = tco('confirmarEnvioSemPrevia');
-    }
+    const totalLista = contarLinhasLista();
+    const bodyMsg = 'A lista tem ' + totalLista + ' linha(s). Este clique envia todas, uma por vez, com 8 segundos entre cada uma. Não feche esta aba até o fim.';
     const ok = await showConfirmModalDw(tco('modalConfirmTitulo'), bodyMsg);
     if (!ok) return;
 
     showLoading('overlaySendTitle', 'overlaySendText', tco('overlaySendDetalhe'));
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     try {
-      const res = await fetch('/api/configuracoes/switch-digital/disparo-oportunidade/enviar', {
-        method: 'POST',
-        headers: getAuthJsonHeaders(),
-        body: JSON.stringify({
-          template,
-          linhasTexto: linhas,
-          delayMs: parseInt(delayMs.value, 10) || 650,
-          maxLinhas: parseInt(maxLinhas.value, 10) || 200
-        })
-      });
-      const data = await parseJsonResponse(res);
-      if (!res.ok) {
-        throw new Error(data.error || data.details || tco('erroEnvio'));
+      const lote = 1;
+      let offset = 0;
+      let enviadosCount = 0;
+      let falhasCount = 0;
+      let ignoradosDuplicata = 0;
+      const detalhes = [];
+      let filaTotal = totalLista;
+      let motivoParada = '';
+      while (true) {
+        const neste = lote;
+        const res = await fetch('/api/configuracoes/switch-digital/disparo-oportunidade/enviar', {
+          method: 'POST',
+          headers: getAuthJsonHeaders(),
+          body: JSON.stringify({
+            template,
+            linhasTexto: linhas,
+            delayMs: Math.max(8000, parseInt(delayMs.value, 10) || 8000),
+            maxLinhas: neste,
+            offset
+          })
+        });
+        const data = await parseJsonResponse(res);
+        if (!res.ok) {
+          throw new Error(data.error || data.details || tco('erroEnvio'));
+        }
+        enviadosCount += data.enviadosCount || 0;
+        falhasCount += data.falhasCount || 0;
+        if (data.ignoradosDuplicata) ignoradosDuplicata = data.ignoradosDuplicata;
+        if (Array.isArray(data.detalhes)) detalhes.push.apply(detalhes, data.detalhes);
+        if (data.filaTotal != null) filaTotal = data.filaTotal;
+        const feito = data.proximoOffset != null ? data.proximoOffset : offset + neste;
+        showLocalMessage('Enviando… ' + Math.min(feito, filaTotal) + ' de ' + filaTotal, 'info');
+        if (data.interrompido) {
+          motivoParada = data.motivoInterrupcao || 'Envio interrompido para proteger a conta do WhatsApp.';
+          break;
+        }
+        if (!data.temMais) break;
+        if (feito <= offset) break;
+        offset = feito;
+        await new Promise((resolve) => setTimeout(resolve, Math.max(8000, parseInt(delayMs.value, 10) || 8000)));
       }
       const dup =
-        data.ignoradosDuplicata != null && data.ignoradosDuplicata > 0
-          ? twReplace('msgDupIgnoradas', { n: data.ignoradosDuplicata })
+        ignoradosDuplicata > 0
+          ? twReplace('msgDupIgnoradas', { n: ignoradosDuplicata })
           : '';
       const msgDone = twReplace('msgConcluido', {
-        enviados: data.enviadosCount || 0,
-        falhas: data.falhasCount || 0,
+        enviados: enviadosCount,
+        falhas: falhasCount,
         dup: dup
       });
-      showLocalMessage(msgDone, data.falhasCount > 0 ? 'warning' : 'success');
-      await doPreview();
+      if (listaLinhas && detalhes.length) {
+        listaLinhas.value = retirarLinhasProcessadas(listaLinhas.value, detalhes);
+        atualizarResumoLista();
+      }
+      const restam = contarLinhasLista();
+      const msgResto = restam > 0
+        ? ' Ficaram ' + restam + ' na lista. O próximo clique continua daí.'
+        : ' A lista acabou.';
+      showLocalMessage((motivoParada ? msgDone + ' ' + motivoParada : msgDone) + msgResto, falhasCount > 0 || motivoParada ? 'warning' : 'success');
+      await doPreview({ manterMensagem: true, envio: detalhes });
     } catch (e) {
       showLocalMessage(e.message || tco('erroEnvioMsg'), 'error');
     } finally {
@@ -360,6 +454,9 @@
   });
   if (btnVoltarFiltros) btnVoltarFiltros.addEventListener('click', () => setDwTab('filtros'));
 
+  if (listaLinhas) listaLinhas.addEventListener('input', atualizarResumoLista);
+  if (maxLinhas) maxLinhas.addEventListener('input', atualizarResumoLista);
+  atualizarResumoLista();
   if (btnPreview) btnPreview.addEventListener('click', () => doPreview());
   if (btnEnviar) btnEnviar.addEventListener('click', () => doEnviar());
   if (btnLimpar) btnLimpar.addEventListener('click', () => limpar());

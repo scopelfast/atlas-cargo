@@ -6,6 +6,118 @@
 const sql = require('../config/mssql-compat');
 const { poolPromise } = require('../config/db');
 const { tenantIdForRequest } = require('../utils/tenant-context');
+const { getSgUser } = require('../utils/audit');
+const {
+  enviarUmaMensagemSwitchDigital,
+  protocoloInstante,
+} = require('../services/whatsapp-switch-digital.service');
+
+function limparTextoErroWhatsApp(texto) {
+  let s = String(texto || '').replace(/\s+/g, ' ').trim();
+  s = s.replace(/Atendente:\s*(undefined|null|não informado)\s*-?\s*/gi, '');
+  s = s.replace(/Número\s*\d[\d\s().-]{7,}\s*:?\s*/gi, '');
+  s = s.replace(/\b\d{8,}\b/g, '');
+  return s.replace(/\s+/g, ' ').trim().slice(0, 180);
+}
+
+function rotuloTipoWhatsApp(tipo) {
+  const t = String(tipo || '').trim().toUpperCase();
+  if (t === 'PIX_CONFIRMACAO') return 'PIX na confirmação';
+  if (t === 'PIX' || t === 'PIX_GERAR_USO') return 'PIX';
+  if (t === 'AVISO_ABERTA') return 'Aviso de cobrança aberta';
+  if (t === 'BAIXA_PAGADOR') return 'WhatsApp na baixa, para o pagador';
+  if (t === 'BAIXA_TENANT') return 'WhatsApp na baixa, para a torre';
+  if (t === 'CONVOCACAO') return 'Envio da convocação';
+  return t || 'Envio de WhatsApp';
+}
+
+async function garantirDispensaWhatsapp(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "WHATSAPP_FALHA_DISPENSA" (
+      "ID" bigserial PRIMARY KEY,
+      "TENANT_ID" varchar(64) NOT NULL,
+      "ORIGEM" varchar(20) NOT NULL,
+      "ID_LOG" bigint NOT NULL,
+      "TIPO" varchar(30) NOT NULL,
+      "DH_DISPENSA" timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "SGUSUARIO" varchar(80) NULL
+    )
+  `);
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS "UX_WA_FALHA_DISPENSA"
+      ON "WHATSAPP_FALHA_DISPENSA" ("TENANT_ID", "ORIGEM", "ID_LOG")
+  `);
+}
+
+async function listarFalhasWhatsApp(pool, tenantId) {
+  await garantirDispensaWhatsapp(pool);
+  const conv = await pool.query(
+    `SELECT ult."IDLOG", ult."IDCONVOCACAO", ult."MENSAGEM_ERRO", ult."DHENVIO", c."IDVIAGEM"
+     FROM (
+       SELECT DISTINCT ON ("IDCONVOCACAO")
+         "IDCONVOCACAO", "TENANT_ID", "STATUS_ENVIO", "MENSAGEM_ERRO", "DHENVIO", "IDLOG"
+       FROM "LOG_ENVIO_WHATSAPP"
+       WHERE "TENANT_ID" = $1 AND "IDCONVOCACAO" IS NOT NULL
+       ORDER BY "IDCONVOCACAO", "DHENVIO" DESC NULLS LAST, "IDLOG" DESC
+     ) ult
+     LEFT JOIN "CONVOCACAO" c
+       ON c."IDCONVOCACAO" = ult."IDCONVOCACAO" AND c."TENANT_ID" = ult."TENANT_ID"
+     WHERE UPPER(TRIM(COALESCE(ult."STATUS_ENVIO", ''))) <> 'ENVIADO'
+       AND NOT EXISTS (
+         SELECT 1 FROM "WHATSAPP_FALHA_DISPENSA" d
+         WHERE d."TENANT_ID" = $1 AND d."ORIGEM" = 'convocacao' AND d."ID_LOG" = ult."IDLOG"
+       )`,
+    [tenantId]
+  );
+  const fin = await pool.query(
+    `SELECT fin."ID", fin."ID_COBRANCA", fin."TIPO", fin."DETALHE", fin."DH", cob."IDVIAGEM", cob."IDCONVOCACAO"
+     FROM (
+       SELECT DISTINCT ON ("ID_COBRANCA", "TIPO")
+         "ID_COBRANCA", "TIPO", "RESULTADO", "DETALHE", "DH", "ID"
+       FROM "FIN_WHATSAPP_LOG"
+       WHERE "TENANT_ID" = $1 AND "TIPO" NOT LIKE 'SKIP%'
+       ORDER BY "ID_COBRANCA", "TIPO", "DH" DESC, "ID" DESC
+     ) fin
+     LEFT JOIN "FIN_COBRANCA" cob ON cob."ID" = fin."ID_COBRANCA"
+     WHERE fin."RESULTADO" = 'N'
+       AND NOT EXISTS (
+         SELECT 1 FROM "WHATSAPP_FALHA_DISPENSA" d
+         WHERE d."TENANT_ID" = $1 AND d."ORIGEM" = 'financeiro' AND d."ID_LOG" = fin."ID"
+       )`,
+    [tenantId]
+  );
+  const itens = [];
+  for (const row of conv.rows || []) {
+    itens.push({
+      onde: 'convocacao',
+      origem: 'convocacao',
+      idLog: row.IDLOG ?? row.idlog ?? null,
+      tipo: 'CONVOCACAO',
+      rotulo: rotuloTipoWhatsApp('CONVOCACAO'),
+      idViagem: row.IDVIAGEM ?? row.idviagem ?? null,
+      idConvocacao: row.IDCONVOCACAO ?? row.idconvocacao ?? null,
+      idCobranca: null,
+      erro: limparTextoErroWhatsApp(row.MENSAGEM_ERRO ?? row.mensagem_erro) || 'Falha no envio',
+      dh: row.DHENVIO ?? row.dhenvio ?? null,
+    });
+  }
+  for (const row of fin.rows || []) {
+    itens.push({
+      onde: 'financeiro',
+      origem: 'financeiro',
+      idLog: row.ID ?? row.id ?? null,
+      tipo: row.TIPO ?? row.tipo,
+      rotulo: rotuloTipoWhatsApp(row.TIPO ?? row.tipo),
+      idViagem: row.IDVIAGEM ?? row.idviagem ?? null,
+      idConvocacao: row.IDCONVOCACAO ?? row.idconvocacao ?? null,
+      idCobranca: row.ID_COBRANCA ?? row.id_cobranca ?? null,
+      erro: limparTextoErroWhatsApp(row.DETALHE ?? row.detalhe) || 'Falha no envio',
+      dh: row.DH ?? row.dh ?? null,
+    });
+  }
+  itens.sort((a, b) => new Date(b.dh || 0) - new Date(a.dh || 0));
+  return itens;
+}
 
 const relatorioController = {
   // Buscar dados do relatório com filtros
@@ -337,9 +449,95 @@ const relatorioController = {
         requestEstatisticasPorData.query(queryEstatisticasPorData)
       ]);
 
+      const lista = listaResult.recordset || [];
+      const estatisticas = estatisticasResult.recordset[0] || {};
+      const statusFiltro = isValidValue(status) ? status.trim().toUpperCase() : '';
+      const confirmadaFiltro = viagemConfirmada === 'true' || viagemConfirmada === '1';
+      const incluirViagemSemConvocacao = (!statusFiltro || statusFiltro === 'PENDENTE')
+        && !confirmadaFiltro
+        && !isValidValue(idConvocacao)
+        && !isValidValue(motorista)
+        && !['1', 'true', 's', 'sim', 'yes'].includes(divPlacasRaw);
+      if (incluirViagemSemConvocacao) {
+        const reqSem = pool.request().input('TENANT_ID', sql.NVarChar(64), tenantId);
+        let extraWhere = '';
+        if (isValidValue(idViagem) && !isNaN(idViagem.trim())) {
+          extraWhere += ' AND [v].[IDVIAGEM] = @idViagem';
+          reqSem.input('idViagem', sql.Int, parseInt(idViagem.trim(), 10));
+        }
+        if (isValidValue(contratador) && !isNaN(contratador.trim())) {
+          extraWhere += ' AND [v].[CDCONTRATADOR] = @contratador';
+          reqSem.input('contratador', sql.Decimal(15, 0), parseFloat(contratador.trim()));
+        }
+        const semConv = await reqSem.query(`
+          SELECT
+            NULL AS [IDCONVOCACAO],
+            [v].[IDVIAGEM],
+            NULL AS [CDCADASTRO_MOTORISTA],
+            NULL AS [NOME_MOTORISTA],
+            NULL AS [NRCELULAR],
+            'SEM_CONVOCACAO' AS [STATUS],
+            NULL AS [CDMOTIVORECUSA],
+            NULL AS [MOTIVO_RECUSA],
+            NULL AS [DHCONVOCACAO],
+            NULL AS [DHRESPOSTA],
+            NULL AS [DHACESSO],
+            NULL AS [LATITUDE],
+            NULL AS [LONGITUDE],
+            NULL AS [SGUSER],
+            NULL AS [FGCONFIRMACAOPLACAS],
+            NULL AS [TXTPLACASDIVERGENCIA],
+            [v].[DHMAINTENANCE] AS [DHMAINTENANCE_CONVOCACAO],
+            NULL AS [ULTIMA_POSICAO_VIAGEM_DH],
+            [v].[IDROTEIRO],
+            [v].[DTPREVINICIO],
+            [v].[DTPREVFINAL],
+            [r].[DSROTEIRO],
+            [co].[ESTADO] AS [ORIGEM_ESTADO],
+            [co].[NMCIDADE] AS [ORIGEM_CIDADE],
+            [cd].[ESTADO] AS [DESTINO_ESTADO],
+            [cd].[NMCIDADE] AS [DESTINO_CIDADE],
+            [cf].[DSCLASSEFROTA],
+            [tv].[DSTIPOVIAGEM],
+            UPPER([cg_contratador].[RZSOCIAL]) AS [CONTRATADOR],
+            [v].[VLFRETE],
+            COALESCE([v].[MOEDA], 'BRL') AS [MOEDA],
+            'N' AS [VIAGEM_CONFIRMADA]
+          FROM [dbo].[VIAGEMMESTRE] [v]
+          LEFT JOIN [dbo].[ROTEIRO] [r] ON [v].[IDROTEIRO] = [r].[IDROTEIRO]
+            AND ([r].[TENANT_ID] = [v].[TENANT_ID] OR [r].[TENANT_ID] = 'default')
+          LEFT JOIN [dbo].[CIDADE] [co] ON [r].[CDCIDADEORIGEM] = [co].[CDCIDADE]
+          LEFT JOIN [dbo].[CIDADE] [cd] ON [r].[CDCIDADEDESTINO] = [cd].[CDCIDADE]
+          LEFT JOIN [dbo].[CLASSEFROTA] [cf] ON [v].[CDCLASSEFROTA] = [cf].[CDCLASSEFROTA]
+            AND ([cf].[TENANT_ID] = [v].[TENANT_ID] OR [cf].[TENANT_ID] = 'default')
+          LEFT JOIN [dbo].[TIPOVIAGEM] [tv] ON [v].[CDTIPOVIAGEM] = [tv].[CDTIPOVIAGEM]
+            AND ([tv].[TENANT_ID] = [v].[TENANT_ID] OR [tv].[TENANT_ID] = 'default')
+          LEFT JOIN [dbo].[CADASTROGERAL] [cg_contratador] ON [v].[CDCONTRATADOR] = [cg_contratador].[CDCADASTRO]
+            AND [cg_contratador].[TENANT_ID] = [v].[TENANT_ID]
+          WHERE [v].[TENANT_ID] = @TENANT_ID
+            AND [v].[FGACTIVE] = 'A'
+            AND [v].[FGSITVIAGEM] IN ('P', 'D')
+            AND NOT EXISTS (
+              SELECT 1 FROM [dbo].[CONVOCACAO] [c0]
+              WHERE [c0].[IDVIAGEM] = [v].[IDVIAGEM] AND [c0].[TENANT_ID] = [v].[TENANT_ID]
+            )
+            ${extraWhere}
+          ORDER BY [v].[DTPREVINICIO] ASC
+        `);
+        const extras = semConv.recordset || [];
+        if (extras.length) {
+          lista.unshift(...extras);
+          const n = extras.length;
+          estatisticas.PENDENTE = Number(estatisticas.PENDENTE || 0) + n;
+          estatisticas.PENDENTE_ACIONAVEL = Number(estatisticas.PENDENTE_ACIONAVEL || 0) + n;
+          estatisticas.TOTAL = Number(estatisticas.TOTAL || 0) + n;
+          estatisticas.TOTAL_VIAGENS = Number(estatisticas.TOTAL_VIAGENS || 0) + n;
+        }
+      }
+
       res.json({
-        lista: listaResult.recordset,
-        estatisticas: estatisticasResult.recordset[0] || {},
+        lista,
+        estatisticas,
         estatisticasPorData: estatisticasPorDataResult.recordset || []
       });
     } catch (err) {
@@ -444,10 +642,132 @@ const relatorioController = {
         row.TOTAL_VIAGENS_CADASTRO = Number(row.TOTAL_VIAGENS) || 0;
         row.VIAGENS_PENDENTES = Number(row.VIAGENS_COM_CONVOCACAO_SEM_CONFIRMADA) || 0;
       }
+      row.WHATSAPP_ERROS = 0;
+      try {
+        const falhasWa = await listarFalhasWhatsApp(pool, tenantId);
+        row.WHATSAPP_ERROS = falhasWa.length;
+      } catch (waErr) {
+        console.warn('Estatísticas: falha ao contar WhatsApp com erro:', waErr.message);
+      }
       res.json(row);
     } catch (err) {
       console.error('Erro ao buscar estatísticas:', err);
       res.status(500).json({ error: 'Erro interno ao buscar estatísticas.' });
+    }
+  },
+
+  listarFalhasWhatsApp: async (req, res) => {
+    try {
+      const pool = await poolPromise;
+      const tenantId = String(tenantIdForRequest(req) || 'default').trim();
+      const itens = await listarFalhasWhatsApp(pool, tenantId);
+      res.json({ total: itens.length, itens });
+    } catch (err) {
+      console.error('Erro ao listar falhas de WhatsApp:', err);
+      res.status(500).json({ error: 'Erro ao listar falhas de WhatsApp.' });
+    }
+  },
+
+  dispensarFalhaWhatsApp: async (req, res) => {
+    try {
+      const pool = await poolPromise;
+      const tenantId = String(tenantIdForRequest(req) || 'default').trim();
+      const origem = String((req.body && req.body.origem) || '').trim();
+      const idLog = parseInt(req.body && req.body.idLog, 10);
+      if (!['convocacao', 'financeiro'].includes(origem) || !Number.isFinite(idLog) || idLog <= 0) {
+        return res.status(400).json({ error: 'Falha inválida.' });
+      }
+      const itens = await listarFalhasWhatsApp(pool, tenantId);
+      const alvo = itens.find((i) => i.origem === origem && Number(i.idLog) === idLog);
+      if (!alvo) return res.json({ success: true, jaResolvida: true });
+      await pool.query(
+        `INSERT INTO "WHATSAPP_FALHA_DISPENSA" ("TENANT_ID", "ORIGEM", "ID_LOG", "TIPO", "SGUSUARIO")
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT ("TENANT_ID", "ORIGEM", "ID_LOG") DO NOTHING`,
+        [tenantId, origem, idLog, String(alvo.tipo || '').slice(0, 30), (getSgUser(req) || 'SYSTEM').slice(0, 80)]
+      );
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Erro ao dispensar falha de WhatsApp:', err);
+      res.status(500).json({ error: 'Erro ao dispensar a falha.' });
+    }
+  },
+
+  reenviarFalhaWhatsApp: async (req, res) => {
+    try {
+      const pool = await poolPromise;
+      const tenantId = String(tenantIdForRequest(req) || 'default').trim();
+      const origem = String((req.body && req.body.origem) || '').trim();
+      const idLog = parseInt(req.body && req.body.idLog, 10);
+      if (!['convocacao', 'financeiro'].includes(origem) || !Number.isFinite(idLog) || idLog <= 0) {
+        return res.status(400).json({ error: 'Falha inválida.' });
+      }
+      const itens = await listarFalhasWhatsApp(pool, tenantId);
+      const alvo = itens.find((i) => i.origem === origem && Number(i.idLog) === idLog);
+      if (!alvo) return res.status(404).json({ error: 'Esta falha já saiu da lista.' });
+
+      if (origem === 'convocacao') {
+        const idConv = parseInt(alvo.idConvocacao, 10);
+        const conv = await pool.query(
+          `SELECT "IDCONVOCACAO", "NRCELULAR", "TXTCONVOCACAO"
+           FROM "CONVOCACAO"
+           WHERE "IDCONVOCACAO" = $1 AND "TENANT_ID" = $2`,
+          [idConv, tenantId]
+        );
+        const row = (conv.rows && conv.rows[0]) || null;
+        const texto = row && String(row.TXTCONVOCACAO || row.txtconvocacao || '').trim();
+        const numero = row && String(row.NRCELULAR || row.nrcelular || '').replace(/\D/g, '');
+        if (!row || !texto) {
+          return res.status(422).json({ error: 'Esta convocação não tem texto salvo para reenviar.' });
+        }
+        if (!numero) {
+          return res.status(422).json({ error: 'Esta convocação não tem celular para reenviar.' });
+        }
+        const r = await enviarUmaMensagemSwitchDigital(pool, req, {
+          idConvocacao: idConv,
+          numeroCelular: numero,
+          corpoMensagem: texto,
+          tenantId,
+          protocolo: protocoloInstante(new Date(), 'America/Sao_Paulo'),
+        });
+        if (!r.ok) {
+          const bruto = String(r.error || '');
+          const msg = /ticket em outro atendimento|conversa em aberto|atendimento em aberto/i.test(bruto)
+            ? 'A Switch recusou: este contato já está em outro atendimento. Encerre o ticket lá, ou dispense este alerta.'
+            : (limparTextoErroWhatsApp(bruto) || 'Falha no envio');
+          return res.status(502).json({ error: msg });
+        }
+        return res.json({ success: true });
+      }
+
+      const finWa = require('../services/financeiro-whatsapp.service');
+      const fin = require('../services/financeiro-cobranca.service');
+      const idCob = parseInt(alvo.idCobranca, 10);
+      if (!Number.isFinite(idCob) || idCob <= 0) {
+        return res.status(422).json({ error: 'Esta falha não tem cobrança para reenviar. Dispense se já resolveu.' });
+      }
+      await finWa.reenviarFalha({
+        tenantId,
+        id: idCob,
+        tipo: alvo.tipo,
+        usuario: getSgUser(req) || 'SYSTEM',
+        ip: fin.ipDe(req),
+        req,
+      });
+      return res.json({ success: true });
+    } catch (err) {
+      const status = Number(err && err.statusCode) || 500;
+      const bruto = String((err && err.message) || '');
+      let msg;
+      if (/ticket em outro atendimento|conversa em aberto|atendimento em aberto/i.test(bruto)) {
+        msg = 'A Switch recusou: este contato já está em outro atendimento. Encerre o ticket lá, ou dispense este alerta.';
+      } else if (status >= 400 && status < 500) {
+        msg = bruto || 'Não foi possível reenviar.';
+      } else {
+        msg = limparTextoErroWhatsApp(bruto) || 'Falha no envio';
+      }
+      if (status >= 500) console.error('Erro ao reenviar falha de WhatsApp:', err.message || err);
+      res.status(status >= 400 && status < 600 ? status : 500).json({ error: msg });
     }
   }
 };

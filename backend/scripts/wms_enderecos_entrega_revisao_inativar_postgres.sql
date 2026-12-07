@@ -3,8 +3,8 @@
 -- NÃO apaga registro — só inativa. Revise o SELECT antes do UPDATE.
 --
 -- AJUSTE:
---   TENANT_ID do piloto (ex.: 'default' ou tenant Mana)
---   Filtro CNPJ matriz Mana (14 dígitos) se quiser só esse cliente
+--   TENANT_ID do piloto (ex.: 'default' ou tenant Cliente 01)
+--   Filtro CNPJ matriz Cliente 01 (14 dígitos) se quiser só esse cliente
 
 -- <<< TENANT_ID
 -- <<< CNPJ_14 opcional: '00000000000000' ou deixe NULL para todos os PJ
@@ -14,7 +14,7 @@ BEGIN;
 WITH params AS (
   SELECT
     'default'::varchar AS tenant_id,  -- <<< altere
-    NULL::varchar AS cnpj_filtro       -- <<< ex.: '82603586000103' — CNPJ Mana; NULL = todos
+    NULL::varchar AS cnpj_filtro       -- <<< ex.: '82603586000103' — CNPJ Cliente 01; NULL = todos
 ),
 base AS (
   SELECT

@@ -137,7 +137,7 @@ async function carregarEnderecoPorId(pool, tenantId, cdEndereco) {
 
 /**
  * Após importar NF-e de saída: vincula ponto existente ou cria rascunho no Cadastro Geral.
- * Pontos Mana/OPL ficam sob o CNPJ do dono (não sob o CNPJ do destinatário da NF).
+ * Pontos Cliente 01/OPL ficam sob o CNPJ do dono (não sob o CNPJ do destinatário da NF).
  * Por isso tenta match com cdClienteDono antes de exigir matriz do CNPJ de entrega.
  * @param {import('pg').Pool} pgPool
  * @param {string} tenantId

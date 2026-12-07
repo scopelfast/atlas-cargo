@@ -11,9 +11,13 @@ function onlyAlphaNum(v) {
 
 function applyProductMask(value, mask) {
   const m = String(mask || '').trim().toUpperCase();
-  if (!m) return String(value || '').trim();
+  const raw = String(value || '').trim();
+  if (!m) return raw;
   const src = onlyAlphaNum(value);
-  if (!src) return String(value || '').trim();
+  if (!src) return raw;
+  // Máscara só de dígitos (ex.: 00.00.0000) não representa código com letras.
+  // Sem isso, ATLAS-TESTE-002 vira 00.2. e deixa de bater no cadastro do dono.
+  if (/[A-Z]/.test(src) && !/[AX]/.test(m)) return raw;
   let out = '';
   let p = 0;
   for (let i = 0; i < m.length; i++) {

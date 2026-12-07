@@ -7,6 +7,7 @@
 const sql = require('../config/mssql-compat');
 const { getSgUser } = require('../utils/audit');
 const { tenantIdForRequest } = require('../utils/tenant-context');
+const ritmoWa = require('./whatsapp-ritmo.service');
 
 function parseSwitchSendSignatureFromDb(val) {
   if (val == null || String(val).trim() === '') return true;
@@ -26,9 +27,59 @@ function horaMinutoAgora(date = new Date()) {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-/** Última linha do texto enviado à Meta. O mesmo aviso deixa de sair byte a byte igual. */
+function valorIdSwitch(valor) {
+  const s = String(valor == null ? '' : valor).trim();
+  if (!s) return null;
+  return /^\d+$/.test(s) ? Number(s) : s;
+}
+
+/** Corpo do POST /messages/send com userId, fila, assinatura e encerrar ticket da configuração. */
+function montarPayloadSwitch(config, number, body) {
+  const payload = {
+    number,
+    body: String(body || ''),
+    sendSignature: !!(config && config.sendSignature),
+    closeTicket: !!(config && config.closeTicket),
+  };
+  const userId = valorIdSwitch(config && config.userId);
+  const queueId = valorIdSwitch(config && config.queueId);
+  if (userId != null) payload.userId = userId;
+  if (queueId != null) payload.queueId = queueId;
+  return payload;
+}
+
+/** Ano, mês, dia, hora, minuto, segundo e os dois primeiros dígitos do milissegundo. Ex.: 2026120615240101 */
+function protocoloInstante(date = new Date(), timeZone) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const ms2 = String(date.getMilliseconds()).padStart(3, '0').slice(0, 2);
+  const tz = timeZone && String(timeZone).trim();
+  if (tz) {
+    try {
+      const dtf = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+      });
+      const map = {};
+      for (const part of dtf.formatToParts(date)) {
+        if (part.type !== 'literal') map[part.type] = part.value;
+      }
+      const hora = map.hour === '24' ? '00' : map.hour;
+      return `${map.year}${map.month}${map.day}${hora}${map.minute}${map.second}${ms2}`;
+    } catch (_) { /* fuso inválido: usa o relógio do processo */ }
+  }
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}${ms2}`;
+}
+
+/** Última linha do texto enviado à Meta. Troca um Ref. antigo pelo protocolo deste envio. */
 function anexarProtocoloWhatsApp(corpo, ref) {
-  const texto = String(corpo || '').replace(/\s+$/, '');
+  let texto = String(corpo || '').replace(/\s+$/, '');
+  texto = texto.replace(/\n*Ref\.\s*[^\n]+\s*$/i, '').replace(/\s+$/, '');
   const codigo = String(ref || '').trim();
   if (!texto || !codigo) return texto;
   const linha = `Ref. ${codigo}`;
@@ -73,9 +124,11 @@ async function registrarResumoEtapaWhatsApp(pool, {
   }
 }
 
-async function gravarLogEnvioWhatsapp(pool, req, { idConvocacao, numero, status, erro, dhEnvio }) {
+async function gravarLogEnvioWhatsapp(pool, req, { idConvocacao, numero, status, erro, dhEnvio, tenantId }) {
   try {
     const idNum = Number(idConvocacao);
+    if (!Number.isFinite(idNum) || idNum <= 0) return;
+    const tid = String(tenantId || tenantIdForRequest(req) || 'default').trim() || 'default';
     await pool.request()
       .input('IDCONVOCACAO', sql.Int, Number.isFinite(idNum) ? idNum : null)
       .input('NRCELULAR', String(numero || '').replace(/\D/g, '').slice(0, 20))
@@ -85,11 +138,12 @@ async function gravarLogEnvioWhatsapp(pool, req, { idConvocacao, numero, status,
       .input('DHRESPOSTA_API', dhEnvio || null)
       .input('TENTATIVAS', 1)
       .input('sgUser', getSgUser(req) || 'SYSTEM')
+      .input('TENANT_ID', sql.VarChar(64), tid.slice(0, 64))
       .query(`
         INSERT INTO [dbo].[LOG_ENVIO_WHATSAPP]
-          ([IDCONVOCACAO], [NRCELULAR], [STATUS_ENVIO], [MENSAGEM_ERRO], [DHENVIO], [DHRESPOSTA_API], [TENTATIVAS], [DHMAINTENANCE], [SGUSER], [SERVERORIG])
+          ([IDCONVOCACAO], [NRCELULAR], [STATUS_ENVIO], [MENSAGEM_ERRO], [DHENVIO], [DHRESPOSTA_API], [TENTATIVAS], [DHMAINTENANCE], [SGUSER], [SERVERORIG], [TENANT_ID])
         VALUES
-          (@IDCONVOCACAO, @NRCELULAR, @STATUS_ENVIO, @MENSAGEM_ERRO, @DHENVIO, @DHRESPOSTA_API, @TENTATIVAS, CURRENT_TIMESTAMP, @sgUser, 'AppDVcargas')
+          (@IDCONVOCACAO, @NRCELULAR, @STATUS_ENVIO, @MENSAGEM_ERRO, @DHENVIO, @DHRESPOSTA_API, @TENTATIVAS, CURRENT_TIMESTAMP, @sgUser, 'AppDVcargas', @TENANT_ID)
       `);
   } catch (logErr) {
     console.error('[SWITCH DIGITAL] Erro ao gravar LOG_ENVIO_WHATSAPP:', logErr.message);
@@ -168,16 +222,10 @@ async function enviarUmaMensagemSwitchDigital(pool, req, { idConvocacao, numeroC
     (config.queueId && String(config.queueId).trim()) || '(omitido)',
     (config.endpoint && String(config.endpoint).split('?')[0]) || ''
   );
-  const refEnvio = String(protocolo || '').trim() || refDeConvocacao(idConvocacao);
+  const refEnvio = String(protocolo || '').trim() || protocoloInstante();
   const corpoEnvio = refEnvio ? anexarProtocoloWhatsApp(corpoMensagem, refEnvio) : String(corpoMensagem || '');
-  const requestBody = {
-    number: numeroLimpo,
-    body: corpoEnvio,
-    sendSignature: config.sendSignature,
-    closeTicket: config.closeTicket
-  };
-  if (config.userId && config.userId.trim() !== '') requestBody.userId = config.userId.trim();
-  if (config.queueId && config.queueId.trim() !== '') requestBody.queueId = config.queueId.trim();
+  const requestBody = montarPayloadSwitch(config, numeroLimpo, corpoEnvio);
+  await ritmoWa.aguardarIntervaloDisparo(ritmoWa.chaveCanalSwitch(config.token, tidSw));
 
   let logStatusEnvio = 'ERRO';
   let logMensagemErro = null;
@@ -186,7 +234,7 @@ async function enviarUmaMensagemSwitchDigital(pool, req, { idConvocacao, numeroC
   let logTempoResposta = null;
   let logDetalhesJson = null;
 
-  try {
+  const postarSwitch = async (body) => {
     const inicio = Date.now();
     const switchRes = await fetch(config.endpoint, {
       method: config.metodo,
@@ -194,16 +242,21 @@ async function enviarUmaMensagemSwitchDigital(pool, req, { idConvocacao, numeroC
         'Authorization': `Bearer ${config.token}`,
         'Content-Type': config.contentType
       },
-      body: JSON.stringify(requestBody)
+      body: JSON.stringify(body)
     });
     const tempo = Date.now() - inicio;
     const responseText = await switchRes.text();
     let responseData;
     try { responseData = JSON.parse(responseText); } catch (e) { responseData = responseText; }
+    return { switchRes, tempo, responseData };
+  };
 
+  try {
+    const { switchRes, tempo, responseData } = await postarSwitch(requestBody);
+
+    logDhEnvio = new Date();
     if (switchRes.ok) {
       logStatusEnvio = 'ENVIADO';
-      logDhEnvio = new Date();
       logStatusHttp = switchRes.status;
       logTempoResposta = tempo;
       logDetalhesJson = typeof responseData === 'object' ? JSON.stringify(responseData) : String(responseData);
@@ -214,6 +267,7 @@ async function enviarUmaMensagemSwitchDigital(pool, req, { idConvocacao, numeroC
       logDetalhesJson = typeof responseData === 'object' ? JSON.stringify(responseData) : String(responseData);
     }
   } catch (errApi) {
+    logDhEnvio = logDhEnvio || new Date();
     logMensagemErro = (errApi.message || '').substring(0, 500);
     logDetalhesJson = JSON.stringify({ error: errApi.message });
   }
@@ -221,17 +275,29 @@ async function enviarUmaMensagemSwitchDigital(pool, req, { idConvocacao, numeroC
   const sgUserLog = getSgUser(req) || 'SYSTEM';
   const detalhesStr = (logDetalhesJson || '').substring(0, 4000);
 
-  await gravarLogEnvioWhatsapp(pool, req, {
-    idConvocacao,
-    numero: numeroLimpo,
-    status: logStatusEnvio,
-    erro: logMensagemErro,
-    dhEnvio: logDhEnvio,
-  });
+  const idConvLog = Number(idConvocacao);
+  const temConvocacao = Number.isFinite(idConvLog) && idConvLog > 0;
+
+  if (temConvocacao) {
+    await gravarLogEnvioWhatsapp(pool, req, {
+      idConvocacao: idConvLog,
+      numero: numeroLimpo,
+      status: logStatusEnvio,
+      erro: logMensagemErro,
+      dhEnvio: logDhEnvio,
+    });
+  }
 
   try {
+    if (!temConvocacao) {
+      return {
+        ok: logStatusEnvio === 'ENVIADO',
+        error: logMensagemErro || undefined,
+        interromperFila: ritmoWa.erroInterrompeFila(logMensagemErro),
+      };
+    }
     await pool.request()
-      .input('IDCONVOCACAO', sql.Int, idConvocacao)
+      .input('IDCONVOCACAO', sql.Int, idConvLog)
       .input('TIPO', 'envio_switch')
       .input('TITULO', `Switch Digital - ${logStatusEnvio === 'ENVIADO' ? 'Enviado' : 'Erro'}`)
       .input('MENSAGEM', logStatusEnvio === 'ENVIADO' ? `Enviado para ${numeroLimpo}` : (logMensagemErro || 'Erro no envio'))
@@ -249,13 +315,19 @@ async function enviarUmaMensagemSwitchDigital(pool, req, { idConvocacao, numeroC
     console.error('[SWITCH DIGITAL] Erro ao gravar LOGSWEBHOOKMETA:', logErr.message);
   }
 
-  return { ok: logStatusEnvio === 'ENVIADO', error: logMensagemErro || undefined };
+  return {
+    ok: logStatusEnvio === 'ENVIADO',
+    error: logMensagemErro || undefined,
+    interromperFila: ritmoWa.erroInterrompeFila(logMensagemErro),
+  };
 }
 
 module.exports = {
   parseSwitchSendSignatureFromDb,
   parseSwitchCloseTicketFromDb,
   horaMinutoAgora,
+  protocoloInstante,
+  montarPayloadSwitch,
   anexarProtocoloWhatsApp,
   refDeConvocacao,
   registrarResumoEtapaWhatsApp,

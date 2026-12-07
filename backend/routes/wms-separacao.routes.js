@@ -3,10 +3,13 @@
 const express = require('express');
 const router = express.Router();
 const sep = require('../controllers/wms-separacao.controller');
+const coletor = require('../controllers/wms-coletor.controller');
 const { towerAuthAndTenant } = require('../middleware/tower-auth-chain.middleware');
 
 router.use(towerAuthAndTenant);
 
+router.get('/wms/separacao/opl/coletor-codigo', coletor.resolverCodigoColetorHttp);
+router.get('/wms/separacao/opl/sugestao-fefo', coletor.sugestaoFefoHttp);
 router.get('/wms/separacao/opl/validar-pedidos', sep.validarPedidosEntreArquivosHandler);
 router.post('/wms/separacao/opl/validar-pedidos', sep.validarPedidosEntreArquivosHandler);
 router.post('/wms/separacao/opl/importar', sep.uploadOpl, sep.importarOplTxt);

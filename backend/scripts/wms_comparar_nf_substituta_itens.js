@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { pool } = require('../config/db');
 
-/** Pares conhecidos: NF cancelada → NF substituta (Mana 01/06). */
+/** Pares conhecidos: NF cancelada → NF substituta (Cliente 01 01/06). */
 const PARES_ROTA_0106 = [
   { nfVelha: '18017', nfNova: '18159', rotulo: 'RENAUXVIEW — Brusque' },
   { nfVelha: '18022', nfNova: '18160', rotulo: 'RIOSULENSE — Rio do Sul' },

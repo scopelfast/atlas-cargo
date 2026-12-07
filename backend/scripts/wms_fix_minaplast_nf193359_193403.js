@@ -1,14 +1,14 @@
 'use strict';
 /**
- * Minaplast NF 193359 (Mana) + NF 193403 (Nutriville) × AFs CMP05200.
+ * Fornecedor 03 NF 193359 (Cliente 01) + NF 193403 (Cliente 02) × AFs CMP05200.
  *
- * Mana AF 0001488786:
+ * Cliente 01 AF 0001488786:
  *   11802 → 6.21.11.133.20 ×1  (AF .133.01 embalagem = estoque CX 2500)
  *   10039 → 6.21.11.171.40 ×1  (AF .171.01)
  *   2035  → 6.21.11.631.60 ×1  (AF .631.01 PC 25×100 = CX 2500)
  *   30155 → 6.21.11.659.00 ×50 (AF 50 PC ×10 = 1 CX 500 UN)
  *
- * Nutriville AF 0001489199/9200:
+ * Cliente 02 AF 0001489199/9200:
  *   11822 → 6.21.11.155.00 ×1  (17 CX copo 300ml — ok)
  *   4028  → 6.21.11.901.40 ×1  (tampa CX 2000 na NF; AF pedia pote .631.40 @101,50 — preço/desc. divergem)
  */
@@ -28,25 +28,25 @@ const FIXES = [
         cProd: '11802',
         codigo: '6.21.11.133.20',
         fator: 1,
-        obs: 'Minaplast CP180 AF 6.21.11.133.01 → estoque .133.20 CX2500',
+        obs: 'Fornecedor 03 CP180 AF 6.21.11.133.01 → estoque .133.20 CX2500',
       },
       {
         cProd: '10039',
         codigo: '6.21.11.171.40',
         fator: 1,
-        obs: 'Minaplast CP50 AF 6.21.11.171.01 → estoque .171.40 CX5000',
+        obs: 'Fornecedor 03 CP50 AF 6.21.11.171.01 → estoque .171.40 CX5000',
       },
       {
         cProd: '2035',
         codigo: '6.21.11.631.60',
         fator: 1,
-        obs: 'Minaplast PT-100 AF 6.21.11.631.01 → estoque .631.60 CX2500',
+        obs: 'Fornecedor 03 PT-100 AF 6.21.11.631.01 → estoque .631.60 CX2500',
       },
       {
         cProd: '30155',
         codigo: '6.21.11.659.00',
         fator: 50,
-        obs: 'Minaplast PR-26 CX500 = 50× PCT10 (AF 6.21.11.659.00)',
+        obs: 'Fornecedor 03 PR-26 CX500 = 50× PCT10 (AF 6.21.11.659.00)',
       },
     ],
     inativarLixo: ['11802', '10039', '2035', '30155'],
@@ -60,14 +60,14 @@ const FIXES = [
         cProd: '11822',
         codigo: '6.21.11.155.00',
         fator: 1,
-        obs: 'Minaplast CP-300 AF 6.21.11.155.00 CX2000',
+        obs: 'Fornecedor 03 CP-300 AF 6.21.11.155.00 CX2000',
       },
       {
         cProd: '4028',
         codigo: '6.21.11.901.40',
         fator: 1,
         obs:
-          'Minaplast TP-3000 tampa CX2000 → 6.21.11.901.40. AF Nutriville listava pote .631.40 (preço diferente).',
+          'Fornecedor 03 TP-3000 tampa CX2000 → 6.21.11.901.40. AF Cliente 02 listava pote .631.40 (preço diferente).',
       },
     ],
     inativarLixo: ['11822', '4028'],

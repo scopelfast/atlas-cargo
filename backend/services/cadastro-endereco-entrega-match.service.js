@@ -171,7 +171,7 @@ function buildBaseFromCdCliente(tenantId) {
 }
 
 /**
- * CD_CLIENTE e CNPJ matriz do dono do estoque da carga (ex.: Mana).
+ * CD_CLIENTE e CNPJ matriz do dono do estoque da carga (ex.: Cliente 01).
  */
 /**
  * Resolve o CDCADASTRO (PJ) onde ficam os endereços de entrega do dono WMS.
@@ -496,7 +496,7 @@ function resolveNrRotaCadastroNf(tenantId, n, mapaChaveImport, indiceCodDest) {
   }
   /** Fallback: chave exata costuma falhar quando XML traz "21" e cadastro traz "S/N",
    *  ou quando logradouro tem pontuação diferente. Cai no código do destinatário no nome
-   *  do ponto ("MANA DO BRASIL S.A. - 1002 - KRONA ACESSORIOS" → 1002). */
+   *  do ponto ("CLIENTE 01 DO BRASIL S.A. - 1002 - KRONA ACESSORIOS" → 1002). */
   if (indiceCodDest && indiceCodDest.size) {
     const cod = extrairCodigoDestinatarioCadastro(nome);
     if (cod && indiceCodDest.has(cod)) {
@@ -711,7 +711,7 @@ async function nrRotaPorLogradouroOpl(pool, tenantId, pedido) {
   }
 }
 
-/** Tenta CHAVE_IMPORT usando nomes de ponto já cadastrados (ex.: MANA ... 1140 - IRANI). */
+/** Tenta CHAVE_IMPORT usando nomes de ponto já cadastrados (ex.: CLIENTE 01 ... 1140 - IRANI). */
 async function nrRotaPorChavesCadastroCnpj(pool, tenantId, pedido, mapaChaveImport) {
   const cnpj = cnpj14Pad(pedido.CNPJ_DEST);
   if (cnpj.length !== 14 || !mapaChaveImport || !mapaChaveImport.size) return null;
@@ -897,7 +897,7 @@ async function resolverNrRotaPedidoOpl(pool, tenantId, pedido, mapaChaveImport) 
 /** Separador de trechos no nome do ponto (hífen, en-dash ou em-dash). */
 const RE_SEP_PONTO_ENTREGA = '[-\u2013\u2014]';
 
-/** Extrai código destinatário Mana do nome do ponto (ex.: "… - 1140 - IRANI" → 1140). */
+/** Extrai código destinatário Cliente 01 do nome do ponto (ex.: "… - 1140 - IRANI" → 1140). */
 function extrairCodigoDestinatarioCadastro(dsPonto) {
   const s = String(dsPonto != null ? dsPonto : '');
   const sep = RE_SEP_PONTO_ENTREGA;
@@ -1011,7 +1011,7 @@ async function carregarNrRotaPorPedidosOpl(pool, tenantId, pedidos) {
 
 /**
  * NR_ROTA para NF-e de saída: vínculo já gravado → chave import / código → match por endereço.
- * Pontos Mana/OPL ficam sob o CNPJ do dono (não do destinatário da NF). Por isso passa
+ * Pontos Cliente 01/OPL ficam sob o CNPJ do dono (não do destinatário da NF). Por isso passa
  * cdClienteDono/cnpjDonoMatriz ao match — evita falso «Sem cadastro» (ex.: ALSIM/Newell
  * no XML vs «1090 - NEWELL BRANDS» no cadastro do dono, mesmo TAKATA 3309).
  */
@@ -1080,7 +1080,7 @@ async function resolverNrRotaNfSaida(pool, tenantId, n, mapaChaveImport, indiceC
   );
   if (nrEnd != null) return { nrRota: nrEnd, matchVia: 'ENDERECO_DESAMB' };
 
-  /** Mesmo endereço físico sob o CNPJ do dono (cadastro Mana/OPL). */
+  /** Mesmo endereço físico sob o CNPJ do dono (cadastro Cliente 01/OPL). */
   if (cnpjDonoMatriz && cnpj14Pad(cnpjDonoMatriz).length === 14 && cnpj14Pad(cnpjDonoMatriz) !== cnpj) {
     const nrDono = await nrRotaPorEnderecoFisico(
       pool,

@@ -28,7 +28,7 @@ Não duplica: só insere se a chave externa ainda não existir para o dono.
 4. No Atlas: **Separação (OPL)** → abra o espelho grande → **Atualizar** / reabra o detalhe.  
    A mensagem *“21 código(s) sem de-para”* deve cair muito (idealmente zero para códigos do catálogo).
 
-> **Atenção:** mesmo com de-para OK, o espelho **nutri 20.05** ainda pede **centenas de unidades** de dezenas de SKUs. Você só tem estoque dos **4 produtos da NF 13243**. Para encerrar **aquele** arquivo inteiro, precisaria inventário com quantidades altas ou muitas entradas. Por isso existe o **espelho mínimo** abaixo.
+> **Atenção:** mesmo com de-para OK, o espelho **cliente 02 20.05** ainda pede **centenas de unidades** de dezenas de SKUs. Você só tem estoque dos **4 produtos da NF 13243**. Para encerrar **aquele** arquivo inteiro, precisaria inventário com quantidades altas ou muitas entradas. Por isso existe o **espelho mínimo** abaixo.
 
 ---
 
@@ -48,7 +48,7 @@ Arquivo pronto no repositório:
 ### Importar
 
 1. **WMS → Separação** → aba **Estoque** (importar espelho).
-2. Dono: **2 — Nutriville**.
+2. Dono: **2 — Cliente 02**.
 3. Arquivo: `docs/amostras/espelho-separacao-piloto-nf13243-minimo.txt` (copie do repositório; salve como **UTF-8**, não UTF-16).
 4. **Importar** (nome diferente do espelho grande — não conflita hash).
 

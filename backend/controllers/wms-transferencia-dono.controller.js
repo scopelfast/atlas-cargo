@@ -47,7 +47,7 @@ async function criar(req, res) {
     if (!sg) return res.status(401).json({ error: 'Não autorizado.' });
     const r = await svc.criarTransferencia(tid, req.body || {}, sg);
     if (r.err) return res.status(r.status || 400).json(r);
-    res.status(201).json(r.ok);
+    res.status(r.status || 201).json(r.ok);
   } catch (e) {
     console.error('[WMS transf] criar:', e);
     res.status(500).json({ error: 'Erro ao criar transferência: ' + detalheErro(e) });

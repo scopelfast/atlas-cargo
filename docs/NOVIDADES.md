@@ -5,6 +5,16 @@ O robô `tools/atualizar-producao.ps1` também grava automaticamente em **Novida
 
 ---
 
+## 2026-12-06 — Torre, mapa e WMS
+
+**Tipo:** NOVIDADE + CORREÇÃO
+
+- Mapa de Viagem: apontar macro na mesma regra do app, desfazer só a última, situação pelo nome
+- Viagem - Fim marcada como fim de rota; Encerrar tira a viagem da lista
+- Falha de WhatsApp dispensada sem reenviar; motivo de recusa em viagem ou carregado
+- WMS: endereço, ocupação, coletor, acondicionamento e crossdock
+- Fila do robô completa em `backend/scripts/producao_manifest.txt` (rodar tudo, sem dump)
+
 ## 2026-12-01 — Admin de Novidades
 
 **Tipo:** NOVIDADE

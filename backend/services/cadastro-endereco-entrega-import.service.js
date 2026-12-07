@@ -3,7 +3,7 @@
 const XLSX = require('xlsx');
 const crypto = require('crypto');
 
-/** Cabeçalhos esperados no modelo Mana / Nutriville (Planilha1). */
+/** Cabeçalhos esperados no modelo Cliente 01 / Cliente 02 (Planilha1). */
 const COL_ENUF = 'ENUF';
 const COL_MUN = 'ENxMun';
 const COL_CEP = 'ENCEP';

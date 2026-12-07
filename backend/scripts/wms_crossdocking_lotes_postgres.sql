@@ -1,5 +1,6 @@
 -- WMS — Lotes de crossdocking (fase 1): agrupamento de NF-e por operação de expedição.
 -- PostgreSQL, idempotente.
+-- Evolução (proteção de NF, desvínculo, carga opcional e sequência): backend/scripts/adicionar_wms_crossdock_fase1_postgres.sql.
 
 CREATE TABLE IF NOT EXISTS "WMS_CROSSDOCK_LOTE" (
   "CD_LOTE" SERIAL PRIMARY KEY,

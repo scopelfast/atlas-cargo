@@ -15,6 +15,17 @@ const loteSaldo = require('../services/viagem-lote-saldo.service');
 const { getContexto } = require('../services/contexto.service');
 const financeiroCobranca = require('../services/financeiro-cobranca.service');
 const finInad = require('../services/financeiro-inadimplencia.service');
+const ritmoWa = require('../services/whatsapp-ritmo.service');
+
+/** Filtro de período: o dia inteiro entra. Data só (aaaa-mm-dd) não pode virar meia-noite UTC. */
+function limiteFiltroViagem(valor, fimDoDia) {
+  if (valor == null || valor === '') return null;
+  const s = String(valor).trim();
+  const m = s.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::(\d{2}))?)?/);
+  if (!m) return valor;
+  if (m[2]) return `${m[1]} ${m[2]}:${m[3] || '00'}`;
+  return fimDoDia ? `${m[1]} 23:59:59` : `${m[1]} 00:00:00`;
+}
 
 // Constantes
 const SITUACAO_VIAGEM = {
@@ -241,8 +252,8 @@ const {
   registrarResumoEtapaWhatsApp,
   enviarUmaMensagemSwitchDigital,
   anexarProtocoloWhatsApp,
-  refDeConvocacao,
-  horaMinutoAgora,
+  protocoloInstante,
+  montarPayloadSwitch,
 } = require('../services/whatsapp-switch-digital.service');
 const {
   gravarDivergenciaPlacasSomente,
@@ -570,14 +581,14 @@ const viagemController = {
         // Antes: início >= X e fim <= Y excluía viagens longas (ex.: prev. fim em dez. com filtro até abril).
         if (dataInicio && dataFim) {
           query += ` AND [v].[DTPREVINICIO] <= @DATAFIM AND [v].[DTPREVFINAL] >= @DATAINICIO`;
-          params.push({ name: 'DATAINICIO', value: new Date(dataInicio) });
-          params.push({ name: 'DATAFIM', value: new Date(dataFim) });
+          params.push({ name: 'DATAINICIO', value: limiteFiltroViagem(dataInicio, false) });
+          params.push({ name: 'DATAFIM', value: limiteFiltroViagem(dataFim, true) });
         } else if (dataInicio) {
           query += ` AND [v].[DTPREVINICIO] >= @DATAINICIO`;
-          params.push({ name: 'DATAINICIO', value: new Date(dataInicio) });
+          params.push({ name: 'DATAINICIO', value: limiteFiltroViagem(dataInicio, false) });
         } else if (dataFim) {
           query += ` AND [v].[DTPREVFINAL] <= @DATAFIM`;
-          params.push({ name: 'DATAFIM', value: new Date(dataFim) });
+          params.push({ name: 'DATAFIM', value: limiteFiltroViagem(dataFim, true) });
         }
         if (frete) {
           query += ` AND [v].[VLFRETE] = @FRETE`;
@@ -1367,7 +1378,7 @@ const viagemController = {
       const result = await pool.query(
         `SELECT "CDCLASSEFROTA", "DSCLASSEFROTA" FROM "CLASSEFROTA"
          WHERE ("FGACTIVE" = 'A' OR "FGACTIVE" = 'S')
-           AND ("TENANT_ID" = $1 OR "TENANT_ID" = 'default')
+           AND ("TENANT_ID" = $1 OR "TENANT_ID" = 'default' OR "TENANT_ID" IS NULL)
          ORDER BY "DSCLASSEFROTA"`,
         [tenantId]
       );
@@ -1375,6 +1386,7 @@ const viagemController = {
         CDCLASSEFROTA: r.CDCLASSEFROTA ?? r.cdclassefrota,
         DSCLASSEFROTA: r.DSCLASSEFROTA ?? r.dsclassefrota
       }));
+      res.setHeader('Cache-Control', 'no-store');
       res.json(rows);
     } catch (err) {
       if (err.code === '42P01') {
@@ -3445,44 +3457,13 @@ const viagemController = {
 
           const celularFormatado = motorista.NRCELULAR.toString().replace(/\D/g, '');
           if (celularFormatado.length >= 10) {
-            // Formatar datas (SQL Server retorna como string ISO)
-            const formatarDataHora = (dataHora) => {
-              if (!dataHora) return 'Não informado';
-
-              try {
-                // SQL Server retorna no formato: 2026-11-21T10:39:24.123Z ou 2026-11-21 10:39:24.123
-                let dataStr = String(dataHora).replace('Z', '').replace('T', ' ');
-                const match = dataStr.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):?(\d{2})?/);
-
-                if (match) {
-                  const [, year, month, day, hour, minute] = match;
-                  // Formatar manualmente para evitar problemas de timezone
-                  return `${day}/${month}/${year} ${hour}:${minute}`;
-                }
-
-                // Fallback: extrair componentes UTC e tratar como local (sem conversão de fuso)
-                const d = new Date(dataHora);
-                if (isNaN(d.getTime())) return 'Data inválida';
-
-                // Extrair componentes UTC e tratar como local (sem conversão de fuso)
-                const ano = d.getUTCFullYear();
-                const mes = d.getUTCMonth();
-                const dia = d.getUTCDate();
-                const hora = d.getUTCHours();
-                const minuto = d.getUTCMinutes();
-
-                // Formatar manualmente para pt-BR
-                const diaStr = String(dia).padStart(2, '0');
-                const mesStr = String(mes + 1).padStart(2, '0');
-                const anoStr = ano;
-                const horaStr = String(hora).padStart(2, '0');
-                const minutoStr = String(minuto).padStart(2, '0');
-
-                return `${diaStr}/${mesStr}/${anoStr} ${horaStr}:${minutoStr}`;
-              } catch (err) {
-                return 'Data inválida';
-              }
-            };
+            const ctxFusoConfirm = await getContexto(tidMot);
+            const formatarDataHora = (dataHora) =>
+              convocacaoMsgTpl.formatarDataHoraNegocio(
+                dataHora,
+                ctxFusoConfirm && ctxFusoConfirm.timezone,
+                ctxFusoConfirm && ctxFusoConfirm.locale
+              );
 
             // Formatar telefone do contratador
             const formatarTelefone = (telefone) => {
@@ -3533,6 +3514,7 @@ const viagemController = {
         // Enviar mensagens via Switch Digital (API): selecionado + não selecionados (ACEITA_DESCARTADA).
         // Se o Switch falhar, o front ainda recebe whatsappLink (wa.me) como fallback — não é "troca de canal por escolha", é reserva.
         const mensagensEnviadasViaWebhook = { selecionado: false, naoSelecionados: 0, erroSelecionado: null };
+        let pararCanalWhatsapp = false;
         try {
           if (motorista && motorista.NRCELULAR && textoMensagem) {
             const rSelecionado = await enviarUmaMensagemSwitchDigital(pool, req, {
@@ -3541,6 +3523,7 @@ const viagemController = {
               corpoMensagem: textoMensagem,
               tenantId: tidMot
             });
+            if (rSelecionado.interromperFila) pararCanalWhatsapp = true;
             if (rSelecionado.ok) {
               mensagensEnviadasViaWebhook.selecionado = true;
               console.log(`[CONFIRMAR] Mensagem de confirmação enviada via Switch Digital para motorista selecionado (conv. ${id})`);
@@ -3566,6 +3549,7 @@ const viagemController = {
             `);
           const descartadas = descartadasResult.recordset || [];
           for (const d of descartadas) {
+            if (pararCanalWhatsapp) break;
             const nrCel = d.NRCELULAR ?? d.nrcelular;
             const nomeDesc = (d.NOME_MOTORISTA ?? d.nome_motorista);
             const nomeCompletoDesc = (nomeDesc && String(nomeDesc).trim()) ? String(nomeDesc).trim() : 'Motorista';
@@ -3582,8 +3566,9 @@ const viagemController = {
                 corpoMensagem: textoNaoSelecionado,
                 tenantId: tidMot
               });
+              if (rDesc.interromperFila) pararCanalWhatsapp = true;
               if (rDesc.ok) mensagensEnviadasViaWebhook.naoSelecionados++;
-              await new Promise(r => setTimeout(r, 2000));
+              if (pararCanalWhatsapp) break;
             }
           }
           if (mensagensEnviadasViaWebhook.naoSelecionados > 0) {
@@ -3625,7 +3610,12 @@ const viagemController = {
         // Atlas Pay — PIX WhatsApp na confirmação (só se marcado + cobrança GEROU). Nunca falha a confirmação.
         let whatsappFinanceiroControle = null;
         try {
-          if (cobrancaFinanceira && cobrancaFinanceira.gerou && cobrancaFinanceira.cobranca) {
+          if (pararCanalWhatsapp) {
+            whatsappFinanceiroControle = {
+              status: 'ERRO',
+              avisoGestor: 'WhatsApp interrompido: a Switch sinalizou sessão caída ou risco de bloqueio. O PIX não foi enviado. Trate em Falhas de envio depois de reconectar.',
+            };
+          } else if (cobrancaFinanceira && cobrancaFinanceira.gerou && cobrancaFinanceira.cobranca) {
             const finWa = require('../services/financeiro-whatsapp.service');
             whatsappFinanceiroControle = await finWa.processarPixNaConfirmacao({
               cobranca: cobrancaFinanceira.cobranca,
@@ -3653,7 +3643,7 @@ const viagemController = {
             {
               success: true,
               message: mensagem,
-              whatsappLink: whatsappLink,
+              whatsappLink: null,
               mensagemConfirmacao: textoMensagem || null,
               motorista: motorista
                 ? {
@@ -3946,9 +3936,16 @@ const viagemController = {
       const digMot = isPaisBrTelefone(paisPadraoPub)
         ? normalizarDigitosTelefoneBR(nrMot)
         : normalizarDigitosSoNumeros(nrMot);
+      let opcoesLinkPub = { confirmarCelular: true, fretePretendido: true };
+      try {
+        opcoesLinkPub = await convocacaoMsgTpl.lerOpcoesLinkAceite(pool, tidPub);
+      } catch (_) {
+        opcoesLinkPub = { confirmarCelular: true, fretePretendido: true };
+      }
+      convocacaoPublica.exigeConfirmacaoCelular = !!opcoesLinkPub.confirmarCelular;
+      convocacaoPublica.exibirFretePretendido = !!opcoesLinkPub.fretePretendido;
       convocacaoPublica.celularCadastroFinal4 =
-        digMot.length >= 4 ? digMot.slice(-4) : null;
-      convocacaoPublica.exigeConfirmacaoCelular = true;
+        opcoesLinkPub.confirmarCelular && digMot.length >= 4 ? digMot.slice(-4) : null;
       const dhLoc =
         convocacao.DH_LOCALIZACAO_MOTORISTA ?? convocacao.dh_localizacao_motorista;
       const latC = convocacao.LATITUDE ?? convocacao.latitude;
@@ -4018,78 +4015,25 @@ const viagemController = {
   // Registrar acesso à convocação (quando motorista abre o link)
   // DHACESSO é atualizado quando o motorista acessa o link (primeiro acesso)
   // DHRESPOSTA é atualizado apenas quando o motorista responde (aceita/recusa)
-  // LATITUDE e LONGITUDE são atualizados com a localização do motorista
+  // Latitude e "localização enviada" só no botão atualizar-localizacao
   registrarAcessoConvocacao: async (req, res) => {
     try {
       const { id } = req.params;
-      const { latitude, longitude } = req.body;
       const pool = await poolPromise;
       const idConv = parseInt(id, 10);
-      const temCoords =
-        latitude !== undefined &&
-        latitude !== null &&
-        String(latitude).trim() !== '' &&
-        longitude !== undefined &&
-        longitude !== null &&
-        String(longitude).trim() !== '';
 
-      console.log(`[REGISTRAR ACESSO] ID Convocação: ${id}, Lat: ${latitude}, Long: ${longitude}`);
+      console.log(`[REGISTRAR ACESSO] ID Convocação: ${id}`);
 
-      // Com GPS: grava lat/lon + DH_LOCALIZACAO_MOTORISTA (mesmo critério do aceite / atualizar-localizacao).
-      // Sem isso o acesso salvava só coordenadas e o botão Aceitar permanecia bloqueado.
+      // Abrir o link só registra a visita. Coordenada e "localização enviada" vêm do botão.
       let result;
-      if (temCoords) {
-        const latN = parseFloat(latitude);
-        const lonN = parseFloat(longitude);
-        const queryComDh = `
-          UPDATE [dbo].[CONVOCACAO]
-          SET [DHACESSO] = CASE WHEN [DHACESSO] IS NULL THEN CURRENT_TIMESTAMP ELSE [DHACESSO] END,
-              [DHMAINTENANCE] = CURRENT_TIMESTAMP,
-              [SGUSER] = 'MOTORISTA',
-              [LATITUDE] = @LATITUDE,
-              [LONGITUDE] = @LONGITUDE,
-              [DH_LOCALIZACAO_MOTORISTA] = CURRENT_TIMESTAMP
-          WHERE [IDCONVOCACAO] = @IDCONVOCACAO
-        `;
-        const querySemDh = `
-          UPDATE [dbo].[CONVOCACAO]
-          SET [DHACESSO] = CASE WHEN [DHACESSO] IS NULL THEN CURRENT_TIMESTAMP ELSE [DHACESSO] END,
-              [DHMAINTENANCE] = CURRENT_TIMESTAMP,
-              [SGUSER] = 'MOTORISTA',
-              [LATITUDE] = @LATITUDE,
-              [LONGITUDE] = @LONGITUDE
-          WHERE [IDCONVOCACAO] = @IDCONVOCACAO
-        `;
-        try {
-          result = await pool
-            .request()
-            .input('IDCONVOCACAO', sql.Int, idConv)
-            .input('LATITUDE', sql.Float, latN)
-            .input('LONGITUDE', sql.Float, lonN)
-            .query(queryComDh);
-        } catch (e) {
-          if (e.code === '42703' && /localizacao_motorista/i.test(String(e.message))) {
-            console.warn('[REGISTRAR ACESSO] Coluna DH_LOCALIZACAO_MOTORISTA ausente — fallback sem DH');
-            result = await pool
-              .request()
-              .input('IDCONVOCACAO', sql.Int, idConv)
-              .input('LATITUDE', sql.Float, latN)
-              .input('LONGITUDE', sql.Float, lonN)
-              .query(querySemDh);
-          } else {
-            throw e;
-          }
-        }
-      } else {
-        const query = `
-          UPDATE [dbo].[CONVOCACAO]
-          SET [DHACESSO] = CASE WHEN [DHACESSO] IS NULL THEN CURRENT_TIMESTAMP ELSE [DHACESSO] END,
-              [DHMAINTENANCE] = CURRENT_TIMESTAMP,
-              [SGUSER] = 'MOTORISTA'
-          WHERE [IDCONVOCACAO] = @IDCONVOCACAO
-        `;
-        result = await pool.request().input('IDCONVOCACAO', sql.Int, idConv).query(query);
-      }
+      const query = `
+        UPDATE [dbo].[CONVOCACAO]
+        SET [DHACESSO] = CASE WHEN [DHACESSO] IS NULL THEN CURRENT_TIMESTAMP ELSE [DHACESSO] END,
+            [DHMAINTENANCE] = CURRENT_TIMESTAMP,
+            [SGUSER] = 'MOTORISTA'
+        WHERE [IDCONVOCACAO] = @IDCONVOCACAO
+      `;
+      result = await pool.request().input('IDCONVOCACAO', sql.Int, idConv).query(query);
 
       console.log(`[REGISTRAR ACESSO] Linhas afetadas: ${result.rowsAffected[0]}`);
 
@@ -4097,7 +4041,7 @@ const viagemController = {
         success: true,
         message: 'Acesso registrado com sucesso',
         idConvocacao: idConv,
-        localizacaoRegistrada: temCoords
+        localizacaoRegistrada: false
       });
     } catch (error) {
       console.error('[REGISTRAR ACESSO] Erro:', error);
@@ -4401,14 +4345,14 @@ const viagemController = {
             WHERE [IDCONVOCACAO] = @IDCONVOCACAO_REATIVAR AND [TENANT_ID] = @TENANT_ID
           `);
 
-        // 4. Contar quantas convocações ACEITA_DESCARTADA serão reativadas
+        // 4. Convocações não selecionadas voltam para PENDENTE, para o motorista aceitar de novo
         const countRequest = transaction.request();
         const countResult = await countRequest
           .input('IDVIAGEM_COUNT', sql.Decimal(15, 0), convocacao.IDVIAGEM)
           .input('IDCONVOCACAO_COUNT', sql.Int, parseInt(id))
           .input('TENANT_ID', sql.NVarChar(64), tidReat)
           .query(`
-            SELECT COUNT(*) AS TOTAL
+            SELECT [IDCONVOCACAO]
             FROM [dbo].[CONVOCACAO]
             WHERE [IDVIAGEM] = @IDVIAGEM_COUNT
               AND [TENANT_ID] = @TENANT_ID
@@ -4416,9 +4360,11 @@ const viagemController = {
               AND [STATUS] = 'ACEITA_DESCARTADA'
           `);
 
-        const totalReativadas = countResult.recordset[0]?.TOTAL || 0;
+        const idsParaReenvio = (countResult.recordset || [])
+          .map((r) => r.IDCONVOCACAO ?? r.idconvocacao)
+          .filter((v) => v != null);
+        const totalReativadas = idsParaReenvio.length;
 
-        // 5. Reativar automaticamente as outras convocações ACEITA_DESCARTADA da mesma viagem
         if (totalReativadas > 0) {
           const request2 = transaction.request();
           await request2
@@ -4430,7 +4376,7 @@ const viagemController = {
             .input('sgUser', sql.VarChar(50), sgUserReativar)
             .query(`
               UPDATE [dbo].[CONVOCACAO]
-              SET [STATUS] = 'ACEITA',
+              SET [STATUS] = 'PENDENTE',
                   [CDMOTIVOREABERTURA] = @CDMOTIVOREABERTURA_AUTO,
                   [SGUSUARIO_OPERADOR] = @SGUSUARIO_OPERADOR_AUTO,
                   [DHMAINTENANCE] = CURRENT_TIMESTAMP,
@@ -4441,6 +4387,19 @@ const viagemController = {
                 AND [STATUS] = 'ACEITA_DESCARTADA'
             `);
         }
+
+        // A confirmação grava o motorista nesta viagem. Reabrir devolve a convocação a ACEITA e tira esse vínculo.
+        await transaction.request()
+          .input('IDVIAGEM_DESV', sql.Decimal(15, 0), convocacao.IDVIAGEM)
+          .input('TENANT_ID', sql.NVarChar(64), tidReat)
+          .query(`
+            DELETE FROM [dbo].[VIAGEMMOTORISTA]
+            WHERE [IDVIAGEM] = @IDVIAGEM_DESV
+              AND EXISTS (
+                SELECT 1 FROM [dbo].[VIAGEMMESTRE] [v]
+                WHERE [v].[IDVIAGEM] = @IDVIAGEM_DESV AND [v].[TENANT_ID] = @TENANT_ID
+              )
+          `);
 
         // Atlas Pay: cancela cobrança do ciclo. Origem atribuída pela torre: TORRE | MOTORISTA.
         const origemDesistencia = financeiroCobranca.normalizarOrigemCancelamento(
@@ -4465,7 +4424,7 @@ const viagemController = {
 
         let mensagem = `Convocação ${id} reativada com sucesso. Motivo: ${motivo.DSMOTIVO}`;
         if (totalReativadas > 0) {
-          mensagem += `\n\n${totalReativadas} convocação(ões) ACEITA (Não Selecionada) também foram reativada(s) automaticamente.`;
+          mensagem += `\n\n${totalReativadas} convocação(ões) que estavam como não selecionadas voltaram para pendente. O motorista pode aceitar de novo pelo link.`;
         }
         if (finCanc && finCanc.canceladas > 0) {
           mensagem += `\n\n${finCanc.canceladas} cobrança(s) Atlas Pay cancelada(s) (origem: ${origemDesistencia}).`;
@@ -4480,6 +4439,7 @@ const viagemController = {
           motivoCodigo: motivo.CDMOTIVO,
           idViagem: convocacao.IDVIAGEM,
           totalReativadas: totalReativadas,
+          idsParaReenvio,
           origemDesistencia,
           cobrancasCanceladas: (finCanc && finCanc.canceladas) || 0,
         });
@@ -4643,8 +4603,8 @@ const viagemController = {
           WHERE c.[IDCONVOCACAO] = @IDCONVOCACAO
         `;
       const sqlConvRespComPlacas = sqlConvResp.replace(
-        /cg\.\[NRCELULAR\] AS \[NRCELULAR_MOTORISTA\]\s*\n\s*FROM \[dbo\]\.\[CONVOCACAO\] c/,
-        `cg.[NRCELULAR] AS [NRCELULAR_MOTORISTA]${sqlConvRespExtraPlacas}
+        /upper\(cg\.\[RZSOCIAL\]\) AS \[NOME_MOTORISTA\]\s*\n\s*FROM \[dbo\]\.\[CONVOCACAO\] c/,
+        `upper(cg.[RZSOCIAL]) AS [NOME_MOTORISTA]${sqlConvRespExtraPlacas}
           FROM [dbo].[CONVOCACAO] c`
       );
       const sqlConvRespSemDh = sqlConvResp.replace(/\s*,\s*c\.\[DH_LOCALIZACAO_MOTORISTA\]\s*/i, '\n            ');
@@ -4703,8 +4663,25 @@ const viagemController = {
         });
       }
 
-      let vlFretePropGravar = null;
       if (status === 'ACEITA') {
+        const fechadaLink = await loteSaldo.ofertaFechadaParaNovoAceite(pool, idViagem, tidConvResp, idInt);
+        if (fechadaLink.fechada) {
+          return res.status(409).json({
+            code: 'VIAGEM_JA_FECHADA',
+            error: 'Esta viagem já foi confirmada com outro motorista. Não é mais possível aceitar.',
+          });
+        }
+      }
+
+      let opcoesLinkAceite = { confirmarCelular: true, fretePretendido: true };
+      try {
+        opcoesLinkAceite = await convocacaoMsgTpl.lerOpcoesLinkAceite(pool, tidConvResp);
+      } catch (_) {
+        opcoesLinkAceite = { confirmarCelular: true, fretePretendido: true };
+      }
+
+      let vlFretePropGravar = null;
+      if (status === 'ACEITA' && opcoesLinkAceite.fretePretendido) {
         const rawPgEarly =
           valorFretePropostoMotorista !== undefined && valorFretePropostoMotorista !== null
             ? valorFretePropostoMotorista
@@ -4851,6 +4828,7 @@ const viagemController = {
           return res.status(400).json({ error: 'Coordenadas de localização inválidas.' });
         }
 
+        if (opcoesLinkAceite.confirmarCelular) {
         const nrCad =
           convRow.NRCELULAR_MOTORISTA != null
             ? String(convRow.NRCELULAR_MOTORISTA)
@@ -4888,6 +4866,7 @@ const viagemController = {
             code: 'TELEFONE_NAO_CONFERE',
             error: 'O celular informado não confere com o cadastro desta convocação.',
           });
+        }
         }
 
         const outraConfirmada = await pool
@@ -6399,23 +6378,14 @@ const viagemController = {
         console.warn('[SWITCH DIGITAL] Erro ao buscar viagem para mensagem:', e.message);
       }
 
-      const formatarDataHora = (dataHora) => {
-        if (!dataHora) return 'Não informado';
-        try {
-          const s = String(dataHora).replace('Z', '').replace('T', ' ');
-          const m = s.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
-          if (m) return `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}`;
-          const d = new Date(dataHora);
-          if (isNaN(d.getTime())) return 'Data inválida';
-          const pad = (n) => String(n).padStart(2, '0');
-          return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-        } catch (err) { return 'Data inválida'; }
-      };
+      const ctxFusoDisparo = await getContexto(tidSwitch);
+      const formatarDataHora = (dataHora) =>
+        convocacaoMsgTpl.formatarDataHoraNegocio(
+          dataHora,
+          ctxFusoDisparo && ctxFusoDisparo.timezone,
+          ctxFusoDisparo && ctxFusoDisparo.locale
+        );
 
-      // Intervalo entre envios (mínimo 2 segundos para evitar bloqueio da API)
-      const INTERVALO_ENTRE_ENVIOS_MS = 2000;
-      const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-      
       // Módulo node-fetch para requisições
       const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
 
@@ -6512,19 +6482,38 @@ const viagemController = {
           linkConvocacao,
         });
 
-        // Montar Payload Switch Digital
-        const requestBody = {
-          number: numeroLimpo,
-          body: anexarProtocoloWhatsApp(
-            textoWhatsApp,
-            refDeConvocacao(idConvItem) || `CV-V${viagemId} · ${horaMinutoAgora()}`
-          ),
-          sendSignature: config.sendSignature,
-          closeTicket: config.closeTicket
-        };
+        const textoEnvioWhatsApp = anexarProtocoloWhatsApp(
+          textoWhatsApp,
+          protocoloInstante(new Date(), ctxFusoDisparo && ctxFusoDisparo.timezone)
+        );
 
-        if (config.userId && config.userId.trim() !== '') requestBody.userId = config.userId.trim();
-        if (config.queueId && config.queueId.trim() !== '') requestBody.queueId = config.queueId.trim();
+        if (idConvItem != null && idConvItem !== '') {
+          try {
+            const tidTxt = (c.TENANT_ID != null && String(c.TENANT_ID).trim() !== '')
+              ? String(c.TENANT_ID).trim()
+              : (c.tenant_id != null && String(c.tenant_id).trim() !== '')
+                ? String(c.tenant_id).trim()
+                : tidSwitch;
+            const reqTxt = pool.request()
+              .input('id', sql.Int, idConvItem)
+              .input('TENANT_ID', sql.NVarChar(64), tidTxt)
+              .input('TXT', sql.NVarChar(sql.MAX), textoEnvioWhatsApp);
+            if (linkConvocacao) {
+              reqTxt.input('LINK', sql.NVarChar(sql.MAX), linkConvocacao);
+              await reqTxt.query(
+                `UPDATE [dbo].[CONVOCACAO] SET [TXTCONVOCACAO] = @TXT, [LINKCONVOCACAO] = @LINK, [DHMAINTENANCE] = GETDATE() WHERE [IDCONVOCACAO] = @id AND [TENANT_ID] = @TENANT_ID`
+              );
+            } else {
+              await reqTxt.query(
+                `UPDATE [dbo].[CONVOCACAO] SET [TXTCONVOCACAO] = @TXT, [DHMAINTENANCE] = GETDATE() WHERE [IDCONVOCACAO] = @id AND [TENANT_ID] = @TENANT_ID`
+              );
+            }
+          } catch (eTxt) {
+            console.warn('[SWITCH DIGITAL] Não gravou o texto padrão da convocação:', eTxt.message);
+          }
+        }
+
+        const requestBody = montarPayloadSwitch(config, numeroLimpo, textoEnvioWhatsApp);
 
         let logStatusEnvio = 'ERRO';
         let logMensagemErro = null;
@@ -6533,23 +6522,27 @@ const viagemController = {
         let logTempoResposta = null;
         let logDetalhesJson = null;
 
-        try {
-          console.log(`[SWITCH DIGITAL] Enviando msg para ${numeroLimpo} (Convocacao ${idConvItem})...`);
+        const postarSwitch = async (body) => {
           const inicio = Date.now();
-          
           const switchRes = await fetch(config.endpoint, {
             method: config.metodo,
             headers: {
               'Authorization': `Bearer ${config.token}`,
               'Content-Type': config.contentType
             },
-            body: JSON.stringify(requestBody)
+            body: JSON.stringify(body)
           });
-
           const tempo = Date.now() - inicio;
           const responseText = await switchRes.text();
           let responseData;
-          try { responseData = JSON.parse(responseText); } catch(e) { responseData = responseText; }
+          try { responseData = JSON.parse(responseText); } catch (e) { responseData = responseText; }
+          return { switchRes, tempo, responseData };
+        };
+
+        try {
+          await ritmoWa.aguardarIntervaloDisparo(ritmoWa.chaveCanalSwitch(config.token, tidSwitch));
+          console.log(`[SWITCH DIGITAL] Enviando msg para ${numeroLimpo} (Convocacao ${idConvItem})...`);
+          const { switchRes, tempo, responseData } = await postarSwitch(requestBody);
 
           const normalizarErroSwitch = (input) => {
             let txt = input != null ? String(input) : '';
@@ -6597,7 +6590,7 @@ const viagemController = {
             const mensagemAmigavel = (() => {
               const txt = normalizarErroSwitch((typeof responseData === 'object' && responseData.error ? responseData.error : rawError) || '');
               if (/ticket em outro atendimento|em outro atendimento/i.test(txt)) {
-                return `Número ${numeroLimpo}: não foi possível enviar — já existe conversa em aberto com este contato no atendimento. Feche ou transfira o atendimento no painel da Switch Digital antes de reenviar.`;
+                return `Número ${numeroLimpo}: a Switch recusou. O envio usou usuário ${requestBody.userId} e fila ${requestBody.queueId}, com encerrar ticket ${requestBody.closeTicket ? 'ligado' : 'desligado'}. Esse contato já está em outro atendimento. Encerre o ticket no painel da Switch para o próximo envio abrir com esse usuário.`;
               }
               if (/conversa em aberto|conversation already open/i.test(txt)) {
                 return `Número ${numeroLimpo}: conversa já em aberto com este contato. Encerre ou transfira no painel antes de reenviar.`;
@@ -6608,6 +6601,7 @@ const viagemController = {
               return `Número ${numeroLimpo}: ${txt.substring(0, 300)}`;
             })();
             logMensagemErro = mensagemAmigavel.substring(0, 500);
+            logDhEnvio = new Date();
             resultados.push({ idConvocacao: idConvItem, status: 'erro', httpStatus: switchRes.status, detalhe: responseData, mensagemAmigavel });
             logStatusHttp = switchRes.status;
             logTempoResposta = tempo;
@@ -6615,7 +6609,7 @@ const viagemController = {
 
             // Quando a sessão WhatsApp não está inicializada na Switch, interromper a fila evita
             // múltiplas tentativas inúteis com o mesmo erro para os próximos motoristas.
-            if (/ERR_WAPP_NOT_INITIALIZED|WAPP_NOT_INITIALIZED/i.test(rawError || '')) {
+            if (ritmoWa.erroInterrompeFila(rawError || '')) {
               filaInterrompidaPorWappNaoInicializado = true;
             }
           }
@@ -6623,7 +6617,9 @@ const viagemController = {
           erros++;
           resultados.push({ idConvocacao: idConvItem, status: 'erro', mensagem: errApi.message });
           logMensagemErro = (errApi.message || '').substring(0, 500);
+          logDhEnvio = new Date();
           logDetalhesJson = JSON.stringify({ error: errApi.message });
+          if (ritmoWa.erroInterrompeFila(errApi.message)) filaInterrompidaPorWappNaoInicializado = true;
         }
 
         // Gravar em LOG_ENVIO_WHATSAPP e LOGSWEBHOOKMETA para histórico e auditoria (só se IDCONVOCACAO existir)
@@ -6672,10 +6668,6 @@ const viagemController = {
           console.warn('[SWITCH DIGITAL] Convocação sem IDCONVOCACAO - envio realizado mas log não gravado para esta linha. Verifique se o frontend envia IDCONVOCACAO ao disparar da aba Compatíveis.');
         }
 
-        // Aguardar intervalo antes do próximo envio (evita bloqueio e respeita fila)
-        if (i < convocacoes.length - 1) {
-          await sleep(INTERVALO_ENTRE_ENVIOS_MS);
-        }
       }
 
       // Registrar convocações restantes como não processadas quando a fila foi interrompida
@@ -6696,7 +6688,7 @@ const viagemController = {
             status: 'erro',
             httpStatus: 503,
             detalhe: { error: 'ERR_WAPP_NOT_INITIALIZED' },
-            mensagemAmigavel: 'Fila interrompida: Switch Digital sem sessão ativa de WhatsApp (ERR_WAPP_NOT_INITIALIZED). Inicialize/conecte o WhatsApp no painel da Switch Digital e reenfileire os envios.'
+            mensagemAmigavel: 'Fila interrompida: a Switch sinalizou sessão caída ou risco de bloqueio do número. Os números restantes não foram enviados.'
           });
         }
       }

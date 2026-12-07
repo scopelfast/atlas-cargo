@@ -293,7 +293,7 @@ async function validarEstoqueBaixaPorNf(tenantId, cdCarga, uniqDonos, bloqueios,
 
 /**
  * Travas de estoque para expedição: dono/OPL, picking 100%, reserva OPL gravada.
- * Suporta carga com NF-e de mais de um dono (Mana + Nutriville na mesma saída).
+ * Suporta carga com NF-e de mais de um dono (Cliente 01 + Cliente 02 na mesma saída).
  * Linhas NF **sem xPed** dispensam OPL e usam trava de saldo direto na NF.
  */
 async function validarEstoqueOplParaExpedicao(tenantId, cdCarga, executor) {

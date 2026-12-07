@@ -3,6 +3,8 @@
 const express = require('express');
 const router = express.Router();
 const wms = require('../controllers/wms-recebimento.controller');
+const carga = require('../controllers/wms-crossdock-carga.controller');
+const coletor = require('../controllers/wms-coletor.controller');
 const { towerAuthAndTenant } = require('../middleware/tower-auth-chain.middleware');
 
 router.use(towerAuthAndTenant);
@@ -12,6 +14,7 @@ router.get('/wms/recebimento/relatorio-vencimento', wms.listarRelatorioVenciment
 router.get('/wms/recebimento/relatorio-posicao-estoque', wms.listarRelatorioPosicaoEstoqueRecebimento);
 router.get('/wms/recebimento/relatorio-vencimento-envios', wms.listarHistoricoRelatorioVencimentoEnvios);
 router.get('/wms/recebimento/resolver-codigo', wms.resolverCodigoEstoqueRecebimento);
+router.get('/wms/recebimento/coletor-codigo', coletor.resolverCodigoColetorHttp);
 router.get('/wms/recebimento/produtos-sugestao', wms.buscarProdutosSugestaoRecebimento);
 router.get('/wms/recebimento/documentos', wms.listarDocumentos);
 router.get('/wms/recebimento/documentos/exportacao', wms.exportarDocumentosRecebimento);
@@ -24,7 +27,29 @@ router.put('/wms/recebimento/documentos/:cdNfe/encerrar', wms.encerrarRecebiment
 router.put('/wms/recebimento/documentos/:cdNfe/reabrir', wms.reabrirRecebimento);
 router.post('/wms/recebimento/crossdock/lotes', wms.criarLoteCrossdock);
 router.get('/wms/recebimento/crossdock/lotes', wms.listarLotesCrossdock);
+router.get('/wms/recebimento/crossdock/lotes/:cdLote/nfes', wms.listarNfesLoteCrossdock);
 router.put('/wms/recebimento/crossdock/lotes/:cdLote/vincular-nfes', wms.vincularNfesLote);
+router.put('/wms/recebimento/crossdock/lotes/:cdLote/desvincular-nfes', wms.desvincularNfesLote);
 router.put('/wms/recebimento/crossdock/lotes/:cdLote/fase', wms.mudarFaseLote);
+router.put('/wms/recebimento/crossdock/lotes/:cdLote/carga', wms.associarCargaLote);
+router.get('/wms/recebimento/crossdock/lotes/:cdLote/dados', carga.obter);
+router.put('/wms/recebimento/crossdock/lotes/:cdLote/dados', carga.salvar);
+router.get('/wms/recebimento/crossdock/lotes/:cdLote/painel', carga.painel);
+router.get('/wms/recebimento/crossdock/lotes/:cdLote/notas', carga.notas);
+router.put('/wms/recebimento/crossdock/lotes/:cdLote/notas/:cdNfe/fisica', carga.fisica);
+router.get('/wms/recebimento/crossdock/lotes/:cdLote/skus', carga.skus);
+router.put('/wms/recebimento/crossdock/lotes/:cdLote/skus', carga.gravarSku);
+router.put('/wms/recebimento/crossdock/lotes/:cdLote/liberar-separacao', carga.liberar);
+router.post('/wms/recebimento/crossdock/lotes/:cdLote/romaneios', carga.gerarRomaneios);
+router.post('/wms/recebimento/crossdock/lotes/:cdLote/romaneio-manual', carga.romaneioManual);
+router.get('/wms/recebimento/crossdock/lotes/:cdLote/romaneios', carga.listarRomaneios);
+router.get('/wms/recebimento/crossdock/romaneios/:cdRomaneio', carga.detalheRomaneio);
+router.put('/wms/recebimento/crossdock/romaneios/:cdRomaneio/notas', carga.ligarNotas);
+router.put('/wms/recebimento/crossdock/romaneios/:cdRomaneio/separacao', carga.separar);
+router.get('/wms/recebimento/crossdock/embarcadores', carga.embarcadores);
+router.put('/wms/recebimento/crossdock/embarcador', carga.marcarEmbarcador);
+router.get('/wms/recebimento/crossdock/saida/:cdCarga/romaneios', carga.romaneiosSaida);
+router.put('/wms/recebimento/crossdock/saida/:cdCarga/romaneios', carga.ligarSaida);
+router.get('/wms/recebimento/crossdock/etiqueta-da-nf/:cdNfe', carga.etiquetaNf);
 
 module.exports = router;

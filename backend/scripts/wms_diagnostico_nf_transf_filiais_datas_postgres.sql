@@ -2,7 +2,7 @@
 -- PostgreSQL. Não altera dados. Rode no pgAdmin / DBeaver / psql.
 --
 -- Objetivo: cruzar números de NF do relatório OL com o que está importado no Atlas
--- (dono 1 = Mana) e ver se emissão/encerramento é anterior ou posterior ao inventário.
+-- (dono 1 = Cliente 01) e ver se emissão/encerramento é anterior ou posterior ao inventário.
 --
 -- COMO USAR
 -- =========
@@ -20,7 +20,7 @@
 WITH params AS (
   SELECT
     'default'::text      AS tenant_id,       -- seu tenant
-    1::integer           AS cd_dono,         -- 1 = Mana
+    1::integer           AS cd_dono,         -- 1 = Cliente 01
     DATE '2026-05-20'    AS data_inventario  -- dia em que subiram os inventários
 ),
 

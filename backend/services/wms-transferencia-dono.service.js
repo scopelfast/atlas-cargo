@@ -5,9 +5,9 @@
  *
  * Casos de uso:
  *   - Dois donos no mesmo CD operam o mesmo produto em códigos próprios. Ex.:
- *     `MACARRAO CASEIRO 6.03.12.006.00` está cadastrado na Mana com saldo 701,
- *     mas o cliente "Nutriville" cresceu e agora opera o mesmo SKU lá. O
- *     supervisor transfere parte do saldo para a Nutriville.
+ *     `MACARRAO CASEIRO 6.03.12.006.00` está cadastrado na Cliente 01 com saldo 701,
+ *     mas o cliente "Cliente 02" cresceu e agora opera o mesmo SKU lá. O
+ *     supervisor transfere parte do saldo para a Cliente 02.
  *   - Auditoria de divergência: contagem indicou que 50 UN estavam em "estante
  *     do dono A" mas o pallet era do dono B (rótulo trocado).
  *
@@ -32,8 +32,10 @@
 const { pool } = require('../config/db');
 const { resolverProdutoEstoque } = require('./wms-resolver-codigo-estoque.service');
 const { resolveCodigoProdutoDono } = require('../utils/wms-codigo-produto-mask');
-const { listarPosicaoEstoque } = require('./wms-relatorio-posicao-estoque.service');
 const { sugerirValidadeProduto } = require('./wms-inventario.service');
+const {
+  saldoPorCdProdutoRecebimentoEncerradoMaisMovimentos,
+} = require('./wms-opl-cobertura-estoque.service');
 
 function schemaMissing(err) {
   return err && (err.code === '42P01' || err.code === '42703');
@@ -129,21 +131,6 @@ async function resolverProdutoDestino(client, tenantId, cdDono, codigo) {
   return null;
 }
 
-/** Saldo SKU atual do produto na origem. Usa a mesma base do relatório
- *  Posição (recebimentos encerrados + ledger). */
-async function obterSaldoSku(tenantId, cdDono, cdProduto) {
-  const { linhas } = await listarPosicaoEstoque(tenantId, cdDono);
-  /** O relatório tem múltiplas linhas para o mesmo SKU (uma por lote). O
-   *  saldo total do SKU está repetido em `QTD_SALDO_SKU` em todas elas. */
-  for (const r of linhas || []) {
-    if (Number(r.CD_PRODUTO) === Number(cdProduto)) {
-      const s = Number(r.QTD_SALDO_SKU);
-      return Number.isFinite(s) ? s : 0;
-    }
-  }
-  return 0;
-}
-
 /** Cadastra automaticamente o produto no dono destino, copiando os campos
  *  cadastrais do origem. Retorna o registro recém-criado. */
 async function autoCadastrarProdutoDestino(client, tenantId, cdDonoDestino, prodOrigem, sgUser) {
@@ -201,7 +188,7 @@ async function previewTransferencia(tenantId, payload) {
       };
     }
 
-    const saldoOrigem = await obterSaldoSku(tenantId, cdOrigem, prodOrigem.CD_PRODUTO);
+    const saldoOrigem = await saldoTravaSku(client, tenantId, cdOrigem, prodOrigem.CD_PRODUTO);
     const saldoOk = saldoOrigem >= qtd;
 
     const codigoBuscaDestino = codigoDestino || prodOrigem.CODIGO;
@@ -265,6 +252,64 @@ async function previewTransferencia(tenantId, payload) {
 }
 
 /**
+ * Chave opcional enviada pela tela ou pelo cliente HTTP.
+ * Sem chave, cada solicitação continua podendo gerar um documento próprio;
+ * a trava da transação impede que duas operações simultâneas consumam o mesmo saldo.
+ */
+function resolverIdempotencyKey(payload) {
+  const raw = payload && (payload.idempotencyKey != null ? payload.idempotencyKey : payload.idempotency_key);
+  if (raw == null || String(raw).trim() === '') return { key: null };
+  const s = String(raw).trim();
+  if (s.length > 80 || !/^[A-Za-z0-9._:-]+$/.test(s)) {
+    return {
+      err: 'Chave de idempotência inválida. Use até 80 caracteres (letras, números, ponto, hífen, underscore ou dois-pontos).',
+      status: 400,
+    };
+  }
+  return { key: s };
+}
+
+/** Serializa o saldo do SKU até o fim da transação. Não cria linha nem muda a fórmula. */
+async function travarSaldoSku(client, tenantId, cdDono, cdProduto) {
+  const chave = 'wms-saldo|' + String(tenantId) + '|' + String(cdDono) + '|' + String(cdProduto);
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1::text)::bigint)', [chave]);
+}
+
+/**
+ * Saldo disponível da transferência, na pré-validação e dentro da transação.
+ * A soma é a fórmula oficial (NF encerrada + ledger), sem filtro próprio:
+ * quantidade zero entra como zero e quantidade negativa reduz o saldo.
+ * O arredondamento é o mesmo da posição de estoque (`Math.round`).
+ */
+async function saldoTravaSku(executor, tenantId, cdDono, cdProduto) {
+  const map = await saldoPorCdProdutoRecebimentoEncerradoMaisMovimentos(tenantId, cdDono, executor);
+  const bruto = Number(map.get(Number(cdProduto)) || 0);
+  if (!Number.isFinite(bruto)) return 0;
+  return Math.round(bruto);
+}
+
+async function buscarDocumentoPorChaveMovimento(client, tenantId, idempotencyKeyMov) {
+  const r = await client.query(
+    `SELECT t.*,
+            o."NOME" AS "NM_DONO_ORIGEM",
+            d."NOME" AS "NM_DONO_DESTINO"
+       FROM "WMS_TRANSFERENCIA_DONO" t
+       JOIN "WMS_MOVIMENTO_ESTOQUE" m
+         ON m."CD_MOVIMENTO" = t."REF_CD_MOVIMENTO_SAIDA"
+        AND m."TENANT_ID" = t."TENANT_ID"
+       LEFT JOIN "WMS_DONO_ESTOQUE" o
+         ON o."CD_DONO" = t."CD_DONO_ORIGEM" AND o."TENANT_ID" = t."TENANT_ID"
+       LEFT JOIN "WMS_DONO_ESTOQUE" d
+         ON d."CD_DONO" = t."CD_DONO_DESTINO" AND d."TENANT_ID" = t."TENANT_ID"
+      WHERE t."TENANT_ID" = $1
+        AND m."IDEMPOTENCY_KEY" = $2
+      LIMIT 1`,
+    [tenantId, idempotencyKeyMov]
+  );
+  return r.rows[0] || null;
+}
+
+/**
  * Cria a transferência: 2 movimentos no ledger + 1 documento em
  * WMS_TRANSFERENCIA_DONO. Transação atômica.
  *
@@ -277,6 +322,8 @@ async function previewTransferencia(tenantId, payload) {
 async function criarTransferencia(tenantId, payload, sgUser) {
   const val = await validarPayload(tenantId, payload);
   if (val.err) return val;
+  const idem = resolverIdempotencyKey(payload);
+  if (idem.err) return idem;
   const { cdOrigem, cdDestino, codigo, codigoDestino, qtd, lote, validade, motivo } = val.ok;
 
   const autoCadastrar = payload.autoCadastrarDestino === true;
@@ -306,81 +353,101 @@ async function criarTransferencia(tenantId, payload, sgUser) {
       }
     }
 
-    const saldoOrigem = await obterSaldoSku(tenantId, cdOrigem, prodOrigem.CD_PRODUTO);
-    if (saldoOrigem < qtd && !permitirNegativar) {
+    const codigoBuscaDestino = codigoDestino || prodOrigem.CODIGO;
+    let prodDestino = await resolverProdutoDestino(client, tenantId, cdDestino, codigoBuscaDestino);
+    let cadastroDestinoCriado = false;
+    if (!prodDestino && codigoDestino) {
       return {
         err:
-          'Saldo insuficiente na origem: ' + saldoOrigem + ' < ' + qtd + '. ' +
-          'Use "permitir negativar" se realmente quer prosseguir (sob auditoria).',
+          'Produto "' +
+          codigoDestino +
+          '" não cadastrado no dono de destino (' +
+          donos.get(cdDestino) +
+          ').',
+        status: 404,
+      };
+    }
+    if (!prodDestino && !autoCadastrar) {
+      return {
+        err: 'Produto não existe no destino (' + donos.get(cdDestino) + '). Confirme o auto-cadastro.',
         status: 409,
-        saldoOrigem,
+        precisaCadastroDestino: true,
+        cadastroSugerido: {
+          CODIGO: prodOrigem.CODIGO,
+          NOME: prodOrigem.NOME,
+          UNIDADE: prodOrigem.UNIDADE,
+          TIPO_ARMAZENAGEM: prodOrigem.TIPO_ARMAZENAGEM,
+        },
       };
     }
 
-    const codigoBuscaDestino = codigoDestino || prodOrigem.CODIGO;
-    let prodDestino = await resolverProdutoDestino(client, tenantId, cdDestino, codigoBuscaDestino);
-    if (!prodDestino) {
-      if (codigoDestino) {
+    const idemBase = idem.key
+      ? 'TRANSF|K|' + idem.key
+      : 'TRANSF|' + cdOrigem + '|' + cdDestino + '|' + prodOrigem.CD_PRODUTO + '|' + Date.now() + '|' +
+        Math.random().toString(36).slice(2, 8);
+    const chaveSaida = (idemBase + '|OUT').slice(0, 128);
+    const chaveEntrada = (idemBase + '|IN').slice(0, 128);
+    const sgSlice = sgUser ? String(sgUser).slice(0, 64) : null;
+
+    await client.query('BEGIN');
+    try {
+      await travarSaldoSku(client, tenantId, cdOrigem, prodOrigem.CD_PRODUTO);
+
+      if (idem.key) {
+        const ja = await buscarDocumentoPorChaveMovimento(client, tenantId, chaveSaida);
+        if (ja) {
+          await client.query('COMMIT');
+          return { ok: { ...ja, repetida: true }, status: 200 };
+        }
+      }
+
+      if (!prodDestino) {
+        prodDestino = await autoCadastrarProdutoDestino(client, tenantId, cdDestino, prodOrigem, sgSlice);
+        cadastroDestinoCriado = true;
+      }
+
+      const saldoOrigem = await saldoTravaSku(client, tenantId, cdOrigem, prodOrigem.CD_PRODUTO);
+      if (saldoOrigem < qtd && !permitirNegativar) {
+        await client.query('ROLLBACK');
         return {
           err:
-            'Produto "' +
-            codigoDestino +
-            '" não cadastrado no dono de destino (' +
-            donos.get(cdDestino) +
-            ').',
-          status: 404,
-        };
-      }
-      if (!autoCadastrar) {
-        return {
-          err: 'Produto não existe no destino (' + donos.get(cdDestino) + '). Confirme o auto-cadastro.',
+            'Saldo insuficiente na origem: ' + saldoOrigem + ' < ' + qtd + '. ' +
+            'Use "permitir negativar" se realmente quer prosseguir (sob auditoria).',
           status: 409,
-          precisaCadastroDestino: true,
-          cadastroSugerido: {
-            CODIGO: prodOrigem.CODIGO,
-            NOME: prodOrigem.NOME,
-            UNIDADE: prodOrigem.UNIDADE,
-            TIPO_ARMAZENAGEM: prodOrigem.TIPO_ARMAZENAGEM,
-          },
+          saldoOrigem,
         };
       }
-      /** Auto-cadastro acontece DENTRO da mesma transação para garantir
-       *  consistência (não cria meio cadastro se o resto falhar). */
-      try {
-        await client.query('BEGIN');
-        prodDestino = await autoCadastrarProdutoDestino(client, tenantId, cdDestino, prodOrigem, sgUser);
-      } catch (e) {
-        try { await client.query('ROLLBACK'); } catch (_) {}
-        throw e;
-      }
-    } else {
-      await client.query('BEGIN');
-    }
 
-    try {
-      const ts = Date.now();
-      const idemBase = 'TRANSF|' + cdOrigem + '|' + cdDestino + '|' + prodOrigem.CD_PRODUTO + '|' + ts;
-      const sgSlice = sgUser ? String(sgUser).slice(0, 64) : null;
-
-      /** SAÍDA na origem (qtd negativa). */
       const movSaida = await client.query(
         `INSERT INTO "WMS_MOVIMENTO_ESTOQUE"
            ("TENANT_ID", "CD_DONO", "CD_PRODUTO", "QTD", "TP_MOVIMENTO", "IDEMPOTENCY_KEY", "SG_USER")
          VALUES ($1, $2::integer, $3::integer, $4::numeric, 'TRANSFERENCIA_SAIDA', $5, $6)
+         ON CONFLICT ("TENANT_ID", "IDEMPOTENCY_KEY") DO NOTHING
          RETURNING "CD_MOVIMENTO"`,
-        [tenantId, cdOrigem, prodOrigem.CD_PRODUTO, -Math.abs(qtd), (idemBase + '|OUT').slice(0, 128), sgSlice]
+        [tenantId, cdOrigem, prodOrigem.CD_PRODUTO, -Math.abs(qtd), chaveSaida, sgSlice]
       );
+      if (!movSaida.rows.length) {
+        const ja = await buscarDocumentoPorChaveMovimento(client, tenantId, chaveSaida);
+        await client.query('ROLLBACK');
+        if (ja) return { ok: { ...ja, repetida: true }, status: 200 };
+        return { err: 'Esta solicitação de transferência já foi registrada.', status: 409 };
+      }
 
-      /** ENTRADA no destino (qtd positiva). */
       const movEntrada = await client.query(
         `INSERT INTO "WMS_MOVIMENTO_ESTOQUE"
            ("TENANT_ID", "CD_DONO", "CD_PRODUTO", "QTD", "TP_MOVIMENTO", "IDEMPOTENCY_KEY", "SG_USER")
          VALUES ($1, $2::integer, $3::integer, $4::numeric, 'TRANSFERENCIA_ENTRADA', $5, $6)
+         ON CONFLICT ("TENANT_ID", "IDEMPOTENCY_KEY") DO NOTHING
          RETURNING "CD_MOVIMENTO"`,
-        [tenantId, cdDestino, prodDestino.CD_PRODUTO, Math.abs(qtd), (idemBase + '|IN').slice(0, 128), sgSlice]
+        [tenantId, cdDestino, prodDestino.CD_PRODUTO, Math.abs(qtd), chaveEntrada, sgSlice]
       );
+      if (!movEntrada.rows.length) {
+        await client.query('ROLLBACK');
+        const ja = await buscarDocumentoPorChaveMovimento(pool, tenantId, chaveSaida);
+        if (ja) return { ok: { ...ja, repetida: true }, status: 200 };
+        return { err: 'Esta solicitação de transferência já foi registrada.', status: 409 };
+      }
 
-      /** Documento da transferência. */
       const doc = await client.query(
         `INSERT INTO "WMS_TRANSFERENCIA_DONO" (
            "TENANT_ID", "CD_DONO_ORIGEM", "CD_DONO_DESTINO",
@@ -417,8 +484,9 @@ async function criarTransferencia(tenantId, payload, sgUser) {
           NM_DONO_DESTINO: donos.get(cdDestino),
           saldoOrigemAntes: saldoOrigem,
           saldoOrigemDepois: saldoOrigem - qtd,
-          cadastroDestinoCriado: prodDestino && !!autoCadastrar && !payload.__produtoDestinoJaExistia,
+          cadastroDestinoCriado,
         },
+        status: 201,
       };
     } catch (e) {
       try { await client.query('ROLLBACK'); } catch (_) {}
@@ -470,46 +538,57 @@ async function obterTransferencia(tenantId, cdTransferencia) {
  *   - Verifica saldo do DESTINO antes de estornar — se o destino já
  *     consumiu o estoque (saldo < qtd), retorna erro pedindo
  *     `permitirNegativar: true` (supervisor).
- *   - Idempotência: idempotency-key do estorno é prefixada com `EST|` para
- *     não conflitar com os movimentos originais.
+ *   - Idempotência: a chave do estorno é estável por documento (`EST|TRANSF|{id}`),
+ *     sem `Date.now()`. O documento é travado com FOR UPDATE dentro da transação.
  */
 async function cancelarTransferencia(tenantId, cdTransferencia, sgUser, opts) {
   opts = opts || {};
   const motivoCancel = opts.motivoCancel ? String(opts.motivoCancel).trim().slice(0, 255) : null;
   const permitirNegativar = opts.permitirNegativar === true;
-
-  const ref = await obterTransferencia(tenantId, cdTransferencia);
-  if (ref.err) return ref;
-  const doc = ref.ok;
-  if (String(doc.ST_TRANSFERENCIA).toUpperCase() !== 'EFETIVADA') {
-    return { err: 'Transferência não está EFETIVADA — estado atual: ' + doc.ST_TRANSFERENCIA + '.', status: 409 };
-  }
-
-  /** Saldo do dono destino — não pode negativar com o estorno sem confirmação. */
-  const saldoDestinoAtual = await obterSaldoSku(
-    tenantId,
-    doc.CD_DONO_DESTINO,
-    doc.CD_PRODUTO_DESTINO
-  );
-  const qtd = Number(doc.QTD);
-  if (saldoDestinoAtual < qtd && !permitirNegativar) {
-    return {
-      err:
-        'Saldo no destino é menor que a quantidade a estornar (' + saldoDestinoAtual +
-        ' < ' + qtd + '). Use "permitir negativar" se realmente quer prosseguir (sob auditoria).',
-      status: 409,
-      saldoDestino: saldoDestinoAtual,
-    };
-  }
+  const sgSlice = sgUser ? String(sgUser).slice(0, 64) : null;
+  const idemBase = 'EST|TRANSF|' + cdTransferencia;
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const ts = Date.now();
-    const idemBase = 'EST|TRANSF|' + cdTransferencia + '|' + ts;
-    const sgSlice = sgUser ? String(sgUser).slice(0, 64) : null;
+    const locked = await client.query(
+      `SELECT * FROM "WMS_TRANSFERENCIA_DONO"
+        WHERE "TENANT_ID" = $1 AND "CD_TRANSFERENCIA" = $2::bigint
+        FOR UPDATE`,
+      [tenantId, cdTransferencia]
+    );
+    if (!locked.rows.length) {
+      await client.query('ROLLBACK');
+      return { err: 'Transferência não encontrada.', status: 404 };
+    }
+    const doc = locked.rows[0];
+    if (String(doc.ST_TRANSFERENCIA).toUpperCase() !== 'EFETIVADA') {
+      await client.query('ROLLBACK');
+      return {
+        err: 'Transferência não está EFETIVADA — estado atual: ' + doc.ST_TRANSFERENCIA + '.',
+        status: 409,
+      };
+    }
 
-    /** ENTRADA na origem (estorno do saída original — qtd positiva). */
+    await travarSaldoSku(client, tenantId, doc.CD_DONO_DESTINO, doc.CD_PRODUTO_DESTINO);
+    const saldoDestinoAtual = await saldoTravaSku(
+      client,
+      tenantId,
+      doc.CD_DONO_DESTINO,
+      doc.CD_PRODUTO_DESTINO
+    );
+    const qtd = Number(doc.QTD);
+    if (saldoDestinoAtual < qtd && !permitirNegativar) {
+      await client.query('ROLLBACK');
+      return {
+        err:
+          'Saldo no destino é menor que a quantidade a estornar (' + saldoDestinoAtual +
+          ' < ' + qtd + '). Use "permitir negativar" se realmente quer prosseguir (sob auditoria).',
+        status: 409,
+        saldoDestino: saldoDestinoAtual,
+      };
+    }
+
     await client.query(
       `INSERT INTO "WMS_MOVIMENTO_ESTOQUE"
          ("TENANT_ID", "CD_DONO", "CD_PRODUTO", "QTD", "TP_MOVIMENTO", "IDEMPOTENCY_KEY", "SG_USER")
@@ -525,7 +604,6 @@ async function cancelarTransferencia(tenantId, cdTransferencia, sgUser, opts) {
       ]
     );
 
-    /** SAÍDA no destino (estorno do entrada original — qtd negativa). */
     await client.query(
       `INSERT INTO "WMS_MOVIMENTO_ESTOQUE"
          ("TENANT_ID", "CD_DONO", "CD_PRODUTO", "QTD", "TP_MOVIMENTO", "IDEMPOTENCY_KEY", "SG_USER")
@@ -541,7 +619,6 @@ async function cancelarTransferencia(tenantId, cdTransferencia, sgUser, opts) {
       ]
     );
 
-    /** Marca o documento como cancelado. */
     const motivoFinal = motivoCancel
       ? (doc.MOTIVO ? (doc.MOTIVO + ' · CANCELADO: ' + motivoCancel) : 'CANCELADO: ' + motivoCancel).slice(0, 255)
       : doc.MOTIVO;
@@ -551,10 +628,16 @@ async function cancelarTransferencia(tenantId, cdTransferencia, sgUser, opts) {
               "DH_CANCELAMENTO" = CURRENT_TIMESTAMP,
               "SG_USER_CANCEL" = $3,
               "MOTIVO" = $4
-        WHERE "TENANT_ID" = $1 AND "CD_TRANSFERENCIA" = $2::bigint
+        WHERE "TENANT_ID" = $1
+          AND "CD_TRANSFERENCIA" = $2::bigint
+          AND "ST_TRANSFERENCIA" = 'EFETIVADA'
         RETURNING *`,
       [tenantId, cdTransferencia, sgSlice, motivoFinal]
     );
+    if (!upd.rows.length) {
+      await client.query('ROLLBACK');
+      return { err: 'Transferência não está EFETIVADA — não foi possível cancelar.', status: 409 };
+    }
     await client.query('COMMIT');
 
     return {

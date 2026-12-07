@@ -74,8 +74,6 @@ router.use((req, res, next) => {
 const CACHE_TTL_COMBO = 10 * 60 * 1000;
 const cacheRoteirosCombo = () =>
   cacheMiddleware(CACHE_TTL_COMBO, (req) => `COMBO:${req.path}:${tenantIdForRequest(req)}:${JSON.stringify(req.query || {})}`);
-const cacheClassesFrotaCombo = () =>
-  cacheMiddleware(CACHE_TTL_COMBO, (req) => `COMBO:${req.path}:${tenantIdForRequest(req)}`);
 const cacheSituacoesViagemCombo = () =>
   cacheMiddleware(CACHE_TTL_COMBO, (req) => `COMBO:${req.path}:${tenantIdForRequest(req)}`);
 const cacheTiposViagemCombo = () =>
@@ -120,7 +118,7 @@ router.get('/viagens/:id', viagemController.buscarPorId);
 // Rotas de combos (com cache de 10 minutos)
 router.get('/tipos-viagem-combo', cacheTiposViagemCombo(), viagemController.listarTiposViagem);
 router.get('/situacoes-viagem-combo', cacheSituacoesViagemCombo(), viagemController.listarSituacoesViagem);
-router.get('/classes-frota-combo', cacheClassesFrotaCombo(), viagemController.listarClassesFrota);
+router.get('/classes-frota-combo', viagemController.listarClassesFrota);
 router.get('/contratadores-combo', cacheComboMiddleware(), viagemController.listarContratadores);
 router.get('/roteiros-combo', cacheRoteirosCombo(), viagemController.listarRoteiros);
 router.get('/motivos-reabertura-combo', cacheComboMiddleware(), viagemController.listarMotivosReabertura);

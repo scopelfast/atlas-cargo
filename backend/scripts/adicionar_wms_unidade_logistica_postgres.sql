@@ -1,0 +1,41 @@
+-- Etiqueta de palete: um código por confirmação de acondicionamento (movimento ALOCACAO).
+-- Idempotente. Não apaga ocupação nem saldo. Reimprimir reutiliza o mesmo CODIGO.
+-- CD_UNIDADE da ocupação continua opcional: a mesma posição pode somar quantidade
+-- e ainda assim cada confirmação da NF guarda o próprio palete.
+
+CREATE SEQUENCE IF NOT EXISTS seq_wms_unidade_codigo;
+
+CREATE TABLE IF NOT EXISTS "WMS_UNIDADE_LOGISTICA" (
+  "CD_UNIDADE" SERIAL PRIMARY KEY,
+  "TENANT_ID" VARCHAR(64) NOT NULL,
+  "CODIGO" VARCHAR(32) NOT NULL,
+  "TP_UNIDADE" VARCHAR(16) NOT NULL DEFAULT 'PALETE',
+  "CD_DONO" INTEGER NOT NULL REFERENCES "WMS_DONO_ESTOQUE" ("CD_DONO") ON DELETE RESTRICT,
+  "CD_PRODUTO" INTEGER NOT NULL REFERENCES "WMS_PRODUTO_DONO" ("CD_PRODUTO") ON DELETE RESTRICT,
+  "LOTE" VARCHAR(60),
+  "VALIDADE" DATE,
+  "QTD" NUMERIC(18, 6) NOT NULL,
+  "CD_ENDERECO" INTEGER REFERENCES "WMS_ENDERECO" ("CD_ENDERECO") ON DELETE RESTRICT,
+  "REF_CD_NFE" INTEGER,
+  "N_ITEM" INTEGER,
+  "REF_CD_MOVIMENTO" BIGINT,
+  "ST_UNIDADE" VARCHAR(20) NOT NULL DEFAULT 'ARMAZENADA',
+  "DH_MAINTENANCE" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "SG_USER" VARCHAR(64),
+  CONSTRAINT chk_wms_unid_qtd CHECK ("QTD" > 0),
+  CONSTRAINT chk_wms_unid_tp CHECK ("TP_UNIDADE" IN ('PALETE', 'CAIXA', 'VOLUME')),
+  CONSTRAINT chk_wms_unid_st CHECK ("ST_UNIDADE" IN ('ABERTA', 'ARMAZENADA', 'EM_SEPARACAO', 'EXPEDIDA', 'CANCELADA'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_wms_unid_tenant_codigo
+  ON "WMS_UNIDADE_LOGISTICA" ("TENANT_ID", "CODIGO");
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_wms_unid_tenant_movimento
+  ON "WMS_UNIDADE_LOGISTICA" ("TENANT_ID", "REF_CD_MOVIMENTO")
+  WHERE "REF_CD_MOVIMENTO" IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_wms_unid_tenant_nfe
+  ON "WMS_UNIDADE_LOGISTICA" ("TENANT_ID", "REF_CD_NFE");
+
+COMMENT ON TABLE "WMS_UNIDADE_LOGISTICA" IS
+  'Rótulo do palete. Um registro por confirmação de acondicionamento (ALOCACAO com NF). O código PLT não muda na reimpressão. Não entra no saldo oficial.';

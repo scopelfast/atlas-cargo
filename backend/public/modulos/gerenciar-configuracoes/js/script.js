@@ -1026,23 +1026,27 @@
     aviso:
       'Olá{{saudacao_nome}}!\n\n' +
       'Há uma fatura Atlas Pay em aberto (#{{id}}, {{modalidade}}) no valor de {{valor}}{{linha_vencimento}}.\n' +
+      '{{linha_ajuste}}' +
       '{{linha_viagem}}{{linha_rota}}' +
       'Qualquer dúvida, fale com a central{{linha_central}}.',
     pix:
       'Olá{{saudacao_nome}}!\n\n' +
       'Segue a chave PIX para pagamento da fatura Atlas Pay #{{id}} — {{valor}}{{linha_venc_curto}}.\n' +
+      '{{linha_ajuste}}' +
       '{{linha_viagem}}{{linha_rota}}\n' +
       '{{bloco_pix}}' +
       'Após o pagamento, envie o comprovante. Obrigado{{linha_central}}.',
     baixaPagador:
       'Olá{{saudacao_nome}}!\n\n' +
       'Confirmamos o recebimento da fatura Atlas Pay #{{id}} ({{modalidade}}) no valor de {{valor}}.\n' +
+      '{{linha_ajuste}}' +
       '{{linha_viagem}}{{linha_rota}}' +
       'Obrigado. Qualquer dúvida, fale com a central{{linha_central}}.',
     baixaTenant:
       'Olá{{saudacao_nome}}!\n\n' +
       'Atlas Pay — baixa registrada.\n' +
       'Fatura #{{id}} ({{modalidade}}) no valor de {{valor}} foi quitada pelo pagador.\n' +
+      '{{linha_ajuste}}' +
       '{{linha_viagem}}{{linha_rota}}' +
       'Controle operacional.',
   };
@@ -1514,6 +1518,9 @@
   const divPlacasNotifSwitchEl = document.getElementById('divPlacasNotificarSwitch');
   const divPlacasNotifTorreWsEl = document.getElementById('divPlacasNotificarTorreWebsocket');
   const btnSalvarSecaoDivPlacasNotif = document.getElementById('btnSalvarSecaoDivPlacasNotif');
+  const linkConfirmarCelularEl = document.getElementById('linkConfirmarCelular');
+  const linkFretePretendidoEl = document.getElementById('linkFretePretendido');
+  const btnSalvarSecaoLinkAceite = document.getElementById('btnSalvarSecaoLinkAceite');
   const msgConvConfirmacaoSelEl = document.getElementById('msgConvConfirmacaoSel');
   const msgConvConfirmacaoNaoSelEl = document.getElementById('msgConvConfirmacaoNaoSel');
   const btnSalvarMensagensConvocacao = document.getElementById('btnSalvarMensagensConvocacao');
@@ -1535,6 +1542,7 @@
     btnSalvarSecaoConfirmacaoSel,
     btnSalvarSecaoConfirmacaoNaoSel,
     btnSalvarSecaoDivPlacasNotif,
+    btnSalvarSecaoLinkAceite,
   ].filter(Boolean);
 
   const mensagensConvCache = {
@@ -1628,6 +1636,8 @@
         if (msgConvConfirmacaoNaoSelEl) msgConvConfirmacaoNaoSelEl.value = data.confirmacaoNaoSelecionadoCorpo || '';
         if (divPlacasNotifSwitchEl) divPlacasNotifSwitchEl.value = data.divergenciaPlacasNotificarSwitch === 'N' ? 'N' : 'S';
         if (divPlacasNotifTorreWsEl) divPlacasNotifTorreWsEl.value = data.divergenciaPlacasNotificarTorreWebsocket === 'N' ? 'N' : 'S';
+        if (linkConfirmarCelularEl) linkConfirmarCelularEl.value = data.linkConfirmarCelular === 'N' ? 'N' : 'S';
+        if (linkFretePretendidoEl) linkFretePretendidoEl.value = data.linkFretePretendido === 'N' ? 'N' : 'S';
         if (data.templatesSugeridos) {
           mensagensConvCache.templatesSugeridos.disparo = data.templatesSugeridos.disparo || '';
           mensagensConvCache.templatesSugeridos.confirmacaoSelecionado = data.templatesSugeridos.confirmacaoSelecionado || '';
@@ -1657,18 +1667,24 @@
         divergenciaPlacasNotificarSwitch: divPlacasNotifSwitchEl ? divPlacasNotifSwitchEl.value : 'S',
         divergenciaPlacasNotificarTorreWebsocket: divPlacasNotifTorreWsEl ? divPlacasNotifTorreWsEl.value : 'S',
       },
+      linkAceite: {
+        linkConfirmarCelular: linkConfirmarCelularEl ? linkConfirmarCelularEl.value : 'S',
+        linkFretePretendido: linkFretePretendidoEl ? linkFretePretendidoEl.value : 'S',
+      },
     };
     const msgsOk = {
       disparo: 'Disparo de convocação salvo.',
       confirmacaoSel: 'Mensagem de confirmação (motorista selecionado) salva.',
       confirmacaoNaoSel: 'Mensagem para não selecionado salva.',
       divergenciaNotif: 'Notificações de divergência de placas salvas.',
+      linkAceite: 'Opções do link de aceitação salvas.',
     };
     const btnPorChave = {
       disparo: btnSalvarSecaoDisparo,
       confirmacaoSel: btnSalvarSecaoConfirmacaoSel,
       confirmacaoNaoSel: btnSalvarSecaoConfirmacaoNaoSel,
       divergenciaNotif: btnSalvarSecaoDivPlacasNotif,
+      linkAceite: btnSalvarSecaoLinkAceite,
     };
     const body = payloads[chave];
     const btnEste = btnPorChave[chave];
@@ -1743,6 +1759,8 @@
           confirmacaoNaoSelecionadoCorpo: msgConvConfirmacaoNaoSelEl ? msgConvConfirmacaoNaoSelEl.value : '',
           divergenciaPlacasNotificarSwitch: divPlacasNotifSwitchEl ? divPlacasNotifSwitchEl.value : 'S',
           divergenciaPlacasNotificarTorreWebsocket: divPlacasNotifTorreWsEl ? divPlacasNotifTorreWsEl.value : 'S',
+          linkConfirmarCelular: linkConfirmarCelularEl ? linkConfirmarCelularEl.value : 'S',
+          linkFretePretendido: linkFretePretendidoEl ? linkFretePretendidoEl.value : 'S',
         }),
       });
       const data = await res.json();
@@ -1776,6 +1794,7 @@
   if (btnSalvarSecaoConfirmacaoSel) btnSalvarSecaoConfirmacaoSel.addEventListener('click', () => salvarMensagemConvocacaoParcial('confirmacaoSel'));
   if (btnSalvarSecaoConfirmacaoNaoSel) btnSalvarSecaoConfirmacaoNaoSel.addEventListener('click', () => salvarMensagemConvocacaoParcial('confirmacaoNaoSel'));
   if (btnSalvarSecaoDivPlacasNotif) btnSalvarSecaoDivPlacasNotif.addEventListener('click', () => salvarMensagemConvocacaoParcial('divergenciaNotif'));
+  if (btnSalvarSecaoLinkAceite) btnSalvarSecaoLinkAceite.addEventListener('click', () => salvarMensagemConvocacaoParcial('linkAceite'));
 
   if (btnCarregarSugestaoDisparo) {
     btnCarregarSugestaoDisparo.addEventListener('click', () => {

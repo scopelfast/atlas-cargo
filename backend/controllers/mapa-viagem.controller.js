@@ -4,6 +4,7 @@ const fs = require('fs').promises;
 const path = require('path');
 const { tenantIdForRequest } = require('../utils/tenant-context');
 const painelMapa = require('../services/mapa-viagem-painel.service');
+const apontarMacro = require('../services/mapa-apontar-macro.service');
 
 // Nome da tabela de rastreamento: preferir VIAGEMRASTREAMENTO (onde estão os dados);
 // VIAGEM_RASTREAMENTO costuma estar vazia.
@@ -306,14 +307,15 @@ function montarFiltrosMapaViagem(request, q, modo, tenantId) {
   if (origemPais) {
     const op = parseInt(origemPais, 10);
     if (Number.isFinite(op)) {
-      sql += ` AND [co].[CDPAIS] = @ORIGEMPAIS`;
+      // Viagem sem cidade de origem não pode sumir só porque o filtro de país veio preenchido.
+      sql += ` AND ([co].[CDPAIS] = @ORIGEMPAIS OR [co].[CDCIDADE] IS NULL)`;
       request.input('ORIGEMPAIS', op);
     }
   }
   if (destinoPais) {
     const dp = parseInt(destinoPais, 10);
     if (Number.isFinite(dp)) {
-      sql += ` AND [cd].[CDPAIS] = @DESTINOPAIS`;
+      sql += ` AND ([cd].[CDPAIS] = @DESTINOPAIS OR [cd].[CDCIDADE] IS NULL)`;
       request.input('DESTINOPAIS', dp);
     }
   }
@@ -388,6 +390,7 @@ const mapaViagemController = {
             [VM].[IDROTEIRO] AS [IDROTEIRO],
             [R].[DSROTEIRO],
             [SV].[FGSITVIAGEM] AS [FGSITVIAGEM],
+            COALESCE([SV].[DSSITUACAOVIAGEM], '') AS [DSSITUACAO],
             [VM].[CDTIPOVIAGEM] AS [CDTIPOVIAGEM],
             COALESCE([T].[DSTIPOVIAGEM], '') AS [DSTIPOVIAGEM],
             [co].[ESTADO] AS [ORIGEM_ESTADO],
@@ -466,6 +469,7 @@ const mapaViagemController = {
                 [VM].[IDROTEIRO] AS [IDROTEIRO],
                 [R].[DSROTEIRO],
                 [SV].[FGSITVIAGEM] AS [FGSITVIAGEM],
+                COALESCE([SV].[DSSITUACAOVIAGEM], '') AS [DSSITUACAO],
                 [VM].[CDTIPOVIAGEM] AS [CDTIPOVIAGEM],
                 COALESCE([T].[DSTIPOVIAGEM], '') AS [DSTIPOVIAGEM],
                 ROW_NUMBER() OVER (PARTITION BY [RV].[${idColRv}] ORDER BY ${rvDhExpr} DESC) AS [RN]
@@ -517,6 +521,7 @@ const mapaViagemController = {
             [VM].[IDROTEIRO] AS [IDROTEIRO],
             [R].[DSROTEIRO] AS [DSROTEIRO],
             [SV].[FGSITVIAGEM] AS [FGSITVIAGEM],
+            COALESCE([SV].[DSSITUACAOVIAGEM], '') AS [DSSITUACAO],
             [VM].[CDTIPOVIAGEM] AS [CDTIPOVIAGEM],
             COALESCE([T].[DSTIPOVIAGEM], '') AS [DSTIPOVIAGEM]
           FROM [dbo].[VIAGEMMESTRE] [VM]
@@ -593,7 +598,8 @@ const mapaViagemController = {
         const filtros = montarFiltrosMapaViagem(request, req.query, 'master', tidMapa);
         return `
           WITH [VMBase] AS (
-            SELECT DISTINCT [VM].[IDVIAGEM], [SV].[FGSITVIAGEM], [VM].[CDTIPOVIAGEM]
+            SELECT DISTINCT [VM].[IDVIAGEM], [SV].[FGSITVIAGEM],
+              COALESCE([SV].[DSSITUACAOVIAGEM], '') AS [DSSITUACAO], [VM].[CDTIPOVIAGEM]
             FROM [dbo].[VIAGEMMESTRE] [VM]
             LEFT JOIN [dbo].[ROTEIRO] [R] ON [VM].[IDROTEIRO] = [R].[IDROTEIRO]
               AND ([R].[TENANT_ID] = @TENANT_ID_MAPA OR [R].[TENANT_ID] = 'default')
@@ -640,10 +646,12 @@ const mapaViagemController = {
 
       const req2 = pool.request();
       const r2 = await req2.query(`${buildCteSql(req2)}
-        SELECT [B].[FGSITVIAGEM] AS [Fgsit], COUNT(*) AS [Qtd]
+        SELECT [B].[FGSITVIAGEM] AS [Fgsit],
+               COALESCE(MAX([B].[DSSITUACAO]), '') AS [Dssituacao],
+               COUNT(*) AS [Qtd]
         FROM [VMBase] [B]
         INNER JOIN [TemGps] [G] ON [B].[IDVIAGEM] = [G].[IDVIAGEM]
-        GROUP BY [B].[FGSITVIAGEM]
+        GROUP BY [B].[FGSITVIAGEM], [B].[DSSITUACAO]
         ORDER BY COUNT(*) DESC
       `);
 
@@ -691,6 +699,7 @@ const mapaViagemController = {
       const pick = (row, a, b) => (row[a] != null ? row[a] : row[b]);
       const porSituacao = (r2.recordset || []).map((row) => ({
         fgsit: pick(row, 'fgsit', 'Fgsit') != null ? String(pick(row, 'fgsit', 'Fgsit')).trim() : '',
+        dsSituacao: pick(row, 'Dssituacao', 'dssituacao') || '',
         qtd: rowNum(row, 'Qtd', 'qtd')
       }));
       const porTipo = (r3.recordset || []).map((row) => ({
@@ -799,6 +808,7 @@ const mapaViagemController = {
           [R].[DISTANCIAKM] AS [DIST_ROTEIRO],
           [R].[DSROTEIRO],
           [SV].[FGSITVIAGEM],
+          COALESCE([SV].[DSSITUACAOVIAGEM], '') AS [DSSITUACAO],
           COALESCE([T].[DSTIPOVIAGEM], '') AS [DSTIPOVIAGEM],
           [co].[NMCIDADE] AS [ORIGEM_CIDADE],
           [co].[ESTADO] AS [ORIGEM_UF],
@@ -888,6 +898,59 @@ const mapaViagemController = {
     } catch (err) {
       console.error('[Mapa painel] salvar layout:', err);
       res.status(500).json({ success: false, error: 'Erro ao salvar o layout do painel' });
+    }
+  },
+
+  apontarContexto: async (req, res) => {
+    try {
+      const pool = await poolPromise;
+      const tid = tenantIdForRequest(req);
+      const data = await apontarMacro.contexto(pool, req.params.idViagem, tid);
+      if (data && data.status) return res.status(data.status).json({ error: data.error });
+      res.json(data);
+    } catch (err) {
+      console.error('[Mapa apontar] contexto:', err);
+      res.status(500).json({ error: 'Erro ao abrir o apontamento.' });
+    }
+  },
+
+  apontarMacro: async (req, res) => {
+    try {
+      const pool = await poolPromise;
+      const tid = tenantIdForRequest(req);
+      const sg = String((req.user && (req.user.login || req.user.SGUSUARIO)) || '').trim();
+      const body = req.body || {};
+      const data = await apontarMacro.gravar(pool, {
+        idViagem: req.params.idViagem,
+        tenantId: tid,
+        cdTipo: body.cdTipoOcorrencia,
+        quando: body.quando,
+        encerrar: body.encerrar === true,
+        sgUser: sg
+      });
+      if (data && data.status) return res.status(data.status).json({ error: data.error });
+      res.json(data);
+    } catch (err) {
+      console.error('[Mapa apontar] gravar:', err);
+      res.status(500).json({ error: 'Erro ao apontar a macro.' });
+    }
+  },
+
+  apontarDesfazer: async (req, res) => {
+    try {
+      const pool = await poolPromise;
+      const tid = tenantIdForRequest(req);
+      const body = req.body || {};
+      const data = await apontarMacro.desfazerUltima(pool, {
+        idViagem: req.params.idViagem,
+        tenantId: tid,
+        idOcorrencia: body.idOcorrencia
+      });
+      if (data && data.status) return res.status(data.status).json({ error: data.error });
+      res.json(data);
+    } catch (err) {
+      console.error('[Mapa apontar] desfazer:', err);
+      res.status(500).json({ error: 'Erro ao desfazer a macro.' });
     }
   }
 };

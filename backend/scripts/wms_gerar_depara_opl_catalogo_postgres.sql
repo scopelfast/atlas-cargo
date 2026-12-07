@@ -1,4 +1,4 @@
--- WMS — Gerar De-para para Separação OPL a partir do catálogo (piloto Nutriville)
+-- WMS — Gerar De-para para Separação OPL a partir do catálogo (piloto Cliente 02)
 -- Objetivo: CODIGO_EXTERNO (código do espelho OL) → CODIGO_INTERNO (estoque mascarado)
 --
 -- Rodar no pgAdmin após catálogo OL (WMS_PRODUTO_DONO + WMS_PRODUTO_OPERACIONAL).
@@ -6,7 +6,7 @@
 --
 -- Ajuste aqui se necessário:
 --   TENANT_ID = 'default'
---   CD_DONO   = 2  (Nutriville)
+--   CD_DONO   = 2  (Cliente 02)
 
 -- ========== Prévia ==========
 SELECT 'operacional → de-para' AS origem, COUNT(*) AS candidatos

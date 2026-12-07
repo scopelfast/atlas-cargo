@@ -335,9 +335,9 @@
     const nome = (el('campNome').value || '').trim();
     const mensagemTemplate = (el('campMsg').value || '').trim();
     const expiraHoras = Number(el('campExpira').value || 48);
-    const intervaloMs = Number(el('campIntervaloMs').value || 650);
-    const maxPorExecucao = Number(el('campMaxExecucao').value || 5000);
-    const retryMax = Number(el('campRetryMax').value || 3);
+    const intervaloMs = Math.max(8000, Number(el('campIntervaloMs').value || 8000));
+    const maxPorExecucao = Math.min(100000, Math.max(1, Number(el('campMaxExecucao').value || 100000)));
+    const retryMax = Math.min(1, Math.max(0, Number(el('campRetryMax').value || 1)));
     const somenteCelularValido = el('campSomenteCelValido').checked ? 'S' : 'N';
     const viagemIds = selectedIds('viagem');
     const motoristaIds = selectedIds('motorista');
@@ -364,9 +364,9 @@
       tco('modalDispararCorpo')
     );
     if (!ok) return;
-    const intervaloMs = Number(el('campIntervaloMs').value || 650);
-    const maxPorExecucao = Number(el('campMaxExecucao').value || 5000);
-    const retryMax = Number(el('campRetryMax').value || 3);
+    const intervaloMs = Math.max(8000, Number(el('campIntervaloMs').value || 8000));
+    const maxPorExecucao = Math.min(100000, Math.max(1, Number(el('campMaxExecucao').value || 100000)));
+    const retryMax = Math.min(1, Math.max(0, Number(el('campRetryMax').value || 1)));
     const somenteCelularValido = el('campSomenteCelValido').checked ? 'S' : 'N';
     const r = await fetch(`/api/oportunidades-campanhas/${state.campanhaSelecionada}/disparar`, {
       method: 'POST',

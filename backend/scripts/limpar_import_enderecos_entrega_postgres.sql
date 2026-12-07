@@ -2,7 +2,7 @@
 -- Estrategia: INATIVAR (FGACTIVE='I'), nao deletar.
 -- Versao pre-filtrada para o caso reportado:
 --   TENANT_ID = 'default'
---   Escopo principal = pontos iniciando com "MANA DO BRASIL"
+--   Escopo principal = pontos iniciando com "CLIENTE 01 DO BRASIL"
 -- Observacao: esta versao NAO depende de horario/SGUSER.
 
 BEGIN;
@@ -10,7 +10,7 @@ BEGIN;
 WITH filtros AS (
   SELECT
     'default'::varchar AS tenant_id,
-    'MANA DO BRASIL%'::varchar AS ponto_like
+    'CLIENTE 01 DO BRASIL%'::varchar AS ponto_like
 )
 -- 1) PREVIEW: veja o que sera inativado
 SELECT

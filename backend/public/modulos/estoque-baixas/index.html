@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/modulos.css" />
+  <link rel="stylesheet" href="/css/wms-como-usar.css?v=20261203b" />
+  <link rel="stylesheet" href="/css/dark-mode.css" />
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
   <style>
     /* ========== Baixas / Perdas (espelho de Transferências entre Donos) ========== */
@@ -15,72 +17,81 @@
       font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
     }
     .wms-baixa-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 25px;
+      margin-bottom: 20px;
       padding-bottom: 15px;
       border-bottom: 2px solid var(--light-gray, #e2e8f0);
     }
+    .wms-baixa-header p { margin: 8px 0 0; color: #64748b; font-size: 14px; line-height: 1.5; max-width: 52rem; }
     .wms-baixa-header h2 {
       margin: 0;
       color: var(--ac-primary, #0d2137);
-      font-size: 24px;
+      font-size: 28px;
       font-weight: 700;
       display: flex;
       align-items: center;
       gap: 10px;
     }
-    .wms-baixa-header h2 i { color: #dc2626; }
+    .wms-baixa-header h2 i { color: currentColor; }
+    .wms-baixa-container .tabs.tabs-com-icones { display: flex; flex-wrap: wrap; margin-bottom: 25px; border-bottom: 2px solid var(--light-gray, #e2e8f0); gap: 0; }
+    .wms-baixa-container .tabs.tabs-com-icones .tab-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border: none; background: transparent; color: #94a3b8; font-weight: 600; font-size: 15px; cursor: pointer;
+      border-bottom: 2px solid transparent; margin-bottom: -2px; transition: color 0.2s, border-color 0.2s; font-family: inherit;
+    }
+    .wms-baixa-container .tabs.tabs-com-icones .tab-btn i { font-size: 1.15rem; color: inherit; }
+    .wms-baixa-container .tabs.tabs-com-icones .tab-btn:hover { color: #64748b; }
+    .wms-baixa-container .tabs.tabs-com-icones .tab-btn.active { color: var(--ac-primary, #0d2137); border-bottom-color: var(--ac-primary, #0d2137); }
 
+    .wms-baixa-container .filtros-box[hidden] { display: none !important; }
     .filtros-box {
       background: #fff;
       border-radius: 12px;
-      padding: 18px 22px;
-      margin-bottom: 18px;
-      box-shadow: 0 2px 14px rgba(15, 23, 42, 0.05);
+      padding: 25px;
+      box-shadow: var(--shadow, 0 4px 6px -1px rgba(0,0,0,0.08));
+      margin-bottom: 25px;
+      border: 1px solid var(--border, #e2e8f0);
     }
     .filtros-box h3 {
-      margin: 0 0 12px;
-      font-size: 16px;
+      margin: 0 0 20px;
+      color: var(--ac-primary, #0d2137);
+      font-size: 18px;
       font-weight: 600;
-      color: #0f172a;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
     }
     .filtros-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-bottom: 15px;
     }
+    .filtros-grid > div { display: flex; flex-direction: column; }
     .filtros-grid label {
       display: block;
-      font-size: 12px;
+      margin-bottom: 8px;
       font-weight: 600;
-      color: #475569;
-      margin-bottom: 4px;
+      color: var(--dark, #1e293b);
+      font-size: 14px;
     }
     .filtros-grid .form-control {
       width: 100%;
-      padding: 8px 10px;
-      border: 1px solid #cbd5e1;
+      padding: 12px;
+      border: 1px solid var(--border, #e2e8f0);
       border-radius: 8px;
-      font-size: 14px;
+      font-size: 16px;
       font-family: inherit;
-      background: #fff;
-      color: #0f172a;
       box-sizing: border-box;
     }
     .filtros-grid .form-control:focus {
       outline: none;
-      border-color: #0ea5e9;
+      border-color: var(--ac-accent, #0ea5e9);
       box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
     }
     .filtros-actions {
       display: flex;
       gap: 10px;
+      justify-content: flex-end;
+      margin-top: 15px;
       flex-wrap: wrap;
     }
     .filtros-actions--end { justify-content: flex-end; }
@@ -89,35 +100,26 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 10px 18px;
+      padding: 12px 22px;
       border: none;
       border-radius: 10px;
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 600;
       cursor: pointer;
       font-family: inherit;
-      transition: background 0.2s, color 0.2s, box-shadow 0.2s, transform 0.15s;
+      transition: transform 0.15s;
     }
     .btn-filtro:hover { transform: translateY(-1px); }
     .btn-filtro i { font-size: 1.1rem; }
     .btn-filtro-limpar { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
-    .btn-filtro-limpar:hover { background: #e2e8f0; color: #334155; }
-    .btn-filtro-aplicar { background: #0ea5e9; color: #fff; }
-    .btn-filtro-aplicar:hover { background: #0284c7; box-shadow: 0 4px 12px rgba(14, 165, 233, 0.35); }
-    .btn-filtro-novo { background: #16a34a; color: #fff; }
-    .btn-filtro-novo:hover { background: #15803d; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35); }
+    .btn-filtro-aplicar { background: var(--ac-accent, #0ea5e9); color: #fff; box-shadow: 0 2px 8px rgba(14, 165, 233, 0.25); }
+    .btn-filtro-novo { background: var(--success, #059669); color: #fff; box-shadow: 0 2px 8px rgba(5, 150, 105, 0.25); }
     .btn-filtro:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
-    .lista-box {
-      background: #fff;
-      border-radius: 12px;
-      padding: 18px 22px;
-      box-shadow: 0 2px 14px rgba(15, 23, 42, 0.05);
-    }
-    .lista-box .meta {
-      font-size: 13px;
-      color: #475569;
-      margin-bottom: 10px;
+    .wms-baixa-meta {
+      padding: 10px 0;
+      color: var(--gray, #64748b);
+      font-size: 14px;
     }
     table.wms-baixa-tabela {
       width: 100%;
@@ -207,10 +209,11 @@
       align-items: center;
       gap: 8px;
     }
+    .wms-baixa-container .hint,
     .modal-content .hint {
-      font-size: 12.5px;
-      color: #64748b;
-      line-height: 1.5;
+      font-size: 14px;
+      color: var(--gray, #64748b);
+      line-height: 1.45;
     }
 
     .calculando-overlay {
@@ -361,9 +364,15 @@
       border-color: #334155;
     }
     html[data-theme='dark'] .filtros-grid label,
-    html[data-theme='dark'] .lista-box .meta,
+    html[data-theme='dark'] .wms-baixa-meta,
     body[data-theme='dark'] .filtros-grid label,
-    body[data-theme='dark'] .lista-box .meta { color: #94a3b8; }
+    body[data-theme='dark'] .wms-baixa-meta { color: #94a3b8; }
+    html[data-theme='dark'] .wms-baixa-container .tabs.tabs-com-icones,
+    body[data-theme='dark'] .wms-baixa-container .tabs.tabs-com-icones { border-bottom-color: #334155; }
+    html[data-theme='dark'] .wms-baixa-container .tabs.tabs-com-icones .tab-btn,
+    body[data-theme='dark'] .wms-baixa-container .tabs.tabs-com-icones .tab-btn { color: #94a3b8; }
+    html[data-theme='dark'] .wms-baixa-container .tabs.tabs-com-icones .tab-btn.active,
+    body[data-theme='dark'] .wms-baixa-container .tabs.tabs-com-icones .tab-btn.active { color: #82a077; border-bottom-color: #82a077; }
     html[data-theme='dark'] table.wms-baixa-tabela th,
     body[data-theme='dark'] table.wms-baixa-tabela th {
       background: #0f172a;
@@ -403,6 +412,8 @@
     body[data-theme='dark'] .wms-baixa-header { border-bottom-color: #334155; }
     html[data-theme='dark'] .wms-baixa-header h2,
     body[data-theme='dark'] .wms-baixa-header h2 { color: #e2e8f0; }
+    html[data-theme='dark'] .wms-baixa-header p,
+    body[data-theme='dark'] .wms-baixa-header p { color: #94a3b8; }
     html[data-theme='dark'] .vazio-msg,
     body[data-theme='dark'] .vazio-msg { color: #94a3b8; }
     html[data-theme='dark'] .calculando-overlay .calculando-content,
@@ -424,8 +435,10 @@
     body[data-theme='dark'] .baixa-shelf-box h4 { color: #f1f5f9; }
     html[data-theme='dark'] .baixa-linhas-wrap,
     body[data-theme='dark'] .baixa-linhas-wrap { border-color: #334155; }
+    html[data-theme='dark'] .wms-baixa-container .hint,
     html[data-theme='dark'] .modal-content .hint,
     html[data-theme='dark'] .baixa-check-row,
+    body[data-theme='dark'] .wms-baixa-container .hint,
     body[data-theme='dark'] .modal-content .hint,
     body[data-theme='dark'] .baixa-check-row { color: #94a3b8; }
     html[data-theme='dark'] .modal-content h3,
@@ -448,13 +461,19 @@
   <div class="wms-baixa-container">
     <div class="wms-baixa-header">
       <h2><i class="bx bx-minus-circle"></i> Baixas / Perdas de estoque</h2>
-      <button type="button" id="btnNovaBaixa" class="btn-filtro btn-filtro-novo">
-        <i class="bx bx-plus"></i> Nova baixa
-      </button>
+      <p>Tira do saldo o que quebrou, venceu ou se perdeu, com o motivo registrado.</p>
     </div>
 
+    <div class="tabs tabs-com-icones">
+      <button type="button" class="tab-btn active" data-tab="filtros"><i class="bx bx-filter-alt"></i> Filtros</button>
+      <button type="button" class="tab-btn" data-tab="grid"><i class="bx bx-grid-alt"></i> Grid</button>
+      <button type="button" class="tab-btn" data-tab="dados"><i class="bx bx-edit"></i> Dados</button>
+      <button type="button" class="tab-btn" data-tab="comousar"><i class="bx bx-book-open"></i> Como usar</button>
+    </div>
+
+    <div class="tab-content active" id="tab-filtros">
     <div class="filtros-box">
-      <h3><i class="bx bx-filter"></i> Filtros</h3>
+      <h3><i class="bx bx-filter-alt"></i> Filtros</h3>
       <form id="formFiltros" onsubmit="return false;">
         <div class="filtros-grid">
           <div>
@@ -489,21 +508,32 @@
         <div class="filtros-actions">
           <button type="button" id="btnLimparFiltros" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Limpar</button>
           <button type="submit" id="btnFiltrarLista" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Filtrar</button>
+          <button type="button" id="btnNovaBaixa" class="btn-filtro btn-filtro-novo"><i class="bx bx-plus"></i> Novo</button>
         </div>
       </form>
     </div>
+    </div>
 
-    <div class="lista-box">
-      <div class="meta" id="listaMeta">—</div>
-      <div id="listaWrapper">
-        <div class="vazio-msg"><i class="bx bx-loader-alt bx-spin"></i> Carregando…</div>
+    <div class="tab-content" id="tab-grid">
+      <div class="filtros-box">
+        <h3><i class="bx bx-grid-alt"></i> Documentos</h3>
+        <div class="filtros-actions" style="justify-content: space-between; margin-bottom: 15px;">
+          <button type="button" id="btnVoltarGrid" class="btn-filtro btn-filtro-limpar"><i class="bx bx-arrow-back"></i> Voltar</button>
+          <button type="button" id="btnNovaBaixaGrid" class="btn-filtro btn-filtro-novo"><i class="bx bx-plus"></i> Novo</button>
+        </div>
+        <div class="wms-baixa-meta" id="listaMeta">—</div>
+        <div id="listaWrapper" style="overflow-x: auto;">
+          <div class="vazio-msg"><i class="bx bx-loader-alt bx-spin"></i> Carregando…</div>
+        </div>
       </div>
     </div>
-  </div>
 
-  <!-- Modal Nova baixa -->
-  <div id="modalNovaBaixa" class="modal" hidden role="dialog" aria-labelledby="modalNovaBaixaTitulo">
-    <div class="modal-content">
+    <div class="tab-content" id="tab-dados">
+      <div class="filtros-box" id="painelDadosVazio">
+        <h3><i class="bx bx-edit"></i> Dados</h3>
+        <p class="hint">Use <strong>Novo</strong> para lançar uma baixa, ou abra um documento na aba Grid.</p>
+      </div>
+      <div class="filtros-box" id="painelNovaBaixa" hidden>
       <h3 id="modalNovaBaixaTitulo"><i class="bx bx-minus-circle"></i> Nova baixa de estoque</h3>
       <p class="hint" style="margin: 0 0 14px;">
         Registra retirada com motivo (espelho OL). Gera <strong>documento numerado</strong> e
@@ -563,7 +593,7 @@
           </div>
         </div>
 
-        <p class="hint" style="margin: 14px 0 8px; font-weight: 600; color: #0f172a;">Linhas do documento</p>
+        <p class="hint" style="margin: 14px 0 8px; font-weight: 600;">Linhas do documento</p>
         <div class="filtros-grid" style="margin-bottom: 4px; grid-template-columns: 2fr 1fr 1fr 1fr auto; align-items: end;">
           <div>
             <label for="addCodigo">Código produto</label>
@@ -596,10 +626,51 @@
         </div>
 
         <div class="filtros-actions filtros-actions--end" style="margin-top: 14px;">
-          <button type="button" id="btnFecharNovaBaixa" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Cancelar</button>
+          <button type="button" id="btnFecharNovaBaixa" class="btn-filtro btn-filtro-limpar"><i class="bx bx-arrow-back"></i> Voltar</button>
           <button type="button" id="btnPreviewDoc" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search-alt"></i> Prévia</button>
         </div>
       </form>
+      </div>
+
+      <div class="filtros-box" id="painelDetalheBaixa" hidden>
+      <h3><i class="bx bx-file"></i> Documento <span id="detNrDoc"></span></h3>
+      <p class="hint" id="detResumo"></p>
+      <div class="baixa-linhas-wrap">
+        <table class="wms-baixa-tabela">
+          <thead>
+            <tr><th>Código</th><th>Descrição</th><th>Lote</th><th>Validade</th><th class="num">Qtd</th></tr>
+          </thead>
+          <tbody id="detLinhasBody"></tbody>
+        </table>
+      </div>
+      <div class="filtros-actions filtros-actions--end" style="margin-top: 14px;">
+        <button type="button" id="modalDetFechar" class="btn-filtro btn-filtro-limpar"><i class="bx bx-arrow-back"></i> Voltar</button>
+        <button type="button" id="modalDetImprimir" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-printer"></i> Imprimir documento</button>
+        <button type="button" id="modalDetEstornar" class="btn-filtro btn-filtro-danger" style="display:none;"><i class="bx bx-undo"></i> Estornar</button>
+      </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-comousar">
+      <div class="filtros-box wms-como-usar">
+        <h3>Para que serve</h3>
+        <p>Registra saída de estoque que não é venda de carga: vencido, avaria, perda, bonificação. Cada baixa vira um documento numerado e uma saída no ledger.</p>
+        <h3>O que o operador faz</h3>
+        <ol>
+          <li>Em Filtros, clique em <strong>Novo</strong>. Escolha o dono e o motivo.</li>
+          <li>Inclua o código e a quantidade. Lote e validade só são obrigatórios se o produto controla isso no cadastro.</li>
+          <li>Se a lista veio de Datas críticas, importe as linhas e revise uma a uma.</li>
+          <li>Abra a <strong>Prévia</strong>. Confira o saldo de cada linha. Só então <strong>Confirmar baixa</strong>.</li>
+          <li>No Grid, abra o documento para imprimir. <strong>Estornar</strong> devolve a quantidade ao dono e exige que a baixa tenha sido lançada por engano.</li>
+        </ol>
+        <h3>O que esta tela não faz</h3>
+        <ul>
+          <li>Não confirma expedição e não tira NF de carga.</li>
+          <li>Não transfere saldo para outro dono. Isso é Transferências.</li>
+          <li>Não corrige contagem de inventário. Encerrar inventário é que gera o ajuste de contagem.</li>
+          <li>Não aceite quantidade maior do que o saldo permite. A prévia é a barreira.</li>
+        </ul>
+      </div>
     </div>
   </div>
 
@@ -624,28 +695,7 @@
     </div>
   </div>
 
-  <!-- Modal Detalhe -->
-  <div id="modalDetalheBaixa" class="modal" hidden role="dialog">
-    <div class="modal-content">
-      <h3><i class="bx bx-file"></i> Documento <span id="detNrDoc"></span></h3>
-      <p class="hint" id="detResumo"></p>
-      <div class="baixa-linhas-wrap">
-        <table class="wms-baixa-tabela">
-          <thead>
-            <tr><th>Código</th><th>Descrição</th><th>Lote</th><th>Validade</th><th class="num">Qtd</th></tr>
-          </thead>
-          <tbody id="detLinhasBody"></tbody>
-        </table>
-      </div>
-      <div class="filtros-actions filtros-actions--end" style="margin-top: 14px;">
-        <button type="button" id="modalDetFechar" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Fechar</button>
-        <button type="button" id="modalDetImprimir" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-printer"></i> Imprimir documento</button>
-        <button type="button" id="modalDetEstornar" class="btn-filtro btn-filtro-danger" style="display:none;"><i class="bx bx-undo"></i> Estornar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Estornar (padrão cancelar transferência) -->
+  <!-- Modal Estornar -->
   <div id="modalEstornarBaixa" class="modal" hidden role="dialog">
     <div class="modal-content">
       <h3><i class="bx bx-undo modal-icon-danger"></i> Estornar baixa</h3>
@@ -679,6 +729,6 @@
   <div id="message" class="message" style="display:none;"></div>
 
   <script src="/js/utils.js"></script>
-  <script src="js/script.js?v=202609101100"></script>
+  <script src="js/script.js?v=20261203-baixas-abas"></script>
 </body>
 </html>

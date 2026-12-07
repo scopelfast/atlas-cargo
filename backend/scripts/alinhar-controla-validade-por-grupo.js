@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Alinha FG_CONTROLA_VALIDADE de produtos ativos Mana/Nutriville
+ * Alinha FG_CONTROLA_VALIDADE de produtos ativos Cliente 01/Cliente 02
  * conforme regra por Grupo (601–607 = S; 621/631/632/651/652 = N).
  */
 const fs = require('fs');

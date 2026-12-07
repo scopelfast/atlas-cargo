@@ -34,6 +34,94 @@
     return new Date(s);
   }
 
+  function isoHojeNoFuso(timezoneId) {
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezoneId || 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    });
+    return fmt.format(new Date());
+  }
+
+  function isoMaisDias(iso, dias) {
+    const p = String(iso || '').split('-').map(Number);
+    if (p.length < 3 || p.some((n) => !Number.isFinite(n))) return '';
+    const dt = new Date(p[0], p[1] - 1, p[2]);
+    dt.setDate(dt.getDate() + dias);
+    const z = (n) => String(n).padStart(2, '0');
+    return `${dt.getFullYear()}-${z(dt.getMonth() + 1)}-${z(dt.getDate())}`;
+  }
+
+  function isoParaDiaMesAno(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+  }
+
+  function mascaraDataDia(el) {
+    if (!el) return;
+    const raw = String(el.value || '').trim();
+    const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (iso) {
+      el.value = `${iso[3]}/${iso[2]}/${iso[1]}`;
+      return;
+    }
+    const d = raw.replace(/\D/g, '').slice(0, 8);
+    let out = '';
+    if (d.length) out = d.slice(0, 2);
+    if (d.length > 2) out += '/' + d.slice(2, 4);
+    if (d.length > 4) out += '/' + d.slice(4, 8);
+    if (el.value !== out) el.value = out;
+  }
+
+  function ligarMascaraDataFiltro(id) {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.mascaraData === '1') return;
+    el.dataset.mascaraData = '1';
+    mascaraDataDia(el);
+    el.addEventListener('input', () => mascaraDataDia(el));
+    const nativo = document.querySelector('.data-dia-nativo[data-alvo="' + id + '"]');
+    if (!nativo) return;
+    nativo.value = diaMesAnoParaIso(el.value) || '';
+    nativo.addEventListener('change', () => {
+      el.value = isoParaDiaMesAno(nativo.value);
+    });
+    const botao = nativo.closest('.btn-data-dia');
+    if (botao) {
+      botao.addEventListener('click', () => {
+        nativo.value = diaMesAnoParaIso(el.value) || '';
+        if (typeof nativo.showPicker === 'function') {
+          try { nativo.showPicker(); } catch (_) { nativo.focus(); }
+        } else {
+          nativo.focus();
+        }
+      });
+    }
+  }
+
+  function diaMesAnoParaIso(valor) {
+    const bruto = String(valor || '').trim();
+    if (!bruto) return '';
+    const iso = bruto.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const m = iso ? [null, iso[3], iso[2], iso[1]] : bruto.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return '';
+    const dia = Number(m[1]);
+    const mes = Number(m[2]);
+    const ano = Number(m[3]);
+    if (mes < 1 || mes > 12 || dia < 1 || dia > 31) return '';
+    const dt = new Date(ano, mes - 1, dia);
+    if (dt.getFullYear() !== ano || dt.getMonth() !== mes - 1 || dt.getDate() !== dia) return '';
+    const z = (n) => String(n).padStart(2, '0');
+    return `${ano}-${z(mes)}-${z(dia)}`;
+  }
+
+  function mostrarAvisoFiltro(texto) {
+    const tabelaContainer = document.getElementById('tabelaContainer');
+    if (tabelaContainer) {
+      tabelaContainer.innerHTML = `<div class="empty-state"><p>${texto}</p></div>`;
+    }
+  }
+
   function fmtDataHora(data) {
     if (data === null || data === undefined) return '-';
     const d = parseBackendDateSafe(data);
@@ -108,16 +196,16 @@
       }
     }
     
-    // Definir datas padrão (últimos 30 dias)
-    const hoje = new Date();
-    const dataFim = hoje.toISOString().split('T')[0];
-    const dataInicio = new Date(hoje.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-    
+    // Definir datas padrão (últimos 30 dias), sempre dd/mm/aaaa no fuso da instalação
+    const tzRel = (contextoRelatorio && contextoRelatorio.timezone) || 'America/Sao_Paulo';
+    const isoHoje = isoHojeNoFuso(tzRel);
+    const isoInicio = isoMaisDias(isoHoje, -30);
     const filtroDataInicio = document.getElementById('filtroDataInicio');
     const filtroDataFim = document.getElementById('filtroDataFim');
-    
-    if (filtroDataInicio) filtroDataInicio.value = dataInicio;
-    if (filtroDataFim) filtroDataFim.value = dataFim;
+    if (filtroDataInicio) filtroDataInicio.value = isoParaDiaMesAno(isoInicio);
+    if (filtroDataFim) filtroDataFim.value = isoParaDiaMesAno(isoHoje);
+    ligarMascaraDataFiltro('filtroDataInicio');
+    ligarMascaraDataFiltro('filtroDataFim');
 
     // Carregar motivos de recusa
     carregarMotivosRecusa();
@@ -132,16 +220,8 @@
   // Buscar relatório
   window.buscarRelatorio = async function() {
     try {
-      // Mostrar loading
       const tabelaContainer = document.getElementById('tabelaContainer');
       const estatisticasCards = document.getElementById('estatisticasCards');
-      
-      if (tabelaContainer) {
-        tabelaContainer.innerHTML = '<div class="loading">Carregando dados</div>';
-      }
-      if (estatisticasCards) {
-        estatisticasCards.innerHTML = '<div class="loading">Carregando estatísticas</div>';
-      }
 
       // Coletar filtros e garantir que valores vazios sejam removidos
       const filtroDataInicio = document.getElementById('filtroDataInicio');
@@ -176,8 +256,18 @@
       const motivoRecusaValue = getValue(filtroMotivoRecusa);
       const contratadorValue = getValue(filtroContratador);
 
-      if (dataInicioValue) filtros.dataInicio = dataInicioValue;
-      if (dataFimValue) filtros.dataFim = dataFimValue;
+      const dataInicioIso = diaMesAnoParaIso(dataInicioValue);
+      const dataFimIso = diaMesAnoParaIso(dataFimValue);
+      if (dataInicioValue && !dataInicioIso) {
+        mostrarAvisoFiltro('Data início: use dd/mm/aaaa.');
+        return;
+      }
+      if (dataFimValue && !dataFimIso) {
+        mostrarAvisoFiltro('Data fim: use dd/mm/aaaa.');
+        return;
+      }
+      if (dataInicioIso) filtros.dataInicio = dataInicioIso;
+      if (dataFimIso) filtros.dataFim = dataFimIso;
       if (statusValue) filtros.status = statusValue;
       if (idViagemValue && !isNaN(idViagemValue)) filtros.idViagem = idViagemValue;
       if (idConvocacaoValue && !isNaN(idConvocacaoValue)) filtros.idConvocacao = idConvocacaoValue;
@@ -188,6 +278,13 @@
       if (motivoRecusaValue && !isNaN(motivoRecusaValue)) filtros.motivoRecusa = motivoRecusaValue;
       if (contratadorValue && !isNaN(contratadorValue)) filtros.contratador = contratadorValue;
       if (filtroDivergenciaPlacasRel && filtroDivergenciaPlacasRel.checked) filtros.divergenciaPlacas = '1';
+
+      if (tabelaContainer) {
+        tabelaContainer.innerHTML = '<div class="loading">Carregando dados</div>';
+      }
+      if (estatisticasCards) {
+        estatisticasCards.innerHTML = '<div class="loading">Carregando estatísticas</div>';
+      }
 
       // Construir query string apenas com filtros válidos
       const queryString = new URLSearchParams(filtros).toString();
@@ -829,8 +926,11 @@
             if (fgPlacasRel === 'D') trExtraClass = ' relatorio-row-divergencia-placas';
             else if (statusConv === 'PENDENTE' && viagemConf) trExtraClass = ' relatorio-row-pendente-viagem-ja-confirmada';
 
+            const semConvocacao = statusConv === 'SEM_CONVOCACAO';
             let statusDisplay = item.STATUS || 'PENDENTE';
-            if (statusConv === 'ACEITA_DESCARTADA') {
+            if (semConvocacao) {
+              statusDisplay = 'Sem convocação';
+            } else if (statusConv === 'ACEITA_DESCARTADA') {
               statusDisplay = 'ACEITA (Não Selecionada)';
             } else if (statusConv === 'RECUSADA' && item.MOTIVO_RECUSA) {
               statusDisplay = `RECUSADA - ${item.MOTIVO_RECUSA}`;
@@ -864,6 +964,9 @@
             } else if (statusConv === 'ACEITA') {
               iconStatusConv =
                 '<i class="bx bx-check-circle" aria-hidden="true" style="color:#28a745;font-size:1.3rem;flex-shrink:0;" title="ACEITA"></i>';
+            } else if (semConvocacao) {
+              iconStatusConv =
+                '<i class="bx bx-time-five" aria-hidden="true" style="color:#b7791f;font-size:1.3rem;flex-shrink:0;" title="Viagem ativa sem convocação"></i>';
             } else if (statusConv === 'PENDENTE') {
               iconStatusConv =
                 '<i class="bx bx-time-five" aria-hidden="true" style="color:#b7791f;font-size:1.3rem;flex-shrink:0;" title="PENDENTE"></i>';
@@ -900,7 +1003,7 @@
             
             return `
             <tr class="${rowClass}${trExtraClass}" style="border-bottom: 1px solid var(--border, #eee);">
-              <td style="padding: 10px 8px; vertical-align: top;">${item.IDCONVOCACAO}</td>
+              <td style="padding: 10px 8px; vertical-align: top;">${semConvocacao ? '—' : item.IDCONVOCACAO}</td>
               <td style="padding: 10px 8px; vertical-align: top;">
                 <button onclick="abrirViagem(${item.IDVIAGEM})" 
                         class="btn-link" 
@@ -915,11 +1018,19 @@
                 <small class="text-muted">→ ${item.DESTINO_CIDADE || '-'}/${item.DESTINO_ESTADO || '-'}</small>
               </td>
               <td class="rel-td-motorista" style="padding: 10px 8px; vertical-align: top;">
-                ${item.NOME_MOTORISTA || 'N/A'}<br>
+                ${semConvocacao ? 'Sem convocação' : (item.NOME_MOTORISTA || 'N/A')}<br>
                 <small class="text-muted rel-motorista-tel-line" style="font-size: 11px;" title="Contato — use o botão WhatsApp em Ações para abrir o chat">${item.NRCELULAR ? formatarCelular(item.NRCELULAR) : '—'}</small>
               </td>
               <td style="padding: 10px 8px; font-size: 12px; vertical-align: top;">
-                ${item.DHACESSO 
+                ${semConvocacao
+                  ? `<div class="cell-acesso cell-pending" style="display: flex; align-items: center; gap: 6px;">
+                       <i class="bx bx-time-five" style="font-size: 1.25rem;"></i>
+                       <div>
+                         <div class="text-pending" style="font-weight: 600; font-size: 12px;">Sem convocação</div>
+                         <small class="text-muted" style="font-size: 10px;">Previsto ${formatarData(item.DTPREVINICIO ?? item.dtprevinicio)}</small>
+                       </div>
+                     </div>`
+                  : item.DHACESSO 
                   ? `<div class="cell-acesso cell-ok" style="display: flex; align-items: center; gap: 6px;">
                        <i class="bx bx-check-circle" style="font-size: 1.25rem;"></i>
                        <div>
@@ -1028,6 +1139,13 @@
 
   // Criar botões da coluna Ações (Link, WhatsApp, Mapa) – ícones Boxicons padronizados
   function criarBotoesAcoes(item) {
+    if (item.STATUS === 'SEM_CONVOCACAO') {
+      const previsto = formatarData(item.DTPREVINICIO ?? item.dtprevinicio);
+      return `<div class="relatorio-acoes-cell">
+        <button type="button" onclick="abrirViagem(${item.IDVIAGEM})" class="btn btn-acao" style="box-sizing:border-box;padding:0 8px;height:34px;font-size:12px;color:#fff;border:none;border-radius:6px;cursor:pointer;background:#667eea;" title="Abrir a viagem">Abrir</button>
+        <div class="relatorio-acoes-dhconv" title="Início previsto da viagem">Previsto ${previsto}</div>
+      </div>`;
+    }
     const baseUrl = window.__BASE_URL__ || window.location.origin;
     const linkConvocacao = baseUrl.replace(/\/$/, '') + '/convocacao/' + (item.IDCONVOCACAO || item.idconvocacao);
     const btnStyle =

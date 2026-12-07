@@ -274,7 +274,7 @@ Use quando o operador encontra em campo um SKU que **não estava na lista** (cí
 - **Anti-duplicidade**: se já existe linha com mesmo SKU + lote + validade, o sistema bloqueia e te aponta o número da linha existente. Edite no lugar (Contada/Lote/Validade são editáveis na tabela) ou use **Dividir** se precisa de outra combinação.
 - O ajuste no encerramento trata essa linha como qualquer outra: contado vs. saldo do sistema (que para esse SKU "não listado" pode ser 0 ou ter valor — o sistema busca a posição atual do dono).
 
-> **Quando NÃO usar:** se você está movendo estoque entre donos (ex.: TALHARIM da Nutriville para a Mana), o caminho correto é **Transferência entre donos** (próxima seção). Adicionar SKU manualmente no inventário do destino dá um "ajuste positivo", mas não baixa o estoque na origem.
+> **Quando NÃO usar:** se você está movendo estoque entre donos (ex.: TALHARIM da Cliente 02 para a Cliente 01), o caminho correto é **Transferência entre donos** (próxima seção). Adicionar SKU manualmente no inventário do destino dá um "ajuste positivo", mas não baixa o estoque na origem.
 
 ### Excluir uma linha do inventário
 
@@ -437,8 +437,8 @@ Use quando o produto foi recebido no **dono errado**, ou quando você precisa **
 
 1. Abra o módulo **Estoque → Inventário**. Na lista, clique no botão grande **Transferência entre donos** (no topo, antes do "Novo inventário").
 2. No modal, preencha:
-   - **Dono de origem**: quem vai perder saldo (ex.: Mana).
-   - **Dono de destino**: quem vai ganhar (ex.: Nutriville).
+   - **Dono de origem**: quem vai perder saldo (ex.: Cliente 01).
+   - **Dono de destino**: quem vai ganhar (ex.: Cliente 02).
    - **Código do produto**: comece a digitar o código ou parte do nome. O sistema lista até 25 produtos do **dono de origem** para você escolher.
    - **Lote / Validade**: informativos (ficam registrados no documento, mas o ledger MVP soma no nível do SKU).
    - **Quantidade**: quanto vai mover.

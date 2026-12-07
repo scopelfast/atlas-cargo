@@ -1641,13 +1641,15 @@
               </details>
 
               <details class="fin-wa-vars-group" open>
-                <summary><i class="bx bx-receipt"></i> Fatura Atlas Pay <span class="fin-wa-vars-group-count">4</span></summary>
+                <summary><i class="bx bx-receipt"></i> Fatura Atlas Pay <span class="fin-wa-vars-group-count">6</span></summary>
                 <div class="fin-wa-vars-table-wrap">
                   <table class="fin-wa-vars-table">
                     <thead><tr><th style="width:34%">Variável</th><th>O que é</th></tr></thead>
                     <tbody>
                       <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{id}}">{{id}}</button></td><td>Número da <strong>fatura</strong> Atlas Pay (ex.: 175)</td></tr>
-                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{valor}}">{{valor}}</button></td><td>Valor da fatura em R$ (ex.: R$&nbsp;164,34)</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{valor}}">{{valor}}</button></td><td>Valor que vai no texto: a fatura, ou o liquidado quando houve desconto ou acréscimo</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{valor_fatura}}">{{valor_fatura}}</button></td><td>Valor original da fatura, sem desconto nem acréscimo</td></tr>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{valor_liquidado}}">{{valor_liquidado}}</button></td><td>Valor quitado (fatura + acréscimo ou fatura − desconto)</td></tr>
                       <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{vencimento}}">{{vencimento}}</button></td><td>Data de vencimento da fatura (dd/mm/aaaa, fuso SP)</td></tr>
                       <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{modalidade}}">{{modalidade}}</button></td><td>“conexão” (motorista→agenciador) ou “uso da plataforma” (agenciador→Atlas)</td></tr>
                     </tbody>
@@ -1709,11 +1711,12 @@
               </details>
 
               <details class="fin-wa-vars-group">
-                <summary><i class="bx bx-text"></i> Linhas prontas (já vêm com texto ou vazias) <span class="fin-wa-vars-group-count">6</span></summary>
+                <summary><i class="bx bx-text"></i> Linhas prontas (já vêm com texto ou vazias) <span class="fin-wa-vars-group-count">7</span></summary>
                 <div class="fin-wa-vars-table-wrap">
                   <table class="fin-wa-vars-table">
                     <thead><tr><th style="width:34%">Variável</th><th>O que é</th></tr></thead>
                     <tbody>
+                      <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{linha_ajuste}}">{{linha_ajuste}}</button></td><td>Linha “Fatura R$ … · desconto/acréscimo R$ … · liquidado R$ …” — ou vazia se a baixa foi no valor da fatura</td></tr>
                       <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{linha_vencimento}}">{{linha_vencimento}}</button></td><td>Trecho pronto “, vencimento dd/mm/aaaa” — ou vazio se não houver vencimento</td></tr>
                       <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{linha_venc_curto}}">{{linha_venc_curto}}</button></td><td>Trecho pronto “ (venc. dd/mm/aaaa)” — ou vazio</td></tr>
                       <tr><td><button type="button" class="fin-wa-var-chip" data-var="{{linha_viagem}}">{{linha_viagem}}</button></td><td>Linha pronta “Viagem: 123” + quebra — ou vazio se não houver viagem</td></tr>
@@ -1745,7 +1748,7 @@
             <textarea id="finWaTplBaixaPagador" class="form-control" rows="7" spellcheck="true">Olá{{saudacao_nome}}!
 
 Confirmamos o recebimento da fatura Atlas Pay #{{id}} ({{modalidade}}) no valor de {{valor}}.
-{{linha_viagem}}{{linha_rota}}Obrigado. Qualquer dúvida, fale com a central{{linha_central}}.</textarea>
+{{linha_ajuste}}{{linha_viagem}}{{linha_rota}}Obrigado. Qualquer dúvida, fale com a central{{linha_central}}.</textarea>
             <div class="filtros-actions" style="justify-content:flex-start;margin-top:8px">
               <button type="button" id="btnFinWaTplBaixaPagadorPadrao" class="btn-filtro btn-filtro-limpar"><i class="bx bx-copy"></i> Restaurar modelo padrão</button>
             </div>
@@ -1756,7 +1759,7 @@ Confirmamos o recebimento da fatura Atlas Pay #{{id}} ({{modalidade}}) no valor 
 
 Atlas Pay — baixa registrada.
 Fatura #{{id}} ({{modalidade}}) no valor de {{valor}} foi quitada pelo pagador.
-{{linha_viagem}}{{linha_rota}}Controle operacional.</textarea>
+{{linha_ajuste}}{{linha_viagem}}{{linha_rota}}Controle operacional.</textarea>
             <div class="filtros-actions" style="justify-content:flex-start;margin-top:8px">
               <button type="button" id="btnFinWaTplBaixaTenantPadrao" class="btn-filtro btn-filtro-limpar"><i class="bx bx-copy"></i> Restaurar modelo padrão</button>
             </div>
@@ -1857,6 +1860,32 @@ Fatura #{{id}} ({{modalidade}}) no valor de {{valor}} foi quitada pelo pagador.
         <div class="config-card-body">
           <p class="card-desc">À esquerda você edita o modelo (ou deixa vazio para o padrão interno). À direita, pré-visualização com dados de exemplo. Em cada bloco: &quot;Carregar modelo sugerido&quot; preenche o campo; &quot;Salvar só esta&quot; grava só aquela mensagem no banco. No rodapé, &quot;Salvar todas&quot; grava os três campos de uma vez.</p>
           <p class="hint" id="msgConvLinkAppExemplo" style="margin-top: -8px; margin-bottom: 20px;"></p>
+
+          <section class="msg-conv-secao" aria-labelledby="msgConvTituloLinkAceite">
+            <h4 class="msg-conv-secao-titulo" id="msgConvTituloLinkAceite">Link de aceitação</h4>
+            <p class="hint" style="margin-top:0;">Vale para o link público que o motorista abre. Localização e placas continuam como estão. Quem não salvar fica com os dois ligados.</p>
+            <div class="form-grid form-grid-2" style="max-width:720px;">
+              <div class="form-group">
+                <label for="linkConfirmarCelular">Confirmar celular no link</label>
+                <select id="linkConfirmarCelular" class="form-control">
+                  <option value="S">Sim</option>
+                  <option value="N">Não</option>
+                </select>
+                <div class="hint">Se Não, o motorista aceita sem digitar o celular cadastrado.</div>
+              </div>
+              <div class="form-group">
+                <label for="linkFretePretendido">Valor de frete pretendido</label>
+                <select id="linkFretePretendido" class="form-control">
+                  <option value="S">Sim</option>
+                  <option value="N">Não</option>
+                </select>
+                <div class="hint">Se Não, o campo some do link. O frete da viagem continua visível.</div>
+              </div>
+            </div>
+            <div class="msg-conv-acoes-linha">
+              <button type="button" class="btn-filtro btn-filtro-aplicar config-btn-compact" id="btnSalvarSecaoLinkAceite"><i class="bx bx-save"></i> Salvar só esta</button>
+            </div>
+          </section>
 
           <section class="msg-conv-secao" aria-labelledby="msgConvTituloDisparo">
             <h4 class="msg-conv-secao-titulo" id="msgConvTituloDisparo">Disparo de convocação (lista / fila Switch)</h4>
@@ -2285,6 +2314,6 @@ Fatura #{{id}} ({{modalidade}}) no valor de {{valor}} foi quitada pelo pagador.
 
   <script src="/js/utils.js"></script>
   <script src="/js/grid-editor.js"></script>
-  <script src="js/script.js?v=20261130finConexaoVenc"></script>
+  <script src="js/script.js?v=20261206-ajuste"></script>
 </body>
 </html>

@@ -9,6 +9,8 @@ const { getDefaultTenantId } = require('../middleware/tenant.middleware');
 const CHAVE_DISPARO = 'msg_conv_disparo_corpo';
 const CHAVE_CONF_SELECIONADO = 'msg_conv_confirmacao_selecionado_corpo';
 const CHAVE_CONF_NAO_SELECIONADO = 'msg_conv_confirmacao_nao_selecionado_corpo';
+const CHAVE_LINK_CONFIRMAR_CELULAR = 'conv_link_confirmar_celular';
+const CHAVE_LINK_FRETE_PRETENDIDO = 'conv_link_frete_pretendido';
 
 /**
  * @param {string} template
@@ -42,6 +44,83 @@ async function carregarTemplatesConvocacao(pool, tenantId) {
     if (k && map[k] !== undefined) map[k] = v != null ? String(v) : '';
   });
   return map;
+}
+
+function flagSim(valor, padraoSim) {
+  if (valor == null || String(valor).trim() === '') return !!padraoSim;
+  const u = String(valor).trim().toUpperCase();
+  if (u === 'N' || u === 'NAO' || u === 'NÃO' || u === '0' || u === 'FALSE' || u === 'NO') return false;
+  return true;
+}
+
+/** O que o link público de aceite mostra. Ausente no banco = ligado (comportamento atual). */
+async function lerOpcoesLinkAceite(pool, tenantId) {
+  const tid =
+    tenantId != null && String(tenantId).trim() !== '' ? String(tenantId).trim() : getDefaultTenantId();
+  const out = { confirmarCelular: true, fretePretendido: true };
+  try {
+    const r = await pool.request().input('tenantId', sql.NVarChar(64), tid).query(`
+      SELECT "CHAVE", "VALOR" FROM "CONFIGURACAO"
+      WHERE "TENANT_ID" = @tenantId
+        AND "CHAVE" IN ('${CHAVE_LINK_CONFIRMAR_CELULAR}', '${CHAVE_LINK_FRETE_PRETENDIDO}')
+    `);
+    (r.recordset || []).forEach((row) => {
+      const k = row.CHAVE || row.chave;
+      const v = row.VALOR != null ? row.VALOR : row.valor;
+      if (k === CHAVE_LINK_CONFIRMAR_CELULAR) out.confirmarCelular = flagSim(v, true);
+      if (k === CHAVE_LINK_FRETE_PRETENDIDO) out.fretePretendido = flagSim(v, true);
+    });
+  } catch (_) {
+    /* mantém os dois ligados */
+  }
+  return out;
+}
+
+/**
+ * Horário da viagem no fuso da instalação.
+ * Date ou ISO com Z (o que o banco devolve) vira o relógio local — o mesmo da tela de viagem.
+ * Texto sem fuso ("2026-06-15 08:00") permanece como foi escrito.
+ */
+function formatarDataHoraNegocio(dataHora, timezone, locale) {
+  if (dataHora == null || dataHora === '') return 'Não informado';
+  const tz = timezone && String(timezone).trim() ? String(timezone).trim() : 'America/Sao_Paulo';
+  const loc = locale && String(locale).trim() ? String(locale).trim() : 'pt-BR';
+  try {
+    if (typeof dataHora === 'string') {
+      const s = dataHora.trim();
+      const temFuso = /Z$/i.test(s) || /[+-]\d{2}:?\d{2}$/.test(s);
+      if (!temFuso) {
+        const m = s.replace('T', ' ').match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+        if (m) return `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}`;
+      }
+    }
+    const d = dataHora instanceof Date ? dataHora : new Date(dataHora);
+    if (Number.isNaN(d.getTime())) return 'Data inválida';
+    const parts = new Intl.DateTimeFormat(loc, {
+      timeZone: tz,
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      hour12: false,
+    }).formatToParts(d);
+    const pick = (type) => {
+      const p = parts.find((x) => x.type === type);
+      return p ? p.value : '';
+    };
+    let hora = pick('hour');
+    if (hora === '24') hora = '00';
+    const dia = pick('day');
+    const mes = pick('month');
+    const ano = pick('year');
+    const min = pick('minute');
+    if (!dia || !mes || !ano || hora === '' || !min) return 'Data inválida';
+    return `${dia}/${mes}/${ano} ${hora}:${min}`;
+  } catch (e) {
+    return 'Data inválida';
+  }
 }
 
 function usarTemplateOuPadrao(rawTemplate, vars, montarPadrao) {
@@ -262,20 +341,7 @@ function obterContextoExemploDisparo() {
     { pais: 'BR', estado: 'PR', cidade: 'Guaratuba' },
     { pais: 'PY', estado: 'Central', cidade: 'Caacupé' },
   ];
-  const formatarDataHora = (dataHora) => {
-    if (!dataHora) return 'Não informado';
-    try {
-      const s = String(dataHora).replace('Z', '').replace('T', ' ');
-      const m = s.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
-      if (m) return `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}`;
-      const d = new Date(dataHora);
-      if (isNaN(d.getTime())) return 'Data inválida';
-      const pad = (n) => String(n).padStart(2, '0');
-      return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-    } catch (e) {
-      return 'Data inválida';
-    }
-  };
+  const formatarDataHora = (dataHora) => formatarDataHoraNegocio(dataHora, 'America/Sao_Paulo', 'pt-BR');
   const valorFreteFmt = Number(v.VLFRETE || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const pesoNum = parseFloat(v.PESO || 0);
   const pesoEmTon = pesoNum >= 1000 ? pesoNum / 1000 : pesoNum;
@@ -398,6 +464,10 @@ module.exports = {
   CHAVE_DISPARO,
   CHAVE_CONF_SELECIONADO,
   CHAVE_CONF_NAO_SELECIONADO,
+  CHAVE_LINK_CONFIRMAR_CELULAR,
+  CHAVE_LINK_FRETE_PRETENDIDO,
+  formatarDataHoraNegocio,
+  lerOpcoesLinkAceite,
   carregarTemplatesConvocacao,
   resolverCorpoDisparo,
   resolverCorpoConfirmacaoSelecionado,

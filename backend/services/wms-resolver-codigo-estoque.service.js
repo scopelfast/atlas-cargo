@@ -162,19 +162,10 @@ function mapEstoqueDiretoRow(row, codigoTrim) {
  *   origem: 'ESTOQUE_DIRETO'|'OPERACIONAL'|'DEPARA_EXTERNO'
  * }>}
  */
-async function resolverProdutoEstoque(db, tenantId, cdDono, codigoRaw, opts = {}) {
-  const codigoTrim = codigoRaw != null ? String(codigoRaw).trim() : '';
-  if (!codigoTrim || !Number.isFinite(cdDono)) return null;
-
-  const codigoMascarado = await resolveCodigoProdutoDono(db, tenantId, cdDono, codigoTrim);
-  if (!codigoMascarado) return null;
-
-  const chave = codigoProdutoMatchKey(codigoTrim);
-  const chaveMask = codigoProdutoMatchKey(codigoMascarado);
-
-  /** Estoque direto ANTES do operacional: se o operador digitou o código de
-   *  produto dono (ex. 6.03.05.128.20), não pode cair na conversão de família OL
-   *  que reescreve CX .20 → irmão .00 (recebimento/etiquetas). */
+async function buscarEstoqueDiretoPorCodigo(db, tenantId, cdDono, codigoComparar, chave) {
+  const codigo = codigoComparar != null ? String(codigoComparar).trim() : '';
+  const chaveBusca = chave || codigoProdutoMatchKey(codigo);
+  if (!codigo || !chaveBusca) return null;
   const rEst = await db.query(
     `SELECT p."CD_PRODUTO", p."CODIGO", p."UNIDADE", p."NOME" AS "NM_PRODUTO",
             COALESCE(p."FG_CONTROLA_LOTE", 'N') AS "FG_CONTROLA_LOTE",
@@ -187,10 +178,40 @@ async function resolverProdutoEstoque(db, tenantId, cdDono, codigoRaw, opts = {}
           OR LOWER(regexp_replace(TRIM(p."CODIGO"), '[^0-9A-Za-z]', '', 'g')) = $4
         )
       LIMIT 1`,
-    [tenantId, cdDono, codigoMascarado, chaveMask || chave]
+    [tenantId, cdDono, codigo, chaveBusca]
   );
-  if (rEst.rows[0]) {
-    return mapEstoqueDiretoRow(rEst.rows[0], codigoTrim);
+  return rEst.rows[0] || null;
+}
+
+async function resolverProdutoEstoque(db, tenantId, cdDono, codigoRaw, opts = {}) {
+  const codigoTrim = codigoRaw != null ? String(codigoRaw).trim() : '';
+  if (!codigoTrim || !Number.isFinite(cdDono)) return null;
+
+  const chave = codigoProdutoMatchKey(codigoTrim);
+
+  /** Código informado tem prioridade sobre a máscara. Senão um SKU com letras
+   *  (ATLAS-TESTE-002) perde para o fragmento numérico (00.2.) quando os dois
+   *  existem no mesmo dono. */
+  const rowExato = await buscarEstoqueDiretoPorCodigo(db, tenantId, cdDono, codigoTrim, chave);
+  if (rowExato) return mapEstoqueDiretoRow(rowExato, codigoTrim);
+
+  const codigoMascarado = await resolveCodigoProdutoDono(db, tenantId, cdDono, codigoTrim);
+  if (!codigoMascarado) return null;
+
+  const chaveMask = codigoProdutoMatchKey(codigoMascarado);
+
+  /** Estoque direto ANTES do operacional: se o operador digitou o código de
+   *  produto dono (ex. 6.03.05.128.20), não pode cair na conversão de família OL
+   *  que reescreve CX .20 → irmão .00 (recebimento/etiquetas). */
+  if (codigoMascarado !== codigoTrim || (chaveMask && chaveMask !== chave)) {
+    const rowMask = await buscarEstoqueDiretoPorCodigo(
+      db,
+      tenantId,
+      cdDono,
+      codigoMascarado,
+      chaveMask || chave
+    );
+    if (rowMask) return mapEstoqueDiretoRow(rowMask, codigoTrim);
   }
 
   try {

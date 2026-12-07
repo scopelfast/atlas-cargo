@@ -202,7 +202,11 @@
     }
     if (window.i18nReady) window.i18nReady.then(applyI18n);
 
-    const motorista = getMotorista();
+    const motorista = getMotorista() || {};
+    if (typeof getMotoristaIdDoToken === 'function') {
+      const idTok = getMotoristaIdDoToken();
+      if (idTok != null && idTok !== '') motorista.id = idTok;
+    }
 
     window.voltar = function() {
       window.location.href = 'dashboard.html';

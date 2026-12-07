@@ -3,7 +3,7 @@
  * Reprocessa saídas batata 051: de-para certo + estorno .40 + sync no .AA
  *
  * Contexto: NFs 29543…29577 (cProd 60306051AA) baixaram em 6.03.06.051.40
- * por de-para errado; inv. 245 zerou o .40. ERP Mana já está no .AA (3025).
+ * por de-para errado; inv. 245 zerou o .40. ERP Cliente 01 já está no .AA (3025).
  */
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const { pool } = require('../config/db');

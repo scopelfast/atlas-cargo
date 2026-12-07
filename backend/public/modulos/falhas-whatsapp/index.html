@@ -1,0 +1,46 @@
+<link rel="stylesheet" href="/css/modulos.css">
+<link rel="stylesheet" href="/css/dark-mode.css">
+<style>
+  .wa-falhas { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; color: #0f172a; }
+  .wa-falhas-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .wa-falhas-header h2 { margin: 0; font-size: 26px; display: flex; align-items: center; gap: 10px; }
+  .wa-falhas-ajuda { margin: 0 0 16px; color: #64748b; }
+  .wa-falhas-vazio, .wa-falhas-erro {
+    padding: 28px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; color: #475569;
+  }
+  .wa-falhas-erro { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .wa-falha-card {
+    background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #dc2626;
+    border-radius: 10px; padding: 14px 16px; margin-bottom: 12px;
+  }
+  .wa-falha-card h3 { margin: 0 0 4px; font-size: 16px; }
+  .wa-falha-meta { color: #64748b; font-size: 13px; margin-bottom: 6px; }
+  .wa-falha-texto { margin: 0 0 12px; }
+  .wa-falha-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+  .wa-falha-acoes .btn-filtro { border: none; cursor: pointer; }
+  html[data-theme="dark"] .wa-falhas { color: #e2e8f0; }
+  html[data-theme="dark"] .wa-falhas-ajuda,
+  html[data-theme="dark"] .wa-falha-meta { color: #94a3b8; }
+  html[data-theme="dark"] .wa-falhas-vazio { background: #1e293b; border-color: #334155; color: #cbd5e1; }
+  html[data-theme="dark"] .wa-falha-card { background: #0f172a; border-color: #334155; color: #e2e8f0; }
+</style>
+
+<div class="wa-falhas">
+  <div class="wa-falhas-header">
+    <h2><i class="bx bxl-whatsapp"></i> Falhas de envio</h2>
+    <button type="button" id="btnAtualizarFalhasWa" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-refresh"></i> Atualizar</button>
+  </div>
+  <p class="wa-falhas-ajuda">Cada linha é um WhatsApp que falhou e ainda está em aberto. Reenviar manda de novo. Dispensar tira o alerta sem mandar.</p>
+  <div id="waFalhasLista"></div>
+</div>
+
+<div id="waFalhasOverlay" class="calculando-overlay" style="display:none">
+  <div class="calculando-content">
+    <div class="calculando-spinner"></div>
+    <h3>Carregando</h3>
+    <p>Buscando falhas de envio</p>
+    <p class="calculando-detalhe"></p>
+  </div>
+</div>
+
+<script src="/modulos/falhas-whatsapp/js/script.js?v=20261206-falhas-wa2"></script>

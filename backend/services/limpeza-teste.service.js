@@ -25,18 +25,28 @@ const GRUPOS = {
       passoTenant('comprovantes', 'Comprovantes de entrega', 'DELIVERY_PROOFS'),
       passoTenant('feedback', 'Feedback', 'FEEDBACK'),
       passoTenant('reabertura', 'Histórico de reabertura', 'HISTORICOREABERTURA'),
-      passoTenant('webhook', 'Logs de webhook', 'LOGSWEBHOOKMETA'),
-      passoTenant('whatsapp', 'Logs de WhatsApp', 'LOG_ENVIO_WHATSAPP'),
+      passoPorPai('webhook', 'Logs de webhook', 'LOGSWEBHOOKMETA', 'CONVOCACAO', 'IDCONVOCACAO', 'IDCONVOCACAO'),
+      passoPorPai('whatsapp', 'Logs de WhatsApp', 'LOG_ENVIO_WHATSAPP', 'CONVOCACAO', 'IDCONVOCACAO', 'IDCONVOCACAO'),
       passoTenant('chat', 'Chat da viagem', 'VIAGEMCHAT'),
       passoTenant('comprovante-viagem', 'Comprovante da viagem', 'VIAGEMCOMPROVANTE'),
       passoTenant('eventos', 'Eventos da viagem', 'VIAGEMEVENTO'),
       passoTenant('ocorrencias', 'Ocorrências da viagem', 'VIAGEMOCORRENCIA'),
       passoTenant('rastreamento', 'Rastreamento', 'VIAGEMRASTREAMENTO'),
       passoTenant('rastreamento-visao', 'Rastreamento (visão)', 'VIAGEM_RASTREAMENTO'),
-      passoTenant('motorista-viagem', 'Motorista da viagem', 'VIAGEMMOTORISTA'),
-      passoTenant('veiculo-viagem', 'Veículo da viagem', 'VIAGEMVEICULO'),
-      passoTenant('convocacoes', 'Convocações', 'CONVOCACAO', ['feedback', 'reabertura', 'webhook', 'whatsapp', 'campanha-convocacao']),
+      passoPorPai('motorista-viagem', 'Motorista da viagem', 'VIAGEMMOTORISTA', 'VIAGEMMESTRE', 'IDVIAGEM', 'IDVIAGEM'),
+      passoPorPai('veiculo-viagem', 'Veículo da viagem', 'VIAGEMVEICULO', 'VIAGEMMESTRE', 'IDVIAGEM', 'IDVIAGEM'),
+      passoTenant('rastreamento-invalidos', 'Rastreamento inválido', 'VIAGEMRASTREAMENTO_INVALIDOS'),
+      passoTenant('derivacao', 'Auditoria de viagem filha', 'VIAGEM_DERIVACAO_AUDITORIA'),
+      passoTenant('motorista-rastreamento', 'Rastreamento do motorista', 'MOTORISTARASTREAMENTO'),
+      passoTenant('reputacao', 'Reputação do motorista', 'DRIVER_REPUTATION'),
+      passoTenant('ranking', 'Ranking', 'RANKING_DATA'),
+      passoTenant('logs-acao', 'Logs de ação', 'USUARIOLOGACAO'),
+      passoTenant('logs-acesso', 'Logs de acesso', 'USUARIOLOGACESSO'),
+      passo('apoio-whatsapp', 'Logs de apoio WhatsApp',
+        `DELETE FROM "APOIO_WHATSAPP_LOG" WHERE "TENANT_ORIGEM" = $1`,
+        `SELECT COUNT(*)::int AS n FROM "APOIO_WHATSAPP_LOG" WHERE "TENANT_ORIGEM" = $1`),
       passoTenant('campanha-convocacao', 'Campanha — convocação', 'OPORT_CAMPANHA_CONVOCACAO'),
+      passoTenant('convocacoes', 'Convocações', 'CONVOCACAO', ['feedback', 'reabertura', 'webhook', 'whatsapp', 'campanha-convocacao', 'derivacao']),
       passoTenant('campanha-evento', 'Campanha — evento', 'OPORT_CAMPANHA_EVENTO'),
       passoTenant('campanha-viagem', 'Campanha — viagem', 'OPORT_CAMPANHA_VIAGEM'),
       passoTenant('campanha-destino', 'Campanha — destino', 'OPORT_CAMPANHA_DEST'),
@@ -44,10 +54,10 @@ const GRUPOS = {
       passoTenant('viagens', 'Viagens', 'VIAGEMMESTRE', [
         'avisos-alerta', 'alertas', 'mensagens', 'conversas', 'historico-sos', 'sos', 'comprovantes',
         'feedback', 'reabertura', 'webhook', 'whatsapp', 'chat', 'comprovante-viagem', 'eventos',
-        'ocorrencias', 'rastreamento', 'rastreamento-visao', 'motorista-viagem', 'veiculo-viagem',
-        'convocacoes', 'campanha-viagem',
+        'ocorrencias', 'rastreamento', 'rastreamento-visao', 'rastreamento-invalidos', 'motorista-viagem', 'veiculo-viagem',
+        'convocacoes', 'campanha-viagem', 'derivacao',
       ]),
-      passoTenant('pontos-roteiro', 'Pontos do roteiro', 'ROTEIROPONTOS'),
+      passoPorPai('pontos-roteiro', 'Pontos do roteiro', 'ROTEIROPONTOS', 'ROTEIRO', 'IDROTEIRO', 'IDROTEIRO'),
       passoTenant('roteiro-cg', 'Roteiro por cadastro', 'ROTEIRO_CG'),
       passoTenant('roteiros', 'Roteiros', 'ROTEIRO', ['viagens', 'pontos-roteiro', 'roteiro-cg']),
     ],
@@ -75,6 +85,10 @@ const GRUPOS = {
       passo('linhas-baixa', 'Linhas da baixa',
         `DELETE FROM "WMS_BAIXA_ESTOQUE_LINHA" l USING "WMS_BAIXA_ESTOQUE" b WHERE l."CD_BAIXA" = b."CD_BAIXA" AND b."TENANT_ID" = $1`,
         `SELECT COUNT(*)::int AS n FROM "WMS_BAIXA_ESTOQUE_LINHA" l JOIN "WMS_BAIXA_ESTOQUE" b ON l."CD_BAIXA" = b."CD_BAIXA" WHERE b."TENANT_ID" = $1`),
+      passoTenant('movimento-endereco', 'Movimentos de endereço', 'WMS_MOVIMENTO_ENDERECO'),
+      passoTenant('ocupacao-endereco', 'Ocupação de endereço', 'WMS_OCUPACAO_ENDERECO'),
+      passoTenant('produto-endereco', 'Produto no endereço', 'WMS_PRODUTO_ENDERECO'),
+      passoTenant('crossdock-nfe', 'Notas do crossdock', 'WMS_CROSSDOCK_LOTE_NFE'),
       passoTenant('paradas-rota', 'Paradas da rota', 'WMS_CARGA_ROTA_PARADA'),
       passoTenant('rotas-carga', 'Rotas da carga', 'WMS_CARGA_ROTA_OPERACIONAL', ['paradas-rota']),
       passoTenant('separacao', 'Itens da separação', 'WMS_SEPARACAO_PEDIDO_ITEM'),
@@ -84,13 +98,14 @@ const GRUPOS = {
       passoTenant('validacao-carga', 'Validação da carga', 'WMS_CARGA_VALIDACAO', ['itens-validacao']),
       passoTenant('reservas', 'Reservas', 'WMS_RESERVA_ESTOQUE_OPL'),
       passoTenant('transferencias', 'Transferências', 'WMS_TRANSFERENCIA_DONO'),
+      passoTenant('crossdock-lote', 'Lotes de crossdock', 'WMS_CROSSDOCK_LOTE', ['crossdock-nfe']),
       passoTenant('cargas', 'Cargas', 'WMS_CARGA_PROGRAMADA', [
         'notas-carga', 'itens-validacao', 'validacao-carga', 'paradas-rota', 'rotas-carga',
         'separacao', 'liberacao-divergencia', 'liberacao-cobertura', 'expedicao',
       ]),
       passoTenant('espelhos', 'Espelhos', 'WMS_OPL_ARQUIVO', ['itens-espelho', 'pedidos-espelho']),
       passoTenant('nf-saida', 'NF de saída', 'WMS_NFE_SAIDA', ['notas-carga']),
-      passoTenant('nf-entrada', 'NF de entrada', 'WMS_NFE_ENTRADA'),
+      passoTenant('nf-entrada', 'NF de entrada', 'WMS_NFE_ENTRADA', ['crossdock-nfe']),
       passoTenant('movimentos', 'Movimentos', 'WMS_MOVIMENTO_ESTOQUE'),
       passoTenant('saldo-lote', 'Saldo de lote', 'WMS_INVENTARIO_SALDO_LOTE'),
       passoTenant('inventarios', 'Inventários', 'WMS_INVENTARIO', ['linhas-inventario']),
@@ -101,17 +116,41 @@ const GRUPOS = {
       passoTenant('envios-vencimento', 'Envios de vencimento', 'WMS_RELATORIO_VENCIMENTO_ENVIO'),
       passoTenant('produto-operacional', 'Produto operacional', 'WMS_PRODUTO_OPERACIONAL'),
       passoTenant('depara', 'De-para', 'WMS_DEPARA_PRODUTO'),
-      passoTenant('produtos-dono', 'Produtos do dono', 'WMS_PRODUTO_DONO', ['produto-operacional', 'depara']),
+      passoTenant('produtos-dono', 'Produtos do dono', 'WMS_PRODUTO_DONO', ['produto-operacional', 'depara', 'produto-endereco', 'ocupacao-endereco', 'movimento-endereco']),
+      passoTenant('sugestao-categoria', 'Log de sugestão de categoria', 'WMS_CATEGORIA_SUGESTAO_JOB_LOG'),
       passoTenant('categorias', 'Categorias', 'WMS_CATEGORIA_PRODUTO'),
       passoTenant('grupos-produto', 'Grupos de produto', 'WMS_GRUPO_PRODUTO', ['categorias']),
       passoTenant('areas', 'Áreas', 'WMS_AREA'),
       passoTenant('docas', 'Docas', 'WMS_DOCA'),
       passoTenant('armazens', 'Armazéns', 'WMS_ARMAZEM', ['areas', 'docas']),
+      passoTenant('enderecos', 'Endereços', 'WMS_ENDERECO', ['movimento-endereco', 'ocupacao-endereco', 'produto-endereco']),
+      passoTenant('depositos', 'Depósitos', 'WMS_DEPOSITO', ['enderecos']),
       passoTenant('donos', 'Donos do estoque', 'WMS_DONO_ESTOQUE', [
         'transferencias', 'reservas', 'movimentos', 'saldo-lote', 'inventarios', 'snapshot', 'baixas',
         'shelf', 'produtos-dono', 'armazens', 'cargas', 'espelhos', 'nf-saida', 'nf-entrada',
-        'liberacao-validade', 'envios-vencimento',
+        'liberacao-validade', 'envios-vencimento', 'movimento-endereco', 'ocupacao-endereco',
       ]),
+    ],
+  },
+  pay: {
+    nome: 'Atlas Pay',
+    detalhe: 'Marque as tabelas. O bloco marca todas. Permissão de usuário e catálogo ficam.',
+    passos: [
+      passo('fin-evento', 'Eventos da cobrança',
+        `DELETE FROM "FIN_COBRANCA_EVENTO" e USING "FIN_COBRANCA" c WHERE e."ID_COBRANCA" = c."ID" AND c."TENANT_ID" = $1`,
+        `SELECT COUNT(*)::int AS n FROM "FIN_COBRANCA_EVENTO" e JOIN "FIN_COBRANCA" c ON e."ID_COBRANCA" = c."ID" WHERE c."TENANT_ID" = $1`),
+      passo('fin-fech-evento', 'Eventos do fechamento',
+        `DELETE FROM "FIN_FECHAMENTO_USO_EVENTO" e USING "FIN_FECHAMENTO_USO" f WHERE e."ID_FECHAMENTO" = f."ID" AND f."TENANT_ID" = $1`,
+        `SELECT COUNT(*)::int AS n FROM "FIN_FECHAMENTO_USO_EVENTO" e JOIN "FIN_FECHAMENTO_USO" f ON e."ID_FECHAMENTO" = f."ID" WHERE f."TENANT_ID" = $1`),
+      passoTenant('fin-decisao', 'Decisões de cobrança', 'FIN_COBRANCA_DECISAO'),
+      passoTenant('fin-whatsapp', 'Logs de WhatsApp da cobrança', 'FIN_WHATSAPP_LOG'),
+      passoTenant('fin-fechamento', 'Fechamento de uso', 'FIN_FECHAMENTO_USO', ['fin-fech-evento']),
+      passoTenant('fin-cobranca', 'Cobranças', 'FIN_COBRANCA', ['fin-evento', 'fin-decisao', 'fin-fechamento']),
+      passo('fin-componente', 'Componentes do contrato',
+        `DELETE FROM "FIN_CONTRATO_COMPONENTE" x USING "FIN_CONTRATO" c WHERE x."ID_CONTRATO" = c."ID" AND c."TENANT_ID" = $1`,
+        `SELECT COUNT(*)::int AS n FROM "FIN_CONTRATO_COMPONENTE" x JOIN "FIN_CONTRATO" c ON x."ID_CONTRATO" = c."ID" WHERE c."TENANT_ID" = $1`),
+      passoTenant('fin-contrato', 'Contratos', 'FIN_CONTRATO', ['fin-componente']),
+      passoTenant('fin-perm-audit', 'Auditoria de permissão', 'FIN_PERM_AUDIT'),
     ],
   },
 };
@@ -126,6 +165,17 @@ function passoTenant(id, nome, tabela, precisa) {
     nome,
     `DELETE FROM "${tabela}" WHERE "TENANT_ID" = $1`,
     `SELECT COUNT(*)::int AS n FROM "${tabela}" WHERE "TENANT_ID" = $1`,
+    precisa
+  );
+}
+
+function passoPorPai(id, nome, tabela, pai, colFilho, colPai, precisa) {
+  const onde = `f."TENANT_ID" = $1 OR f."${colFilho}" IN (SELECT p."${colPai}" FROM "${pai}" p WHERE p."TENANT_ID" = $1)`;
+  return passo(
+    id,
+    nome,
+    `DELETE FROM "${tabela}" f WHERE ${onde}`,
+    `SELECT COUNT(*)::int AS n FROM "${tabela}" f WHERE ${onde}`,
     precisa
   );
 }
@@ -179,10 +229,32 @@ function expandir(ids) {
   };
 }
 
+async function comManutencaoFinanceira(client, fn) {
+  await client.query("SELECT set_config('atlas.fin_evt_manutencao', '1', true)");
+  let trocar = false;
+  try {
+    const pode = await client.query(
+      `SELECT pg_has_role(current_user, 'atlas_fin_manutencao', 'USAGE') AS ok`
+    );
+    trocar = !(pode.rows[0] && pode.rows[0].ok);
+  } catch (e) {
+    trocar = false;
+  }
+  if (trocar) await client.query('SET LOCAL ROLE atlas_fin_manutencao');
+  try {
+    return await fn();
+  } finally {
+    if (trocar) await client.query('RESET ROLE');
+  }
+}
+
 async function executarPassos(client, passos, tid, apagar, pedido) {
   const linhas = [];
   for (const p of passos) {
-    const r = await client.query(apagar ? p.del : p.cnt, [tid]);
+    const rodar = () => client.query(apagar ? p.del : p.cnt, [tid]);
+    const r = apagar && p.id === 'fin-evento'
+      ? await comManutencaoFinanceira(client, rodar)
+      : await rodar();
     const n = apagar ? r.rowCount : Number(r.rows[0] && (r.rows[0].n ?? r.rows[0].N)) || 0;
     if (n) linhas.push({ nome: p.nome, n, grupo: p.grupo, grupoNome: p.grupoNome, inclusa: pedido ? !pedido.has(p.id) : false });
   }
@@ -209,31 +281,49 @@ function tabelaDoPasso(p) {
   return m ? m[1] : null;
 }
 
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function ident(nome) {
+  if (!IDENT.test(String(nome || ''))) throw new Error('identificador invalido');
+  return '"' + nome + '"';
+}
+
 async function ajustarSequencias(client, tabelas) {
   const sequencias = [];
   for (const tabela of tabelas) {
-    const achadas = await client.query(
-      `SELECT pg_get_serial_sequence(format('%I.%I', 'public', $1), a.attname) AS seq,
-              a.attname AS coluna
-         FROM pg_attribute a
-         JOIN pg_class t ON t.oid = a.attrelid
-         JOIN pg_namespace n ON n.oid = t.relnamespace
-        WHERE n.nspname = 'public' AND t.relname = $1
-          AND a.attnum > 0 AND NOT a.attisdropped
-          AND pg_get_serial_sequence(format('%I.%I', 'public', $1), a.attname) IS NOT NULL`,
-      [tabela]
-    );
+    if (!IDENT.test(String(tabela || ''))) continue;
+    let achadas;
+    try {
+      achadas = await client.query(
+        `SELECT pg_get_serial_sequence(format('%I.%I', 'public', $1::text), a.attname) AS seq,
+                a.attname AS coluna
+           FROM pg_attribute a
+           JOIN pg_class t ON t.oid = a.attrelid
+           JOIN pg_namespace n ON n.oid = t.relnamespace
+          WHERE n.nspname = 'public' AND t.relname = $1::text
+            AND a.attnum > 0 AND NOT a.attisdropped
+            AND pg_get_serial_sequence(format('%I.%I', 'public', $1::text), a.attname) IS NOT NULL`,
+        [tabela]
+      );
+    } catch (e) {
+      sequencias.push({ tabela, erro: 'contador não localizado' });
+      continue;
+    }
     for (const row of achadas.rows) {
       const seq = row.seq;
       const coluna = row.coluna;
-      const max = await client.query(`SELECT MAX("${coluna}") AS m FROM "${tabela}"`);
-      const m = max.rows[0] && max.rows[0].m != null ? Number(max.rows[0].m) : null;
-      if (!Number.isFinite(m)) {
-        await client.query('SELECT setval($1::regclass, 1, false)', [seq]);
-        sequencias.push({ seq, proximo: 1 });
-      } else {
-        await client.query('SELECT setval($1::regclass, $2, true)', [seq, m]);
-        sequencias.push({ seq, proximo: m + 1 });
+      try {
+        if (!IDENT.test(String(coluna || ''))) throw new Error('coluna invalida');
+        const adj = await client.query(
+          `SELECT setval($1::regclass, GREATEST(COALESCE(m.v, 1), 1), m.v IS NOT NULL) AS atual,
+                  CASE WHEN m.v IS NULL THEN 1 ELSE m.v + 1 END AS proximo
+             FROM (SELECT MAX(${ident(coluna)})::bigint AS v FROM ${ident(tabela)}) m`,
+          [seq]
+        );
+        const proximo = adj.rows[0] && adj.rows[0].proximo != null ? Number(adj.rows[0].proximo) : null;
+        sequencias.push({ seq, proximo: Number.isFinite(proximo) ? proximo : 1 });
+      } catch (e) {
+        sequencias.push({ seq, erro: 'contador não ajustado' });
       }
     }
   }

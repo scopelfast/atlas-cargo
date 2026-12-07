@@ -3,7 +3,7 @@
 **Status:** rascunho vivo (**v0.8** — código produto hierárquico + RF MVP)  
 **Objetivo:** registrar requisitos e decisões de desenho **antes** da implementação; evoluir conforme novas informações (EDI, etiqueta, regras fiscais).
 
-**Escopo declarado:** módulo(s) de **controle de estoque** dentro do Atlas Cargo, **genéricos** — aptos ao caso operacional Grupo Sinai (Mana, Nutriville, cozinhas industriais) e a **outros** cenários de CD (crossdocking e administração de estoque de terceiros).
+**Escopo declarado:** módulo(s) de **controle de estoque** dentro do Atlas Cargo, **genéricos** — aptos ao caso operacional Grupo Sinai (Cliente 01, Cliente 02, cozinhas industriais) e a **outros** cenários de CD (crossdocking e administração de estoque de terceiros).
 
 ---
 
@@ -148,9 +148,9 @@ Objetivo: **escopo fino** para navegação e API.
 | ID | Item | Responsável |
 |----|------|----------------|
 | P1 | Modelo de **etiqueta** (layout/campos) | **Campos levantados:** `docs/ANEXO_MODELOS_IMPRESSOS_WMS.md` §4 — pendente só **mm/fonte** se for térmica |
-| P2 | Amostra **EDI** (.txt) + dicionário de campos | **Parcial:** `docs/LAYOUT_OPL_TEKNISA_INTEGRACAO_200593.md` (tipos 1 e 2 do PDF 200593) + `docs/LAYOUT_ESPELHO_SEPARACAO_MANA_TXT.md` + `docs/amostras/mana-espelho-separacao-lote10.txt` — falta **tipo 3** completo no repo e retorno **SUP07911** |
+| P2 | Amostra **EDI** (.txt) + dicionário de campos | **Parcial:** `docs/LAYOUT_OPL_TEKNISA_INTEGRACAO_200593.md` (tipos 1 e 2 do PDF 200593) + `docs/LAYOUT_ESPELHO_SEPARACAO_CLIENTE01_TXT.md` + `docs/amostras/cliente01-espelho-separacao-lote10.txt` — falta **tipo 3** completo no repo e retorno **SUP07911** |
 | P3 | Confirmar **FIFO vs FEFO** e exceções | Negócio |
-| P4 | Multi-titular (Mana vs Nutriville vs …) — um tenant, vários saldos? | Negócio |
+| P4 | Multi-titular (Cliente 01 vs Cliente 02 vs …) — um tenant, vários saldos? | Negócio |
 | P5 | Integração fiscal (SPED/NFe): só espelho operacional ou emissão assistida? | TI fiscal |
 | P6 | Níveis de permissão (recebedor, separador, conferente, expedidor) | Segurança |
 | P7 | Modelo de **portaria/agenda** (campos mínimos, integração com balança/cancela?) | Operação |

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Cadastra calças helanca (AF 0001460768 / NF 1858) no dono Mana
+ * Cadastra calças helanca (AF 0001460768 / NF 1858) no dono Cliente 01
  * e corrige de-para fornecedor (cProd) → código OL.
  */
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
@@ -10,7 +10,7 @@ const { resolveCodigoProdutoDono } = require('../utils/wms-codigo-produto-mask')
 const TENANT = process.env.DEFAULT_TENANT_ID || 'default';
 const CD_DONO = 1;
 const SG = 'script/calcas-helanca-nf1858';
-const CD_CATEGORIA = 3671; // UNIFORME MANA ALIMENTACAO
+const CD_CATEGORIA = 3671; // UNIFORME CLIENTE 01 ALIMENTACAO
 
 /** Map: cProd NF → código OL (AF CMP05200) */
 const ITENS = [

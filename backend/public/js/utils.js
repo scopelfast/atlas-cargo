@@ -787,6 +787,13 @@ function watchPanelTitleIconMutations() {
   const rerender = debounce(() => {
     ensurePanelTitleIcons(document);
     ensurePanelSubtitleIcons(document);
+    document.querySelectorAll('#confirmModal h3').forEach((h3) => {
+      if (h3.querySelector('.bx-error-circle')) return;
+      const icone = document.createElement('i');
+      icone.className = 'bx bx-error-circle';
+      icone.setAttribute('aria-hidden', 'true');
+      h3.prepend(icone);
+    });
   }, 80);
   panelTitleIconObserver = new MutationObserver((mutations) => {
     for (const mutation of mutations) {

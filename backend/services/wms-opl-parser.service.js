@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Campo posicional 1-based (INICIO, TAM) conforme Integração OPL / Mana.
+ * Campo posicional 1-based (INICIO, TAM) conforme Integração OPL / Cliente 01.
  * Linhas curtas são tratadas como preenchidas com espaços à direita.
  */
 function fld(line, inicio1, tam) {
@@ -16,7 +16,7 @@ function trimVal(s) {
   return s != null ? String(s).trim() : '';
 }
 
-/** Recorte 0-based (layout Mana linha tipo 3 em docs). */
+/** Recorte 0-based (layout Cliente 01 linha tipo 3 em docs). */
 function slice0(line, start0, tam) {
   if (start0 >= line.length) return ''.padEnd(tam, ' ');
   const s = line.slice(start0, start0 + tam);
@@ -94,7 +94,7 @@ function parseTipo2(line) {
 }
 
 /**
- * Tipo 3 — layout Mana SC (149 chars típico); aceita linhas mais longas truncando leitura segura.
+ * Tipo 3 — layout Cliente 01 SC (149 chars típico); aceita linhas mais longas truncando leitura segura.
  */
 function parseTipo3(line) {
   const ident = trimVal(fld(line, 1, 1));
@@ -124,7 +124,7 @@ function parseTipo3(line) {
 
 /**
  * Alguns editores removem o "1" inicial ao salvar (ficam só os 14 dígitos do CNPJ).
- * Layout Mana: tipo 1 (1 char) + CNPJ (14) + nome (50) + data (6) = 71 chars.
+ * Layout Cliente 01: tipo 1 (1 char) + CNPJ (14) + nome (50) + data (6) = 71 chars.
  */
 function normalizarLinhaTipo1(linha) {
   let ln = linha != null ? String(linha) : '';

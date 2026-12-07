@@ -7,12 +7,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/modulos.css" />
+  <link rel="stylesheet" href="/css/wms-como-usar.css?v=20261203b" />
   <link rel="stylesheet" href="/css/dark-mode.css" />
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
   <style>
     .wms-cadastros-container { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; }
-    .wms-cadastros-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
+    .wms-cadastros-header { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
     .wms-cadastros-header h2 { margin: 0; color: var(--ac-primary, #0d2137); font-size: 28px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .wms-cadastros-header p { margin: 8px 0 0; color: #64748b; font-size: 14px; line-height: 1.5; max-width: 52rem; }
     .wms-cadastros-container .tabs.tabs-com-icones { display: flex; flex-wrap: wrap; margin-bottom: 25px; border-bottom: 2px solid var(--light-gray, #e2e8f0); gap: 0; }
     .wms-cadastros-container .tabs.tabs-com-icones .tab-btn {
       display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border: none; background: transparent; color: #94a3b8; font-weight: 600; font-size: 15px; cursor: pointer;
@@ -29,6 +31,7 @@
     .wms-tipo-cadastro .entity-btns button.active { background: var(--ac-accent, #0ea5e9); color: #fff; border-color: var(--ac-accent, #0ea5e9); }
     html[data-theme='dark'] .wms-cadastros-header { border-bottom-color: #334155; }
     html[data-theme='dark'] .wms-cadastros-header h2 { color: #e2e8f0; }
+    html[data-theme='dark'] .wms-cadastros-header p { color: #94a3b8; }
     html[data-theme='dark'] .wms-cadastros-container .tabs.tabs-com-icones { border-bottom-color: #334155; }
     html[data-theme='dark'] .wms-cadastros-container .tabs.tabs-com-icones .tab-btn { color: #94a3b8; }
     html[data-theme='dark'] .wms-cadastros-container .tabs.tabs-com-icones .tab-btn:hover { color: #cbd5e1; }
@@ -226,20 +229,24 @@
       gap: 4px !important;
       white-space: nowrap !important;
     }
-    /* Mantém a coluna de ações visível sem precisar rolar até o fim. */
+    /* Coluna fixa à direita, na mesma cor do cabeçalho e da linha. */
     #wmsCadGrid .grid-actions-header {
       position: sticky !important;
       right: 0;
       z-index: 12 !important;
-      background: linear-gradient(135deg, var(--primary), #2c3e8f) !important;
-      box-shadow: -6px 0 10px rgba(15, 23, 42, 0.14);
+      background: var(--dc-elevated, #f5f3ee) !important;
+      color: var(--dc-muted, #5d594f) !important;
+      box-shadow: -8px 0 8px -6px rgba(20, 18, 14, 0.18);
     }
     #wmsCadGrid .grid-actions {
       position: sticky !important;
       right: 0;
       z-index: 11 !important;
-      background: #ffffff !important;
-      box-shadow: -6px 0 10px rgba(15, 23, 42, 0.12);
+      background: var(--dc-surface, #ffffff) !important;
+      box-shadow: -8px 0 8px -6px rgba(20, 18, 14, 0.12);
+    }
+    #wmsCadGrid tbody tr:hover .grid-actions {
+      background: var(--dc-elevated, #f5f3ee) !important;
     }
     .sug-cat-modal {
       position: fixed;
@@ -311,12 +318,16 @@
     #sugCategoriasGridWrap td.sug-cat-desc { white-space: normal; min-width: 220px; }
     #sugCategoriasResumo { margin-top: 8px; color: #64748b; font-size: 13px; }
     html[data-theme='dark'] .wms-cadastros-container #wmsCadGrid .grid-actions-header {
-      background: linear-gradient(135deg, #1e3a5f, #334155) !important;
-      box-shadow: -6px 0 10px rgba(2, 6, 23, 0.42);
+      background: var(--dc-elevated, #272620) !important;
+      color: var(--dc-muted, #8e8b7f) !important;
+      box-shadow: -8px 0 8px -6px rgba(0, 0, 0, 0.55);
     }
     html[data-theme='dark'] .wms-cadastros-container #wmsCadGrid .grid-actions {
-      background: #1e293b !important;
-      box-shadow: -6px 0 10px rgba(2, 6, 23, 0.36);
+      background: var(--dc-surface, #1d1c17) !important;
+      box-shadow: -8px 0 8px -6px rgba(0, 0, 0, 0.45);
+    }
+    html[data-theme='dark'] .wms-cadastros-container #wmsCadGrid tbody tr:hover .grid-actions {
+      background: var(--dc-elevated, #272620) !important;
     }
     html[data-theme='dark'] .sug-cat-modal-panel { background: #0f172a; border-color: #334155; }
     html[data-theme='dark'] .sug-cat-box { background: transparent; }
@@ -403,6 +414,7 @@
   <div class="wms-cadastros-container">
     <div class="wms-cadastros-header">
       <h2><i class="bx bx-cog"></i> <span data-i18n="web.modulos.wmsCadastros.titulo">Cadastros WMS</span></h2>
+      <p data-i18n="web.modulos.wmsCadastros.descricao">Cadastra dono, armazém, produto e as regras que as outras telas usam.</p>
     </div>
 
     <div class="filtros-box wms-tipo-cadastro">
@@ -424,6 +436,7 @@
       <button type="button" class="tab-btn active" data-tab="filtros"><i class="bx bx-filter-alt"></i> <span data-i18n="web.modulos.wmsCadastros.tabFiltros">Filtros</span></button>
       <button type="button" class="tab-btn" data-tab="grid"><i class="bx bx-grid-alt"></i> <span data-i18n="web.modulos.wmsCadastros.tabGrid">Grid</span></button>
       <button type="button" class="tab-btn" data-tab="dados"><i class="bx bx-edit"></i> <span data-i18n="web.modulos.wmsCadastros.tabDados">Dados</span></button>
+      <button type="button" class="tab-btn" data-tab="comousar"><i class="bx bx-book-open"></i> Como usar</button>
     </div>
 
     <div class="tab-content active" id="tab-filtros">
@@ -482,7 +495,11 @@
                 </div>
                 <div>
                   <label for="import_prod_arquivos">XML(s) NF-e (saída)</label>
-                  <input type="file" id="import_prod_arquivos" class="form-control" accept=".xml,application/xml,text/xml" multiple />
+                  <div class="wms-file-linha">
+                    <input type="file" id="import_prod_arquivos" class="wms-file-nativo" accept=".xml,application/xml,text/xml" multiple />
+                    <label class="btn-filtro btn-filtro-limpar" for="import_prod_arquivos"><i class="bx bx-folder-open"></i> Escolher arquivos</label>
+                    <span class="wms-file-nome" data-wms-file-nome="import_prod_arquivos">Nenhum arquivo escolhido</span>
+                  </div>
                 </div>
               </div>
               <div class="filtros-actions" style="margin-top: 14px;">
@@ -594,7 +611,11 @@
               Atualiza <strong>todos os donos</strong> com o mesmo código de estoque.
             </p>
             <div class="sug-cat-actions" style="margin-bottom:10px;">
-              <input type="file" id="olClassArquivo" class="form-control" accept=".xlsx,.xls" style="max-width:320px;" />
+              <div class="wms-file-linha">
+                <input type="file" id="olClassArquivo" class="wms-file-nativo" accept=".xlsx,.xls" />
+                <label class="btn-filtro btn-filtro-limpar" for="olClassArquivo"><i class="bx bx-folder-open"></i> Escolher arquivo</label>
+                <span class="wms-file-nome" data-wms-file-nome="olClassArquivo">Nenhum arquivo escolhido</span>
+              </div>
               <button type="button" id="btnOlClassSimular" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search-alt"></i> Simular</button>
               <button type="button" id="btnOlClassAplicar" class="btn-filtro btn-filtro-novo"><i class="bx bx-check-double"></i> Aplicar selecionados</button>
               <button type="button" id="btnOlClassAplicarTodos" class="btn-filtro btn-filtro-novo"><i class="bx bx-bot"></i> Aplicar todos</button>
@@ -622,6 +643,29 @@
       </div>
     </div>
 
+    <div class="tab-content" id="tab-comousar">
+      <div class="filtros-box wms-como-usar">
+        <h3>Para que serve</h3>
+        <p>Grava o dono, o produto e as regras que recebimento, separação e saldo usam. Cadastro errado espalha o erro para todas as telas seguintes.</p>
+        <h3>O que o operador faz</h3>
+        <ol>
+          <li>Escolha o tipo no topo. Filtre, abra o Grid e edite em Dados. Não troque de tipo com o formulário pela metade.</li>
+          <li><strong>Dono do estoque</strong> primeiro. Toda NF, espelho e produto fica preso a um dono.</li>
+          <li><strong>Produto</strong> no dono certo. Código, unidade, se controla lote e se controla validade. Sem o controle marcado, a conferência não cobra lote nem validade.</li>
+          <li><strong>De-para</strong> liga o código da NF do fornecedor ao código interno. Sem isso o item entra no produto errado ou não entra.</li>
+          <li><strong>Grupo</strong> e <strong>Categoria</strong> organizam filtro, separador e impressão. <strong>Catálogo OL</strong> aplica conservação e categoria a partir da planilha, depois de simular.</li>
+          <li><strong>Armazém</strong>, <strong>Área</strong> e <strong>Doca</strong> são do dono. Não são o endereço informativo do galpão. O lugar do SKU, quando existir, fica em Endereços.</li>
+        </ol>
+        <h3>O que esta tela não faz</h3>
+        <ul>
+          <li>Não dá entrada de NF, não separa e não baixa saldo.</li>
+          <li>Importar XML de produto não encerra recebimento.</li>
+          <li>Inativar um produto não apaga saldo já gravado. Pare de usar o código e trate o saldo na tela certa.</li>
+          <li>Não cadastre o mesmo código duas vezes no mesmo dono para “separar lote”. Lote fica na NF e na contagem.</li>
+        </ul>
+      </div>
+    </div>
+
     <div id="confirmModal" class="modal modal--confirm" role="dialog" aria-modal="true" aria-labelledby="modalMessage">
       <div class="modal-content modal-content--confirm">
         <p id="modalMessage" class="modal-message-body"></p>
@@ -635,6 +679,7 @@
     <div id="wmsCadMessage" class="message" aria-live="polite"></div>
   </div>
 
+  <script src="/js/wms-file-escolher.js?v=20261203"></script>
   <script src="/js/cache-buster.js?v=202604281015"></script>
   <script src="/js/utils.js"></script>
   <script>
@@ -646,6 +691,6 @@
       }
     })();
   </script>
-  <script src="js/script.js?v=202607071820"></script>
+  <script src="js/script.js?v=20261203-mascara-alfa"></script>
 </body>
 </html>

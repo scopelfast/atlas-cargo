@@ -10,6 +10,7 @@ const jwt = require('jsonwebtoken');
 const { setCurrentToken } = require('../motorista-session');
 const { getContexto } = require('../services/contexto.service');
 const { validarDocumento, normalizarDocumento } = require('../services/documento.service');
+const loteSaldo = require('../services/viagem-lote-saldo.service');
 
 function chavesCelularLogin(raw) {
   let d = String(raw || '').replace(/\D/g, '').replace(/^0+/, '');
@@ -89,6 +90,46 @@ function getMotoristaCadastroId(req) {
   if (id == null || id === '') return NaN;
   const n = parseFloat(id);
   return Number.isFinite(n) ? n : NaN;
+}
+
+/** Cadastros ativos com o mesmo documento do motorista logado (o mesmo CNPJ/CPF pode existir em mais de um tenant). */
+async function idsMotoristaMesmoDocumento(pool, cdMotorista) {
+  const id = Number(cdMotorista);
+  const ids = new Set();
+  if (Number.isFinite(id) && id > 0) ids.add(id);
+  if (!Number.isFinite(id) || id <= 0) return [...ids];
+  try {
+    const r = await pool.query(
+      `SELECT cg2."CDCADASTRO"::float8 AS id
+         FROM "CADASTROGERAL" eu
+         JOIN "CADASTROGERAL" cg2
+           ON regexp_replace(COALESCE(cg2."CGCCPF", ''), '\\D', '', 'g')
+            = regexp_replace(COALESCE(eu."CGCCPF", ''), '\\D', '', 'g')
+        WHERE eu."CDCADASTRO" = $1::numeric
+          AND regexp_replace(COALESCE(eu."CGCCPF", ''), '\\D', '', 'g') <> ''
+          AND (cg2."FGACTIVE" = 'A' OR cg2."FGACTIVE" = 'S')
+          AND (
+            cg2."FGMOTORISTA" = 'S'
+            OR cg2."FGTIPOCADASTRO" = 'M'
+            OR cg2."CDCADASTRO" = eu."CDCADASTRO"
+          )`,
+      [id]
+    );
+    for (const row of r.rows || []) {
+      const n = Number(row.id);
+      if (Number.isFinite(n) && n > 0) ids.add(n);
+    }
+  } catch (e) {
+    console.warn('[VIAGENS] Não cruzou cadastros do mesmo documento:', e.message);
+  }
+  return [...ids];
+}
+
+function listaIdsSql(ids) {
+  return ids
+    .map((n) => Math.trunc(Number(n)))
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .join(',');
 }
 
 /** Evita IDOR: parâmetro de rota deve ser o mesmo motorista do token. */
@@ -585,7 +626,30 @@ const motoristaAppController = {
         }
       }
 
-      const motorista = result.recordset[0];
+      let motorista = result.recordset[0];
+      if (result.recordset.length > 1) {
+        const idsLogin = result.recordset
+          .map((r) => Number(r.CDCADASTRO ?? r.cdcadastro))
+          .filter((n) => Number.isFinite(n) && n > 0);
+        try {
+          const pref = await pool.query(
+            `SELECT vm."CDMOTORISTA"::float8 AS id
+               FROM "VIAGEMMOTORISTA" vm
+               JOIN "VIAGEMMESTRE" v ON v."IDVIAGEM" = vm."IDVIAGEM"
+              WHERE vm."CDMOTORISTA" = ANY($1::numeric[])
+                AND v."FGSITVIAGEM" NOT IN ('C', 'F', 'E')
+                AND COALESCE(v."FGACTIVE", 'A') IN ('A', 'S')
+              ORDER BY v."DTPREVINICIO" DESC NULLS LAST
+              LIMIT 1`,
+            [idsLogin]
+          );
+          const preferId = pref.rows[0] && Number(pref.rows[0].id);
+          const escolhido = result.recordset.find((r) => Number(r.CDCADASTRO ?? r.cdcadastro) === preferId);
+          if (escolhido) motorista = escolhido;
+        } catch (ePref) {
+          console.warn('[LOGIN] Não priorizou o cadastro da viagem ativa:', ePref.message);
+        }
+      }
       
       console.log('✅ [LOGIN] Motorista encontrado:', motorista.CDCADASTRO, '-', motorista.RZSOCIAL);
       console.log('📋 [LOGIN] Status:', {
@@ -1750,7 +1814,7 @@ const motoristaAppController = {
       const result = await pool.query(
         `SELECT "CDCLASSEFROTA", "DSCLASSEFROTA" FROM "CLASSEFROTA"
          WHERE ("FGACTIVE" = 'A' OR "FGACTIVE" = 'S')
-           AND ("TENANT_ID" = $1 OR "TENANT_ID" = 'default')
+           AND ("TENANT_ID" = $1 OR "TENANT_ID" = 'default' OR "TENANT_ID" IS NULL)
          ORDER BY "DSCLASSEFROTA"`,
         [tenantId]
       );
@@ -1814,7 +1878,22 @@ const motoristaAppController = {
           co.[ESTADO] AS ORIGEM_ESTADO,
           cd.[NMCIDADE] AS DESTINO_CIDADE,
           cd.[ESTADO] AS DESTINO_ESTADO,
-          cont.[RZSOCIAL] AS CONTRATADOR
+          cont.[RZSOCIAL] AS CONTRATADOR,
+          CASE WHEN EXISTS (
+            SELECT 1
+            FROM [dbo].[CONVOCACAO] cx
+            WHERE cx.[IDVIAGEM] = c.[IDVIAGEM]
+              AND cx.[TENANT_ID] = c.[TENANT_ID]
+              AND UPPER(TRIM(COALESCE(cx.[STATUS], ''))) = 'CONFIRMADA'
+              AND cx.[IDCONVOCACAO] <> c.[IDCONVOCACAO]
+              AND NOT (
+                UPPER(TRIM(COALESCE(v.[TIPO_SALDO], ''))) = 'EMBARQUES'
+                AND COALESCE(v.[SALDO_ATUAL_EMBARQUES], 0) > 0
+                OR UPPER(TRIM(COALESCE(v.[TIPO_SALDO], ''))) = 'TONELADAS'
+                AND COALESCE(v.[SALDO_ATUAL_TON], 0) > 0
+              )
+          ) OR UPPER(TRIM(COALESCE(v.[FGSITVIAGEM], ''))) IN ('C', 'F', 'E')
+          THEN 1 ELSE 0 END AS [VIAGEM_JA_FECHADA]
         FROM [dbo].[CONVOCACAO] c
         INNER JOIN [dbo].[VIAGEMMESTRE] v ON c.[IDVIAGEM] = v.[IDVIAGEM] AND c.[TENANT_ID] = v.[TENANT_ID]
         LEFT JOIN [dbo].[SITUACAOVIAGEM] sv ON v.[CDSITUACAOVIAGEM] = sv.[CDSITUACAOVIAGEM]
@@ -1958,6 +2037,7 @@ const motoristaAppController = {
           .query(`
             SELECT
               UPPER(TRIM(COALESCE(c.[STATUS], ''))) AS [STATUS],
+              c.[IDVIAGEM],
               c.[FGCONFIRMACAOPLACAS] AS [FG],
               (${sqlCoalescePlacasEsperadasConvocacaoComSnapshot()}) AS [PLACASESPERADAS],
               (${sqlCoalesceDsClasseConjuntoConvocacaoComSnapshot()}) AS [DSCLASSEFROTA_CONJUNTO]
@@ -1977,6 +2057,15 @@ const motoristaAppController = {
               'Esta convocação já foi definida pela torre (confirmada ou não selecionada). Atualize a lista no app.',
             errorKey: 'convocacao.definidaNaTorre',
             statusAtual: stPre,
+          });
+        }
+        const idViagemPre = preRow.IDVIAGEM ?? preRow.idviagem;
+        const fechada = await loteSaldo.ofertaFechadaParaNovoAceite(pool, idViagemPre, tid, parseInt(id, 10));
+        if (fechada.fechada) {
+          return res.status(409).json({
+            error: 'Esta viagem já foi confirmada com outro motorista. Não é mais possível aceitar.',
+            errorKey: 'convocacao.viagemJaFechada',
+            code: fechada.motivo || 'JA_CONFIRMADA',
           });
         }
         placasEsperadasGate = String(preRow.PLACASESPERADAS ?? preRow.placasesperadas ?? '').trim();
@@ -2409,7 +2498,11 @@ const motoristaAppController = {
 
       if (pais && String(pais).trim() !== '') {
         const paisSigla = String(pais).trim().toUpperCase().substring(0, 2);
-        query += ` AND (po.[SGPAIS] = @pais OR pd.[SGPAIS] = @pais)`;
+        // Sem roteiro/cidade a viagem continua na lista: o painel conta ela e o filtro de país não pode escondê-la.
+        query += ` AND (
+          po.[SGPAIS] = @pais OR pd.[SGPAIS] = @pais
+          OR (co.[CDCIDADE] IS NULL AND cd.[CDCIDADE] IS NULL)
+        )`;
         params.push({ name: 'pais', value: paisSigla });
       }
 
@@ -2527,6 +2620,19 @@ const motoristaAppController = {
       if (viagem.recordset.length === 0) {
         return res.status(404).json({ error: 'Viagem não encontrada.' });
       }
+      const fechadaCarga = await loteSaldo.ofertaFechadaParaNovoAceite(
+        pool,
+        parseFloat(idviagem),
+        tidCarga,
+        0
+      );
+      if (fechadaCarga.fechada) {
+        return res.status(409).json({
+          error: 'Esta viagem já foi confirmada com outro motorista. Não é mais possível aceitar.',
+          errorKey: 'convocacao.viagemJaFechada',
+          code: fechadaCarga.motivo || 'JA_CONFIRMADA',
+        });
+      }
 
       const cdClasseFrota = viagem.recordset[0].CDCLASSEFROTA ?? viagem.recordset[0].cdclassefrota;
       if (cdClasseFrota != null) {
@@ -2609,8 +2715,9 @@ const motoristaAppController = {
         return res.status(500).json({ error: 'Erro de conexão com o banco de dados' });
       }
 
+      const idsMesmoDocumento = await idsMotoristaMesmoDocumento(pool, cdMotoristaNum);
+      const listaMotoristas = listaIdsSql(idsMesmoDocumento) || String(Math.trunc(cdMotoristaNum));
       const request = pool.request();
-      request.input('cdMotorista', sql.Decimal(15, 0), cdMotoristaNum);
       request.input('TENANT_ID', tenantIdForRequest(req));
 
       const result = await request.query(`
@@ -2651,8 +2758,8 @@ const motoristaAppController = {
         LEFT JOIN [dbo].[CIDADE] [CO_ORIGEM] ON [R].[CDCIDADEORIGEM] = [CO_ORIGEM].[CDCIDADE]
         LEFT JOIN [dbo].[CIDADE] [CD_DESTINO] ON [R].[CDCIDADEDESTINO] = [CD_DESTINO].[CDCIDADE]
         WHERE [V].[FGSITVIAGEM] NOT IN ('C', 'F', 'E')
-          AND [M].[CDMOTORISTA] = @cdMotorista
-          AND [V].[TENANT_ID] = @TENANT_ID
+          AND COALESCE([V].[FGACTIVE], 'A') IN ('A', 'S')
+          AND [M].[CDMOTORISTA] IN (${listaMotoristas})
         ORDER BY [V].[DTPREVINICIO]
       `);
 
@@ -2704,10 +2811,11 @@ const motoristaAppController = {
       }
       const tid = tenantIdForRequest(req);
 
+      const idsDetalhe = await idsMotoristaMesmoDocumento(pool, cdMot);
+      const listaDetalhe = listaIdsSql(idsDetalhe) || String(Math.trunc(cdMot));
       const result = await pool
         .request()
         .input('idViagem', sql.Decimal(15, 0), parseFloat(idViagem))
-        .input('cdMot', sql.Decimal(15, 0), cdMot)
         .input('tid', sql.NVarChar(64), tid)
         .query(`
           SELECT 
@@ -2754,9 +2862,9 @@ const motoristaAppController = {
           LEFT JOIN [dbo].[CLASSEFROTA] F ON V.[CDCLASSEFROTA] = F.[CDCLASSEFROTA]
             AND (F.[TENANT_ID] = V.[TENANT_ID] OR F.[TENANT_ID] = 'default')
           LEFT JOIN [dbo].[CADASTROGERAL] P ON V.[CDCONTRATADOR] = P.[CDCADASTRO] AND P.[TENANT_ID] = V.[TENANT_ID]
-          INNER JOIN [dbo].[VIAGEMMOTORISTA] VM ON V.[IDVIAGEM] = VM.[IDVIAGEM] AND VM.[CDMOTORISTA] = @cdMot
+          INNER JOIN [dbo].[VIAGEMMOTORISTA] VM ON V.[IDVIAGEM] = VM.[IDVIAGEM] AND VM.[CDMOTORISTA] IN (${listaDetalhe})
           LEFT JOIN [dbo].[CADASTROGERAL] M ON VM.[CDMOTORISTA] = M.[CDCADASTRO] AND M.[TENANT_ID] = V.[TENANT_ID]
-          WHERE V.[IDVIAGEM] = @idViagem AND V.[TENANT_ID] = @tid
+          WHERE V.[IDVIAGEM] = @idViagem
         `);
 
       if (result.recordset.length === 0) {
@@ -2984,15 +3092,15 @@ const motoristaAppController = {
       const pool = await poolPromise;
       const tidMacro = tenantIdForRequest(req);
 
+      if (!(await assertViagemTenantAccess(req, res, idViagem))) return;
+
       // Regra: motorista pode registrar macros enquanto a viagem não estiver Finalizada (F) ou Final de rota (E).
-      // Permitido: A (Aprovada), T (Em trânsito), P (Programada), M (Emissão docs), C (Carregamento/No embarcador), D (Descarga).
       const situacaoViagemCheck = await pool
         .request()
         .input('idViagem', sql.Decimal(15, 0), parseFloat(idViagem))
-        .input('tenantId', sql.NVarChar(64), tidMacro)
         .query(`
           SELECT [FGSITVIAGEM] FROM [dbo].[VIAGEMMESTRE]
-          WHERE [IDVIAGEM] = @idViagem AND [TENANT_ID] = @tenantId
+          WHERE [IDVIAGEM] = @idViagem
         `);
       if (!situacaoViagemCheck.recordset?.length) {
         return res.status(404).json({ error: 'Viagem não encontrada.', errorKey: 'commonErrors.naoEncontrado' });
@@ -3117,7 +3225,7 @@ const motoristaAppController = {
                   (SELECT [FGSITVIAGEM] FROM [dbo].[SITUACAOVIAGEM] WHERE [CDSITUACAOVIAGEM] = @CDSITUACAOVIAGEM),
                   [FGSITVIAGEM]
                 )
-            WHERE [IDVIAGEM] = @idViagem AND [TENANT_ID] = @tenantId
+            WHERE [IDVIAGEM] = @idViagem
           `);
         console.log(`   📌 Situação da viagem atualizada: CDSITUACAOVIAGEM=${cdSituacaoViagem} (FGSITVIAGEM via SITUACAOVIAGEM)`);
       }

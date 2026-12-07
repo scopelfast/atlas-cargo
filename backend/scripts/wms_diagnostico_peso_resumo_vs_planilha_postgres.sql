@@ -37,7 +37,7 @@ SELECT COALESCE(p."PESO_KG"::text, '(sem cadastro)') AS peso_kg_cadastro,
  GROUP BY p."PESO_KG"
  ORDER BY skus_distintos DESC;
 
--- B) NUTRIVILLE 6004 / HC.UFPR — qCom vs qTrib (onde estoura o peso)
+-- B) CLIENTE 02 6004 / HC.UFPR — qCom vs qTrib (onde estoura o peso)
 SELECT n."NUMERO_NF",
        trim(ln->>'cProd') AS codigo,
        ln->>'qCom' AS qcom,

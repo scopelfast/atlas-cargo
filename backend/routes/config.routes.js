@@ -25,7 +25,7 @@ const { getEntitlementsForTenant } = require('../services/tenant-entitlements.se
 const { fetchRouteMapRaw } = require('../services/mapa-rota-fetch.service');
 const switchDisparoOportunidade = require('../services/switch-disparo-oportunidade.service');
 const alertNotificationService = require('../services/alert-notification-service');
-const { horaMinutoAgora } = require('../services/whatsapp-switch-digital.service');
+const { protocoloInstante, montarPayloadSwitch } = require('../services/whatsapp-switch-digital.service');
 const { pool: pgPool } = require('../config/db');
 
 const UPSERT_CONFIG_SQL = `
@@ -879,6 +879,7 @@ router.get('/configuracoes/mensagens-convocacao', async (req, res) => {
     const t = await convocacaoMsgTplRoutes.carregarTemplatesConvocacao(pool, tid);
     const linkAppExemplo = await obterLinkAppMotoristaParaExemplo(pool, tid);
     const templatesSugeridos = convocacaoMsgTplRoutes.obterTemplatesSugeridos();
+    const opcoesLink = await convocacaoMsgTplRoutes.lerOpcoesLinkAceite(pool, tid);
     let divergenciaPlacasNotificarSwitch = 'S';
     let divergenciaPlacasNotificarTorreWebsocket = 'S';
     try {
@@ -907,6 +908,8 @@ router.get('/configuracoes/mensagens-convocacao', async (req, res) => {
       linkAppUsadoNoExemplo: linkAppExemplo,
       divergenciaPlacasNotificarSwitch,
       divergenciaPlacasNotificarTorreWebsocket,
+      linkConfirmarCelular: opcoesLink.confirmarCelular ? 'S' : 'N',
+      linkFretePretendido: opcoesLink.fretePretendido ? 'S' : 'N',
       templatesSugeridos: {
         disparo: templatesSugeridos.disparo,
         confirmacaoSelecionado: templatesSugeridos.confirmacaoSelecionado,
@@ -940,7 +943,7 @@ router.post('/configuracoes/mensagens-convocacao/preview', towerAuthAndTenant, a
 // PUT /api/configuracoes/mensagens-convocacao
 router.put('/configuracoes/mensagens-convocacao', towerAuthAndTenant, async (req, res) => {
   try {
-    const { disparoCorpo, confirmacaoSelecionadoCorpo, confirmacaoNaoSelecionadoCorpo, divergenciaPlacasNotificarSwitch, divergenciaPlacasNotificarTorreWebsocket } = req.body || {};
+    const { disparoCorpo, confirmacaoSelecionadoCorpo, confirmacaoNaoSelecionadoCorpo, divergenciaPlacasNotificarSwitch, divergenciaPlacasNotificarTorreWebsocket, linkConfirmarCelular, linkFretePretendido } = req.body || {};
     const pool = await poolPromise;
     const tid = tenantIdForRequest(req);
 
@@ -995,6 +998,20 @@ router.put('/configuracoes/mensagens-convocacao', towerAuthAndTenant, async (req
         convPlacasDivCfg.CHAVE_DIV_NOTIF_TORRE_WS,
         normDivSn(divergenciaPlacasNotificarTorreWebsocket),
         'Emitir evento WebSocket na torre ao registrar divergência de placas (S/N). Default S.'
+      );
+    }
+    if (linkConfirmarCelular !== undefined) {
+      await upsert(
+        convocacaoMsgTplRoutes.CHAVE_LINK_CONFIRMAR_CELULAR,
+        normDivSn(linkConfirmarCelular),
+        'Link de aceitação: pedir confirmação do celular cadastrado (S/N). Default S.'
+      );
+    }
+    if (linkFretePretendido !== undefined) {
+      await upsert(
+        convocacaoMsgTplRoutes.CHAVE_LINK_FRETE_PRETENDIDO,
+        normDivSn(linkFretePretendido),
+        'Link de aceitação: mostrar valor de frete pretendido (S/N). Default S.'
       );
     }
 
@@ -1221,21 +1238,11 @@ router.post('/configuracoes/switch-digital/teste', towerAuthAndTenant, async (re
       return res.status(400).json({ success: false, error: 'Número, Endpoint e Token são obrigatórios para o teste.' });
     }
 
-    // Montar o corpo (body) de acordo com o que a Switch Digital espera
-    const requestBody = {
-      number: numero,
-      body: "Olá! Esta é uma mensagem de teste do sistema Atlas Cargo para a integração Switch Digital.",
-      sendSignature: config.sendSignature,
-      closeTicket: config.closeTicket
-    };
-
-    // Só adiciona userId e queueId se estiverem preenchidos e não forem vazios
-    if (config.userId && config.userId.trim() !== '') {
-      requestBody.userId = config.userId.trim();
-    }
-    if (config.queueId && config.queueId.trim() !== '') {
-      requestBody.queueId = config.queueId.trim();
-    }
+    const requestBody = montarPayloadSwitch(
+      config,
+      numero,
+      'Olá! Esta é uma mensagem de teste do sistema Atlas Cargo para a integração Switch Digital.'
+    );
 
     // Configurar o fetch nativo do NodeJS
     const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
@@ -1293,39 +1300,68 @@ router.post('/configuracoes/switch-digital/disparo-oportunidade/preview', towerA
   }
 });
 
+const ritmoWa = require('../services/whatsapp-ritmo.service');
+const DISPARO_DELAY_MIN_MS = ritmoWa.DELAY_MIN_MS;
+const DISPARO_LOTE = 1;
+const erroPareceRestricaoWhatsApp = ritmoWa.erroPareceRestricaoWhatsApp;
+
 // POST /api/configuracoes/switch-digital/disparo-oportunidade/enviar — envia uma mensagem por linha (Switch Digital)
 router.post('/configuracoes/switch-digital/disparo-oportunidade/enviar', towerAuthAndTenant, async (req, res) => {
   try {
-    const { template, linhasTexto, delayMs, maxLinhas } = req.body || {};
+    const { template, linhasTexto, delayMs, maxLinhas, offset } = req.body || {};
     if (template == null || String(template).trim() === '') {
       return res.status(400).json({ error: 'Informe o texto do modelo (template) da mensagem.' });
     }
-    const delay = Math.min(5000, Math.max(200, Number(delayMs) || 650));
-    const max = Math.min(2000, Math.max(1, Number(maxLinhas) || 500));
+    const delay = Math.min(60000, Math.max(DISPARO_DELAY_MIN_MS, Number(delayMs) || DISPARO_DELAY_MIN_MS));
+    const inicio = Math.max(0, Number(offset) || 0);
     const tid = tenantIdForRequest(req);
     const { switch: switchCfg } = await alertNotificationService.getConfig(pgPool, tid);
     if (!switchCfg.token || String(switchCfg.token).trim() === '') {
       return res.status(400).json({ error: 'Token Switch Digital não configurado.' });
     }
     const prev = await switchDisparoOportunidade.preview(pgPool, String(template), String(linhasTexto || ''));
-    const enviados = [];
+    const fila = [];
     const vistos = new Set();
     let ignoradosDuplicata = 0;
-    let apiCalls = 0;
     for (const lin of prev.linhas) {
-      if (apiCalls >= max) break;
       if (lin.erro || !lin.telefoneE164) continue;
       if (vistos.has(lin.telefoneE164)) {
         ignoradosDuplicata += 1;
         continue;
       }
       vistos.add(lin.telefoneE164);
+      fila.push(lin);
+    }
+    const max = DISPARO_LOTE;
+    if (inicio >= fila.length) {
+      return res.json({
+        success: true,
+        totalLinhas: prev.total,
+        filaTotal: fila.length,
+        offset: inicio,
+        proximoOffset: inicio,
+        temMais: false,
+        interrompido: false,
+        motivoInterrupcao: null,
+        enviadosCount: 0,
+        falhasCount: 0,
+        ignoradosDuplicata,
+        limiteMax: 0,
+        detalhes: []
+      });
+    }
+    const lote = fila.slice(inicio, inicio + max);
+    const enviados = [];
+    let interrompido = false;
+    let motivoInterrupcao = null;
+    for (let i = 0; i < lote.length; i += 1) {
+      const lin = lote[i];
       const corpo = switchDisparoOportunidade.aplicarTemplate(String(template), lin.nome);
       const r = await alertNotificationService.sendViaSwitch(
         switchCfg,
         lin.telefoneE164,
         corpo,
-        `DP-${apiCalls + 1} · ${horaMinutoAgora()}`
+        protocoloInstante()
       );
       enviados.push({
         nome: lin.nome,
@@ -1334,16 +1370,46 @@ router.post('/configuracoes/switch-digital/disparo-oportunidade/enviar', towerAu
         erro: r.error || null,
         statusHttp: r.statusHttp
       });
-      apiCalls += 1;
-      if (apiCalls < max) {
-        await new Promise((resolve) => setTimeout(resolve, delay));
+      if (!r.ok && (r.interromperFila || erroPareceRestricaoWhatsApp(r.error))) {
+        interrompido = true;
+        motivoInterrupcao = 'O WhatsApp ou a Switch recusou o envio. O restante da lista fica na caixa.';
+        break;
       }
     }
+    const enviadosCount = enviados.filter((e) => e.ok).length;
+    const falhasCount = enviados.filter((e) => !e.ok).length;
+    const proximoOffset = inicio + enviados.length;
+    const motivos = {};
+    enviados.forEach((e) => {
+      if (e.ok) return;
+      const chave = String(e.erro || 'falha sem detalhe').replace(/\d{8,}/g, '…').slice(0, 140);
+      motivos[chave] = (motivos[chave] || 0) + 1;
+    });
+    console.log(
+      '[disparo-oportunidade] lote',
+      inicio,
+      '-',
+      proximoOffset,
+      'de',
+      fila.length,
+      ':',
+      enviadosCount,
+      'ok,',
+      falhasCount,
+      'falha(s)',
+      Object.keys(motivos).length ? motivos : ''
+    );
     res.json({
       success: true,
       totalLinhas: prev.total,
-      enviadosCount: enviados.filter((e) => e.ok).length,
-      falhasCount: enviados.filter((e) => !e.ok).length,
+      filaTotal: fila.length,
+      offset: inicio,
+      proximoOffset,
+      temMais: !interrompido && proximoOffset < fila.length,
+      interrompido,
+      motivoInterrupcao,
+      enviadosCount,
+      falhasCount,
       ignoradosDuplicata,
       limiteMax: max,
       detalhes: enviados

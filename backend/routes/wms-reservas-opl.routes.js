@@ -2,8 +2,11 @@
 
 const express = require('express');
 const ctrl = require('../controllers/wms-reservas-opl.controller');
+const { towerAuthAndTenant } = require('../middleware/tower-auth-chain.middleware');
 
 const router = express.Router();
+
+router.use(towerAuthAndTenant);
 
 /** Diagnóstico e saneamento de reservas OPL.
  *

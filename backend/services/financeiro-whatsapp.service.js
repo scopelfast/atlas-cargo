@@ -32,12 +32,14 @@ const CHAVE_BAIXA_TENANT = 'fin_wa_na_baixa_tenant';
 const TPL_AVISO_PADRAO =
   'Olá{{saudacao_nome}}!\n\n' +
   'Há uma fatura Atlas Pay em aberto (#{{id}}, {{modalidade}}) no valor de {{valor}}{{linha_vencimento}}.\n' +
+  '{{linha_ajuste}}' +
   '{{linha_viagem}}{{linha_rota}}' +
   'Qualquer dúvida, fale com a central{{linha_central}}.';
 
 const TPL_PIX_PADRAO =
   'Olá{{saudacao_nome}}!\n\n' +
   'Segue a chave PIX para pagamento da fatura Atlas Pay #{{id}} — {{valor}}{{linha_venc_curto}}.\n' +
+  '{{linha_ajuste}}' +
   '{{linha_viagem}}{{linha_rota}}\n' +
   '{{bloco_pix}}' +
   'Após o pagamento, envie o comprovante. Obrigado{{linha_central}}.';
@@ -45,6 +47,7 @@ const TPL_PIX_PADRAO =
 const TPL_BAIXA_PAGADOR_PADRAO =
   'Olá{{saudacao_nome}}!\n\n' +
   'Confirmamos o recebimento da fatura Atlas Pay #{{id}} ({{modalidade}}) no valor de {{valor}}.\n' +
+  '{{linha_ajuste}}' +
   '{{linha_viagem}}{{linha_rota}}' +
   'Obrigado. Qualquer dúvida, fale com a central{{linha_central}}.';
 
@@ -52,6 +55,7 @@ const TPL_BAIXA_TENANT_PADRAO =
   'Olá{{saudacao_nome}}!\n\n' +
   'Atlas Pay — baixa registrada.\n' +
   'Fatura #{{id}} ({{modalidade}}) no valor de {{valor}} foi quitada pelo pagador.\n' +
+  '{{linha_ajuste}}' +
   '{{linha_viagem}}{{linha_rota}}' +
   'Controle operacional.';
 
@@ -530,9 +534,39 @@ async function carregarContextoViagem(cob) {
   }
 }
 
+function capitalizarLinha(s) {
+  const t = String(s || '').trim();
+  if (!t) return '';
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function aplicarLinhaAjuste(texto, linha) {
+  const t = String(texto || '').trim();
+  const l = String(linha || '').trim();
+  if (!l) return t;
+  if (t.indexOf(l) >= 0) return t;
+  return `${t}\n${l}`;
+}
+
+function ajusteDaCobranca(cob) {
+  return fin.textoAjusteFinanceiro(
+    cob.VALOR_CENTAVOS != null ? cob.VALOR_CENTAVOS : cob.valor_centavos,
+    cob.AJUSTE_CENTAVOS != null ? cob.AJUSTE_CENTAVOS : cob.ajuste_centavos,
+    cob.VL_LIQUIDADO_CENTAVOS != null ? cob.VL_LIQUIDADO_CENTAVOS : cob.vl_liquidado_centavos
+  );
+}
+
+function detalheEnvioOk(cob) {
+  const aj = ajusteDaCobranca(cob);
+  if (aj.linha) return `enviado · ${aj.linha}`;
+  return `enviado · ${fmtReaisCentavos(aj.fatura)}`;
+}
+
 async function varsCobranca(cob, nome) {
   const id = cob.ID || cob.id;
-  const valor = fmtReaisCentavos(cob.VALOR_CENTAVOS);
+  const aj = ajusteDaCobranca(cob);
+  const valor = fmtReaisCentavos(aj.valorExibir);
+  const linhaAjuste = capitalizarLinha(aj.linha);
   const mod =
     String(cob.MODALIDADE || '').toUpperCase() === 'USO_PLATAFORMA'
       ? 'uso da plataforma'
@@ -549,6 +583,9 @@ async function varsCobranca(cob, nome) {
   return {
     id: String(id),
     valor,
+    valor_fatura: fmtReaisCentavos(aj.fatura),
+    valor_liquidado: fmtReaisCentavos(aj.liquidado),
+    linha_ajuste: linhaAjuste ? `${linhaAjuste}\n` : '',
     modalidade: mod,
     vencimento: vencTxt,
     linha_vencimento: vencTxt ? `, vencimento ${vencTxt}` : '',
@@ -613,7 +650,7 @@ async function montarTextoAviso(cob, nome, templateRaw) {
   const vars = await varsCobranca(cob, nome);
   const tpl =
     templateRaw != null && String(templateRaw).trim() ? String(templateRaw) : TPL_AVISO_PADRAO;
-  return aplicarPlaceholders(tpl, vars).trim();
+  return aplicarLinhaAjuste(aplicarPlaceholders(tpl, vars), vars.linha_ajuste);
 }
 
 async function montarTextoPix(cob, nome, pix, templateRaw) {
@@ -631,7 +668,7 @@ async function montarTextoPix(cob, nome, pix, templateRaw) {
   vars.bloco_pix = bloco.join('\n') + (bloco.length ? '\n' : '');
   const tpl =
     templateRaw != null && String(templateRaw).trim() ? String(templateRaw) : TPL_PIX_PADRAO;
-  return aplicarPlaceholders(tpl, vars).trim();
+  return aplicarLinhaAjuste(aplicarPlaceholders(tpl, vars), vars.linha_ajuste);
 }
 
 async function montarTextoBaixaPagador(cob, nome, templateRaw) {
@@ -640,7 +677,7 @@ async function montarTextoBaixaPagador(cob, nome, templateRaw) {
     templateRaw != null && String(templateRaw).trim()
       ? String(templateRaw)
       : TPL_BAIXA_PAGADOR_PADRAO;
-  return aplicarPlaceholders(tpl, vars).trim();
+  return aplicarLinhaAjuste(aplicarPlaceholders(tpl, vars), vars.linha_ajuste);
 }
 
 async function montarTextoBaixaTenant(cob, nome, templateRaw) {
@@ -649,13 +686,14 @@ async function montarTextoBaixaTenant(cob, nome, templateRaw) {
     templateRaw != null && String(templateRaw).trim()
       ? String(templateRaw)
       : TPL_BAIXA_TENANT_PADRAO;
-  return aplicarPlaceholders(tpl, vars).trim();
+  return aplicarLinhaAjuste(aplicarPlaceholders(tpl, vars), vars.linha_ajuste);
 }
 
 async function dispararSwitch({ cob, destino, texto, tipoLog, usuario, ip, req, protocolo }) {
   const tidSwitch = tenantCanalSwitch(cob);
   let ok = false;
   let detalhe = '';
+  let interromperFila = false;
   try {
     const r = await enviarUmaMensagemSwitchDigital(pool, req || null, {
       idConvocacao: null,
@@ -666,11 +704,13 @@ async function dispararSwitch({ cob, destino, texto, tipoLog, usuario, ip, req, 
       protocolo: protocolo || `FIN-${tipoLog}-${cob.ID || cob.id}`,
     });
     ok = !!(r && r.ok === true);
+    interromperFila = !!(r && r.interromperFila);
     if (!ok && r && r.error) detalhe = String(r.error);
     if (!ok && !detalhe) detalhe = 'Switch não confirmou envio';
   } catch (e) {
     detalhe = e.message || String(e);
     ok = false;
+    interromperFila = require('./whatsapp-ritmo.service').erroInterrompeFila(detalhe);
   }
 
   await registrarLog({
@@ -679,12 +719,18 @@ async function dispararSwitch({ cob, destino, texto, tipoLog, usuario, ip, req, 
     tipo: tipoLog,
     usuario,
     resultado: ok ? 'S' : 'N',
-    detalhe: ok ? 'enviado' : detalhe,
+    detalhe: ok ? detalheEnvioOk(cob) : detalhe,
     destinoMascara: mascaraDestino(destino),
     ip,
   });
 
-  return { ok, detalhe, destinoMascara: mascaraDestino(destino), tipo: tipoLog };
+  return {
+    ok,
+    detalhe,
+    destinoMascara: mascaraDestino(destino),
+    tipo: tipoLog,
+    interromperFila,
+  };
 }
 
 async function enviarParaCobranca({ tenantId, id, usuario, ip, tipo, req }) {
@@ -739,6 +785,37 @@ async function enviarParaCobranca({ tenantId, id, usuario, ip, tipo, req }) {
     tipo: tipoLog,
     cobrancaId: cob.ID || cob.id,
   };
+}
+
+async function reenviarFalha({ tenantId, id, tipo, usuario, ip, req }) {
+  const t = String(tipo || '').trim().toUpperCase();
+  if (t === 'PIX' || t === 'PIX_CONFIRMACAO' || t === 'PIX_GERAR_USO' || t === 'AVISO_ABERTA') {
+    return enviarParaCobranca({ tenantId, id, usuario, ip, tipo: t, req });
+  }
+  if (t !== 'BAIXA_PAGADOR' && t !== 'BAIXA_TENANT') {
+    throw new fin.ErroFinanceiro('Este tipo não reenvia nesta tela. Dispense se já resolveu.', 422, 'TIPO_SEM_REENVIO');
+  }
+  const cob = await fin.obterCobranca(tenantId, id);
+  if (!cob) throw new fin.ErroFinanceiro('Cobrança não encontrada.', 404, 'NAO_ENCONTRADA');
+  const tidTpl = tenantTemplateDaCobranca(cob);
+  const templates = await lerTemplatesWa(tidTpl);
+  if (t === 'BAIXA_PAGADOR') {
+    const { destino, nome } = await resolverDestinoCobranca(cob);
+    const texto = await montarTextoBaixaPagador(cob, nome, templates.baixaPagador);
+    const r = await dispararSwitch({
+      cob, destino, texto, tipoLog: 'BAIXA_PAGADOR', usuario, ip, req, protocolo: `FIN-BX-P-${id}`,
+    });
+    if (!r.ok) throw new fin.ErroFinanceiro(r.detalhe || 'Falha ao enviar WhatsApp.', 502, 'FIN_WA_FALHA');
+    return { ok: true, tipo: t, cobrancaId: id, destinoMascara: r.destinoMascara };
+  }
+  const destT = await resolverDestinoTenantBeneficiario(cob);
+  if (!destT.ok) throw new fin.ErroFinanceiro(destT.erro || 'Sem destino da torre.', 422, 'FIN_WA_SEM_DESTINO');
+  const texto = await montarTextoBaixaTenant(cob, destT.nome, templates.baixaTenant);
+  const r = await dispararSwitch({
+    cob, destino: destT.destino, texto, tipoLog: 'BAIXA_TENANT', usuario, ip, req, protocolo: `FIN-BX-T-${id}`,
+  });
+  if (!r.ok) throw new fin.ErroFinanceiro(r.detalhe || 'Falha ao enviar WhatsApp.', 502, 'FIN_WA_FALHA');
+  return { ok: true, tipo: t, cobrancaId: id, destinoMascara: r.destinoMascara };
 }
 
 async function enviarPix(opts) {
@@ -941,6 +1018,7 @@ async function processarWhatsappNaBaixa({ cobranca, usuario, ip, req }) {
   }
 
   const templates = await lerTemplatesWa(tidCfg);
+  let canalRecusou = false;
 
   if (auto.naBaixaPagador === 'S') {
     try {
@@ -957,6 +1035,7 @@ async function processarWhatsappNaBaixa({ cobranca, usuario, ip, req }) {
         protocolo: `FIN-BX-P-${idCob}`,
       });
       tentativas.push(r);
+      if (r.interromperFila) canalRecusou = true;
       if (!r.ok) avisos.push(`Pagador: ${r.detalhe}`);
     } catch (e) {
       await registrarLog({
@@ -970,11 +1049,12 @@ async function processarWhatsappNaBaixa({ cobranca, usuario, ip, req }) {
         ip,
       });
       tentativas.push({ ok: false, tipo: 'BAIXA_PAGADOR', detalhe: e.message });
+      if (require('./whatsapp-ritmo.service').erroInterrompeFila(e.message)) canalRecusou = true;
       avisos.push(`Pagador: ${e.message || 'falha'}`);
     }
   }
 
-  if (auto.naBaixaTenant === 'S') {
+  if (auto.naBaixaTenant === 'S' && !canalRecusou) {
     try {
       const destT = await resolverDestinoTenantBeneficiario(cob);
       if (!destT.ok) {
@@ -1182,6 +1262,7 @@ async function avisarInadimplencia({ avaliacao, req }) {
 module.exports = {
   enviarPix,
   enviarAvisoAberta,
+  reenviarFalha,
   statusPixConfig,
   lerConfigPix,
   lerTemplatesWa,

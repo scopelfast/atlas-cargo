@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Endereços · WMS</title>
+  <link rel="stylesheet" href="/css/modulos.css" />
+  <link rel="stylesheet" href="/css/dark-mode.css" />
+  <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
+  <style>
+    .end-container { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; }
+    .end-header { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
+    .end-header h2 { margin: 0; color: var(--ac-primary, #0d2137); font-size: 28px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .end-header p { margin: 8px 0 0; color: #64748b; font-size: 14px; line-height: 1.5; max-width: 52rem; }
+    .end-container .tabs.tabs-com-icones { display: flex; flex-wrap: wrap; margin-bottom: 25px; border-bottom: 2px solid var(--light-gray, #e2e8f0); gap: 0; }
+    .end-container .tabs.tabs-com-icones .tab-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border: none; background: transparent; color: #94a3b8; font-weight: 600; font-size: 15px; cursor: pointer;
+      border-bottom: 2px solid transparent; margin-bottom: -2px; font-family: inherit;
+    }
+    .end-container .tabs.tabs-com-icones .tab-btn.active { color: var(--ac-primary, #0d2137); border-bottom-color: var(--ac-primary, #0d2137); }
+    .end-container .tab-content { display: none; }
+    .end-container .tab-content.active { display: block; }
+    .end-container .filtros-box, .end-container .lista-box {
+      background: var(--dc-surface, #fff); border-radius: 12px; padding: 25px; margin-bottom: 25px;
+      border: 1px solid var(--dc-border, #e7e3da); box-shadow: var(--dc-shadow, 0 1px 2px rgba(20, 18, 14, 0.05));
+      color: var(--dc-text, #1c1a16);
+    }
+    .end-container .filtros-box h3, .end-container .lista-box h3 { margin: 0 0 20px; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: var(--dc-text, #1c1a16); }
+    .end-container .filtros-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px; }
+    .end-container .filtros-grid > div { display: flex; flex-direction: column; }
+    .end-container label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--dark, #1e293b); font-size: 14px; }
+    .end-container .form-control { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--border, #e2e8f0); border-radius: 8px; font-size: 16px; font-family: inherit; background: #fff; color: #0f172a; }
+    .end-container .filtros-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px; flex-wrap: wrap; align-items: center; }
+    .end-container .btn-filtro { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; font-size: 15px; font-family: inherit; }
+    .end-container .btn-filtro-limpar { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    .end-container .btn-filtro-aplicar { background: var(--ac-accent, #0ea5e9); color: #fff; }
+    .end-container .btn-filtro-novo { background: var(--success, #059669); color: #fff; }
+    .end-container .btn-filtro:disabled { opacity: 0.55; cursor: not-allowed; }
+    .end-container .hint { margin: 8px 0 0; font-size: 13px; color: #64748b; line-height: 1.45; }
+    #visaoPalco:fullscreen, #visaoPalco:-webkit-full-screen { width: 100vw; height: 100vh; border-radius: 0; margin: 0; }
+    #visaoPalco.visao-expandida { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; margin: 0 !important; border-radius: 0 !important; z-index: 99990 !important; }
+    #visaoCanvas { position: relative; z-index: 1; }
+    #visaoPalco.modo-inspecionar, #visaoPalco.modo-inspecionar #visaoCanvas { cursor: default; }
+    #visaoPalco.modo-jogar, #visaoPalco.modo-jogar #visaoCanvas { cursor: none; }
+    #visaoBarraFs { display: flex; flex-wrap: wrap; justify-content: center; position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); gap: 8px; z-index: 9999; width: max-content; max-width: calc(100% - 24px); background: rgba(15,23,42,0.9); color: #FFFFFF; border: 1px solid #fff; border-radius: 12px; padding: 8px 10px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); pointer-events: auto; }
+    #visaoPalco .visao-btn { background: #FFFFFF !important; color: #0F172A !important; border: none !important; font-size: 14px !important; font-weight: 700 !important; line-height: 1.2; padding: 10px 14px; border-radius: 8px; cursor: pointer; font-family: inherit; white-space: nowrap; flex: 0 0 auto; }
+    #visaoPalco .visao-btn i { color: #0F172A !important; }
+    #visaoPalco .visao-btn-go { background: #16A34A !important; color: #FFFFFF !important; }
+    #visaoPalco .visao-btn-go i { color: #FFFFFF !important; }
+    #visaoPalco .visao-btn-sair { background: #DC2626 !important; color: #FFFFFF !important; }
+    #visaoPalco .visao-btn-sair i { color: #FFFFFF !important; }
+    #visaoPalco .visao-btn:disabled { background: #64748B !important; color: #FFFFFF !important; opacity: 0.6 !important; cursor: not-allowed; }
+    #visaoPalco .visao-btn:disabled i { color: #FFFFFF !important; }
+    #visaoHud, #visaoAtalhos, #visaoBarraFs { display: none !important; }
+    #visaoHud, #visaoAtalhos { position: absolute; left: 12px; z-index: 9999; max-width: 340px; color: #FFFFFF; background: rgba(15,23,42,0.85); border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.5; pointer-events: none; }
+    #visaoHud { top: 12px; }
+    #visaoBusca { position: absolute; left: 12px; top: 12px; z-index: 10000; width: 210px; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: rgba(15,23,42,0.62); border: 1px solid rgba(255,255,255,0.22); border-radius: 10px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); pointer-events: auto; }
+    #visaoPalco #visaoBusca label { margin: 0; color: rgba(226,232,240,0.78) !important; font-size: 10px !important; font-weight: 600 !important; letter-spacing: 0.04em; text-transform: uppercase; }
+    #visaoPalco #visaoBusca select { width: 100%; box-sizing: border-box; margin: 0; padding: 4px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.22); background: rgba(15,23,42,0.45); color: #e2e8f0; font-size: 12px; font-family: inherit; }
+    #visaoBuscaConta { margin: 0; min-height: 14px; color: #fbbf24; font-size: 11px; font-weight: 600; }
+    #visaoAtalhos { top: 148px; }
+    #visaoMira { display: none; position: absolute; inset: 0; z-index: 9998; pointer-events: none; }
+    #visaoMira .ponto { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; background: #fff; border-radius: 50%; box-shadow: 0 0 0 2px #000; }
+    #visaoMira .legenda { position: absolute; left: 50%; top: calc(50% + 18px); transform: translateX(-50%); margin: 0; color: #fff; background: rgba(15,23,42,0.85); border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+    #visaoJogar { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 9999; background: #0F172A; color: #fff; border: 1px solid #fff; border-radius: 10px; padding: 14px 18px; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 15px; }
+    #visaoFechar { display: none; position: absolute; top: 12px; right: 12px; z-index: 9999; width: 36px; height: 36px; border: none; border-radius: 8px; background: #DC2626; color: #fff; font-size: 20px; font-weight: 700; cursor: pointer; }
+    #visaoRecarregar { display: none; position: absolute; top: 12px; right: 56px; z-index: 9999; width: 36px; height: 36px; padding: 0; border: none; border-radius: 8px; background: #1e293b; color: #fff; font-size: 22px; line-height: 36px; cursor: pointer; }
+    #visaoPalco.visao-expandida #visaoRecarregar { display: block; }
+    #visaoRecarregar i { color: #fff; vertical-align: middle; }
+    #visaoDica { display: none; position: absolute; pointer-events: none; z-index: 9999; background: #0F172A; color: #FFFFFF; border: 1px solid #FACC15; border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,0.45); }
+    #visaoFicha { position: absolute; right: 12px; top: 56px; max-width: 320px; z-index: 9999; background: rgba(15,23,42,0.9); color: #FFFFFF; border: 1px solid #fff; border-radius: 8px; padding: 12px 14px; font-size: 14px; line-height: 1.5; display: none; pointer-events: auto; }
+    #endGrid.grid-container {
+      min-height: 120px;
+      max-height: min(68vh, calc(100dvh - 260px));
+      overflow-y: auto;
+      overflow-x: auto;
+      position: relative;
+      border-radius: 8px;
+      border: 1px solid var(--border, #e2e8f0);
+    }
+    #endGrid .grid-table { width: 100%; table-layout: fixed; }
+    #endGrid .grid-table thead th,
+    #endGrid .grid-cell { padding: 8px 6px; }
+    #endGrid .grid-cell .cell-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #endGrid .grid-actions-header,
+    #endGrid .grid-actions {
+      width: 76px !important;
+      min-width: 76px !important;
+      max-width: 76px !important;
+      text-align: right !important;
+      box-sizing: border-box !important;
+    }
+    #endGrid .grid-actions-header { padding: 12px 4px !important; position: sticky !important; right: 0; z-index: 12 !important; background: var(--dc-elevated, #f5f3ee) !important; color: var(--dc-muted, #5d594f) !important; box-shadow: -8px 0 8px -6px rgba(20, 18, 14, 0.18); }
+    #endGrid .grid-actions { padding: 8px 4px !important; display: flex !important; justify-content: flex-end !important; align-items: center !important; gap: 4px !important; white-space: nowrap !important; position: sticky !important; right: 0; z-index: 11 !important; background: var(--dc-surface, #ffffff) !important; box-shadow: -8px 0 8px -6px rgba(20, 18, 14, 0.12); }
+    #endGrid tbody tr:hover .grid-actions { background: var(--dc-elevated, #f5f3ee) !important; }
+    .end-container table.end-simple { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .end-container table.end-simple th,
+    .end-container table.end-simple td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--dc-border, #e7e3da); }
+    .end-memorial h3 { margin: 18px 0 8px; font-size: 16px; color: #0d2137; }
+    .end-memorial h3:first-child { margin-top: 0; }
+    .end-memorial p, .end-memorial li { font-size: 14px; line-height: 1.5; color: #334155; }
+    .end-link { background: none; border: none; color: #0369a1; font-weight: 600; cursor: pointer; font-family: inherit; padding: 0; }
+    .calculando-overlay { display: none; position: fixed; inset: 0; z-index: 99999; background: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center; }
+    .calculando-content { background: #fff; color: #0f172a; border-radius: 12px; padding: 22px 26px; min-width: 260px; text-align: center; }
+    .calculando-spinner { width: 36px; height: 36px; margin: 0 auto 10px; border: 3px solid #e2e8f0; border-top-color: #0ea5e9; border-radius: 50%; animation: end-spin 0.8s linear infinite; }
+    .calculando-detalhe { color: #64748b; font-size: 12px; }
+    @keyframes end-spin { to { transform: rotate(360deg); } }
+    html[data-theme='dark'] .end-container,
+    body[data-theme='dark'] .end-container { color: #e2e8f0; }
+    html[data-theme='dark'] .end-container .end-header,
+    body[data-theme='dark'] .end-container .end-header { border-bottom-color: #334155; }
+    html[data-theme='dark'] .end-container .end-header h2,
+    html[data-theme='dark'] .end-container .tab-btn.active,
+    html[data-theme='dark'] .end-container h3,
+    body[data-theme='dark'] .end-container .end-header h2,
+    body[data-theme='dark'] .end-container .tab-btn.active,
+    body[data-theme='dark'] .end-container h3 { color: #e2e8f0 !important; }
+    html[data-theme='dark'] .end-container .tabs.tabs-com-icones { border-bottom-color: #334155; }
+    html[data-theme='dark'] .end-container .tab-btn,
+    body[data-theme='dark'] .end-container .tab-btn { color: #94a3b8; }
+    html[data-theme='dark'] .end-container .tabs.tabs-com-icones .tab-btn.active { color: var(--dc-accent, #82a077) !important; border-bottom-color: var(--dc-accent, #82a077); }
+    html[data-theme='dark'] .end-container .filtros-box,
+    html[data-theme='dark'] .end-container .lista-box,
+    body[data-theme='dark'] .end-container .filtros-box,
+    body[data-theme='dark'] .end-container .lista-box { background: var(--dc-surface, #1d1c17) !important; color: var(--dc-text, #f5f4ef) !important; border-color: var(--dc-border, #33312a) !important; }
+    html[data-theme='dark'] .end-container label,
+    html[data-theme='dark'] .end-container .hint,
+    html[data-theme='dark'] .end-memorial p,
+    html[data-theme='dark'] .end-memorial li,
+    body[data-theme='dark'] .end-container label,
+    body[data-theme='dark'] .end-container .hint,
+    body[data-theme='dark'] .end-memorial p,
+    body[data-theme='dark'] .end-memorial li { color: #94a3b8 !important; }
+    html[data-theme='dark'] .end-container .form-control,
+    body[data-theme='dark'] .end-container .form-control { background: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    .end-container #endGrid tr.end-destaque td { background: #ecfdf5 !important; }
+    .end-container #endGrid tr.end-destaque td:first-child { box-shadow: inset 4px 0 0 #059669; }
+    html[data-theme='dark'] .end-container #endGrid tr.end-destaque td,
+    body[data-theme='dark'] .end-container #endGrid tr.end-destaque td { background: #064e3b !important; color: #e2e8f0 !important; }
+    html[data-theme='dark'] .end-container #endGrid.grid-container,
+    body[data-theme='dark'] .end-container #endGrid.grid-container { border-color: #334155; }
+    html[data-theme='dark'] .end-container #endGrid .grid-actions-header,
+    body[data-theme='dark'] .end-container #endGrid .grid-actions-header { background: var(--dc-elevated, #272620) !important; color: var(--dc-muted, #8e8b7f) !important; box-shadow: -8px 0 8px -6px rgba(0, 0, 0, 0.55); }
+    html[data-theme='dark'] .end-container #endGrid .grid-actions,
+    body[data-theme='dark'] .end-container #endGrid .grid-actions { background: var(--dc-surface, #1d1c17) !important; box-shadow: -8px 0 8px -6px rgba(0, 0, 0, 0.45); }
+    html[data-theme='dark'] .end-container #endGrid tbody tr:hover .grid-actions,
+    body[data-theme='dark'] .end-container #endGrid tbody tr:hover .grid-actions { background: var(--dc-elevated, #272620) !important; }
+    html[data-theme='dark'] .end-container table.end-simple th,
+    html[data-theme='dark'] .end-container table.end-simple td,
+    body[data-theme='dark'] .end-container table.end-simple th,
+    body[data-theme='dark'] .end-container table.end-simple td { color: var(--dc-text, #f5f4ef) !important; border-color: var(--dc-border, #33312a) !important; }
+    html[data-theme='dark'] .end-container .btn-filtro-limpar,
+    body[data-theme='dark'] .end-container .btn-filtro-limpar { background: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    html[data-theme='dark'] .end-memorial,
+    body[data-theme='dark'] .end-memorial { background: #0f172a !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    html[data-theme='dark'] .end-container .calculando-content,
+    body[data-theme='dark'] .end-container .calculando-content { background: #0f172a !important; color: #e2e8f0 !important; }
+    html[data-theme='dark'] .end-link,
+    body[data-theme='dark'] .end-link { color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <div class="end-container">
+    <div id="loadingOverlay" class="calculando-overlay" aria-live="polite">
+      <div class="calculando-content">
+        <div class="calculando-spinner"></div>
+        <h3 id="loadingTitle">Carregando</h3>
+        <p id="loadingText">Aguarde...</p>
+        <p id="loadingDetalhe" class="calculando-detalhe">Isso pode levar alguns segundos.</p>
+      </div>
+    </div>
+    <header class="end-header">
+      <h2><i class="bx bx-map"></i> Endereços</h2>
+      <p>Informa onde o produto está guardado e a capacidade do endereço. A ocupação, quando houver, distribui o saldo oficial. Não movimenta estoque e não altera saldo, reserva nem disponível.</p>
+    </header>
+    <div class="tabs tabs-com-icones">
+      <button type="button" class="tab-btn active" data-tab="filtros"><i class="bx bx-filter-alt"></i> Filtros</button>
+      <button type="button" class="tab-btn" data-tab="grid"><i class="bx bx-grid-alt"></i> Grid</button>
+      <button type="button" class="tab-btn" data-tab="dados"><i class="bx bx-edit"></i> Dados</button>
+      <button type="button" class="tab-btn" data-tab="vinculo"><i class="bx bx-link"></i> Produtos</button>
+      <button type="button" class="tab-btn" data-tab="massa"><i class="bx bx-layer"></i> Gerar em massa</button>
+      <button type="button" class="tab-btn" data-tab="visao3d"><i class="bx bx-cube"></i> Visão 3D</button>
+      <button type="button" class="tab-btn" data-tab="memorial"><i class="bx bx-book-open"></i> Memorial</button>
+    </div>
+
+    <div class="tab-content active" id="tab-filtros">
+      <form id="filtroForm" class="filtros-box" onsubmit="return false;">
+        <h3><i class="bx bx-filter-alt"></i> Filtros</h3>
+        <div class="filtros-grid">
+          <div>
+            <label for="filtroDono">Dono do estoque</label>
+            <select id="filtroDono" class="form-control"><option value="">Todos</option></select>
+          </div>
+          <div>
+            <label for="filtroDeposito">Depósito</label>
+            <select id="filtroDeposito" class="form-control"><option value="">Todos</option></select>
+          </div>
+          <div>
+            <label for="filtroArea">Área</label>
+            <select id="filtroArea" class="form-control"><option value="">Todas</option></select>
+          </div>
+          <div>
+            <label for="filtroRua">Rua</label>
+            <select id="filtroRua" class="form-control"><option value="">Todas</option></select>
+          </div>
+          <div>
+            <label for="filtroModulo">Bloco / Módulo</label>
+            <select id="filtroModulo" class="form-control"><option value="">Todos</option></select>
+          </div>
+          <div>
+            <label for="filtroNivel">Nível</label>
+            <select id="filtroNivel" class="form-control"><option value="">Todos</option></select>
+          </div>
+          <div>
+            <label for="filtroProduto">Produto</label>
+            <input type="text" id="filtroProduto" class="form-control" maxlength="128" placeholder="SKU ou descrição" autocomplete="off" />
+          </div>
+          <div>
+            <label for="filtroLote">Lote</label>
+            <input type="text" id="filtroLote" class="form-control" maxlength="60" placeholder="Lote" autocomplete="off" />
+          </div>
+          <div>
+            <label for="filtroCodigo">Código do endereço</label>
+            <input type="text" id="filtroCodigo" class="form-control" maxlength="40" />
+          </div>
+          <div>
+            <label for="filtroSituacao">Situação</label>
+            <select id="filtroSituacao" class="form-control">
+              <option value="">Todas</option>
+              <option value="S">Ativo</option>
+              <option value="N">Inativo</option>
+            </select>
+          </div>
+        </div>
+        <p class="hint">O depósito é o galpão da empresa, o mesmo da aba Dados. O dono é de quem é a mercadoria dentro dele. Escolher o dono não esconde o galpão. Produto e lote mostram onde essa mercadoria está. Área, rua, bloco e nível recortam o galpão.</p>
+        <div class="filtros-actions">
+          <button type="button" id="btnLimpar" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Limpar</button>
+          <button type="submit" id="btnFiltrar" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Filtrar</button>
+          <button type="button" id="btnNovo" class="btn-filtro btn-filtro-novo"><i class="bx bx-plus"></i> Novo</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="tab-content" id="tab-grid">
+      <div class="filtros-box">
+        <h3>Visualização em Grid</h3>
+        <div class="filtros-actions" style="justify-content: space-between; margin-top: 0; margin-bottom: 15px;">
+          <button type="button" id="btnVoltarGrid" class="btn-filtro btn-filtro-limpar"><i class="bx bx-arrow-back"></i> Voltar</button>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" id="btnGerarMassa" class="btn-filtro btn-filtro-novo"><i class="bx bx-layer"></i> Gerar Endereços em Massa</button>
+            <button type="button" id="btnVerGalpao" class="btn-filtro btn-filtro-novo" hidden><i class="bx bx-cube"></i> Destacar no galpão</button>
+            <button type="button" id="btnNovoRegistroGrid" class="btn-filtro btn-filtro-novo"><i class="bx bx-plus"></i> Novo</button>
+          </div>
+        </div>
+        <div id="endGridCount" style="padding: 10px 0; color: var(--gray, #64748b); font-size: 14px; font-weight: 500;">
+          <span id="endGridCountText">0 registro(s) encontrado(s)</span>
+        </div>
+        <div id="endGrid" class="grid-container">
+          <p class="empty">Aplicar filtros para carregar o grid.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-dados">
+      <form id="formDeposito" class="filtros-box" onsubmit="return false;">
+        <h3><i class="bx bx-building"></i> Depósito</h3>
+        <p class="hint">O depósito é o galpão da empresa. O armazém já cadastrado por dono não muda. Abra um depósito gravado para corrigir. Excluir só vale quando não há endereço nele.</p>
+        <input type="hidden" id="depId" value="" />
+        <div class="filtros-grid">
+          <div>
+            <label for="depAbrir">Depósito gravado</label>
+            <select id="depAbrir" class="form-control"><option value="">Novo</option></select>
+          </div>
+          <div><label for="depCodigo">Código *</label><input type="text" id="depCodigo" class="form-control" maxlength="32" required /></div>
+          <div><label for="depNome">Nome *</label><input type="text" id="depNome" class="form-control" maxlength="160" required /></div>
+          <div>
+            <label for="depAtivo">Situação</label>
+            <select id="depAtivo" class="form-control"><option value="S">Ativo</option><option value="N">Inativo</option></select>
+          </div>
+          <div><label for="depObs">Observação</label><input type="text" id="depObs" class="form-control" maxlength="255" /></div>
+        </div>
+        <div class="filtros-actions" style="justify-content: space-between; margin-top: 20px;">
+          <button type="button" id="btnExcluirDeposito" class="btn-filtro btn-filtro-limpar" disabled><i class="bx bx-trash"></i> Excluir</button>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="submit" id="btnSalvarDeposito" class="btn-filtro btn-filtro-novo"><i class="bx bx-save"></i> Salvar</button>
+            <button type="button" id="btnCancelarDeposito" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Cancelar</button>
+          </div>
+        </div>
+      </form>
+      <form id="formEndereco" class="filtros-box" onsubmit="return false;">
+        <h3><i class="bx bx-map"></i> Endereço</h3>
+        <input type="hidden" id="endId" value="" />
+        <div class="filtros-grid">
+          <div>
+            <label for="endDeposito">Depósito *</label>
+            <select id="endDeposito" class="form-control" required><option value="">Selecione…</option></select>
+          </div>
+          <div><label for="endCodigo">Código *</label><input type="text" id="endCodigo" class="form-control" maxlength="40" required /></div>
+          <div><label for="endSetor">Setor ou área</label><input type="text" id="endSetor" class="form-control" maxlength="40" /></div>
+          <div><label for="endRua">Rua</label><input type="text" id="endRua" class="form-control" maxlength="40" /></div>
+          <div><label for="endModulo">Módulo ou estante</label><input type="text" id="endModulo" class="form-control" maxlength="40" /></div>
+          <div><label for="endNivel">Nível</label><input type="text" id="endNivel" class="form-control" maxlength="20" /></div>
+          <div><label for="endPosicao">Posição</label><input type="text" id="endPosicao" class="form-control" maxlength="20" /></div>
+          <div>
+            <label for="endTipo">Tipo</label>
+            <select id="endTipo" class="form-control">
+              <option value="">Não classificado</option>
+              <option value="RECEBIMENTO">Recebimento</option>
+              <option value="ARMAZENAGEM">Armazenagem</option>
+              <option value="PICKING">Picking</option>
+              <option value="PULMAO">Pulmão</option>
+              <option value="STAGING">Staging</option>
+              <option value="EXPEDICAO">Expedição</option>
+              <option value="CROSSDOCK">Cross-dock</option>
+              <option value="AVARIA">Avaria</option>
+              <option value="BLOQUEIO">Bloqueio</option>
+            </select>
+          </div>
+          <div>
+            <label for="endSituacao">Situação</label>
+            <select id="endSituacao" class="form-control">
+              <option value="LIVRE">Livre</option>
+              <option value="OCUPADO">Ocupado</option>
+              <option value="BLOQUEADO">Bloqueado</option>
+              <option value="INVENTARIO">Inventário</option>
+            </select>
+          </div>
+          <div>
+            <label for="endCapacidade">Capacidade quantitativa</label>
+            <input type="number" id="endCapacidade" class="form-control" min="0" step="0.001" />
+          </div>
+          <div>
+            <label for="endMonoproduto">Monoproduto</label>
+            <select id="endMonoproduto" class="form-control">
+              <option value="">Não definido</option>
+              <option value="S">Sim</option>
+              <option value="N">Não</option>
+            </select>
+          </div>
+          <div>
+            <label for="endMonolote">Monolote</label>
+            <select id="endMonolote" class="form-control">
+              <option value="">Não definido</option>
+              <option value="S">Sim</option>
+              <option value="N">Não</option>
+            </select>
+          </div>
+          <div><label for="endBarras">Código de barras</label><input type="text" id="endBarras" class="form-control" maxlength="40" /></div>
+          <div>
+            <label for="endAtivo">Ativo</label>
+            <select id="endAtivo" class="form-control"><option value="S">Ativo</option><option value="N">Inativo</option></select>
+          </div>
+          <div><label for="endObs">Observação</label><input type="text" id="endObs" class="form-control" maxlength="255" /></div>
+        </div>
+        <p id="endOcupacao" class="hint">A ocupação é a quantidade já distribuída neste endereço. A capacidade, quando preenchida, é o teto. Nenhuma das duas altera o saldo oficial.</p>
+        <div class="filtros-actions" style="margin-top: 20px;">
+          <button type="submit" id="btnSalvarEndereco" class="btn-filtro btn-filtro-novo"><i class="bx bx-save"></i> Salvar</button>
+          <button type="button" id="btnCancelarEndereco" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Cancelar</button>
+        </div>
+        <p class="hint">A lixeira do grid exclui o endereço só quando não há produto associado. Com associação, inative.</p>
+      </form>
+    </div>
+
+    <div class="tab-content" id="tab-vinculo">
+      <div class="filtros-box">
+        <h3><i class="bx bx-package"></i> Produtos deste endereço</h3>
+        <p id="vinculoTitulo" class="hint">Escolha um endereço no Grid, no lápis, para ver a mercadoria que está nele.</p>
+        <div id="vinculoConteudo" hidden>
+          <h3>Mercadoria acondicionada</h3>
+          <p class="hint">É o que o acondicionamento colocou neste endereço: dono, produto, lote e quantidade. Não mexe no saldo oficial.</p>
+          <table class="end-simple">
+            <thead><tr><th>Dono</th><th>Produto</th><th>Lote</th><th>Validade</th><th style="text-align:right">Qtd</th></tr></thead>
+            <tbody id="ocupacaoBody"></tbody>
+          </table>
+          <h3>Vínculo de cadastro</h3>
+          <p class="hint">Isto não é a mercadoria guardada. Só marca que um SKU pode ser citado neste endereço, sem quantidade e sem lote. O acondicionamento não grava aqui.</p>
+          <form id="formVinculo" onsubmit="return false;">
+            <div class="filtros-grid">
+              <div>
+                <label for="vincDono">Dono *</label>
+                <select id="vincDono" class="form-control"><option value="">Selecione…</option></select>
+              </div>
+              <div>
+                <label for="vincCodigo">Código do produto *</label>
+                <input type="text" id="vincCodigo" class="form-control" maxlength="128" />
+              </div>
+            </div>
+            <div class="filtros-actions">
+              <button type="submit" id="btnAssociar" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-link"></i> Associar</button>
+            </div>
+          </form>
+          <table class="end-simple">
+            <thead><tr><th>Dono</th><th>Código</th><th>Produto</th><th></th></tr></thead>
+            <tbody id="produtosBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-memorial">
+      <div class="filtros-box end-memorial">
+        <h3>Para que serve</h3>
+        <p>O endereço diz onde o produto está no galpão. Um SKU pode estar em mais de um endereço. Dois donos do mesmo tenant podem usar o mesmo endereço, porque o depósito é da empresa e não de um dono só.</p>
+        <h3>O que o operador faz</h3>
+        <ol>
+          <li>Em Dados, grave o depósito (o galpão da empresa) e depois o endereço: código, setor, rua, módulo, nível, posição, tipo, situação, capacidade, monoproduto, monolote e código de barras. Depósito gravado errado se abre no mesmo formulário para corrigir, ou se exclui quando ainda não tem endereço.</li>
+          <li>No Grid, o lápis abre o endereço. A aba Produtos mostra a mercadoria acondicionada nele (dono, produto, lote e quantidade).</li>
+          <li>O vínculo de cadastro, na mesma aba, só associa um SKU ao endereço. Não tem quantidade nem lote, e o acondicionamento não grava nele.</li>
+          <li>Para tirar de uso, inative. Excluir só funciona quando não há produto associado.</li>
+        </ol>
+        <h3>O que não muda</h3>
+        <ul>
+          <li>Saldo, reserva, disponível, separação, carga, expedição, transferência, inventário e cross-dock continuam com as regras de antes.</li>
+          <li>O cadastro do produto no endereço continua sem quantidade e sem lote. A ocupação, em outra tabela, é que guarda a quantidade já distribuída.</li>
+          <li>Quantidade sem endereço é o saldo oficial menos o que está ocupado. Ela é calculada e não fica gravada.</li>
+          <li>O armazém cadastrado por dono não foi alterado.</li>
+          <li>Endereço de outra empresa não aparece e não aceita produto dela.</li>
+        </ul>
+        <h3>Visão 3D</h3>
+        <p>Com mais de uma área no mesmo depósito, cada rua ganha uma placa no centro daquela área, com o nome da área e o depósito. A placa não muda o lugar do rack. Depósito de uma área só continua com a placa na entrada da rua.</p>
+      </div>
+    </div>
+    <div class="tab-content" id="tab-massa">
+      <form id="formMassa" class="filtros-box" onsubmit="return false;">
+        <h3><i class="bx bx-layer"></i> Gerar endereços em massa</h3>
+        <p class="hint">A numeração do prédio começa da direita para a esquerda, olhando da entrada da rua para dentro. Ímpar é o lado direito (01, 03, 05…). Par é o lado esquerdo (02, 04, 06…). O código fica ATIV-A01-M03-N2-P01. Nada é gravado antes de confirmar. Rodar de novo não duplica.</p>
+        <div class="filtros-grid">
+          <div>
+            <label for="massaDeposito">Depósito *</label>
+            <select id="massaDeposito" class="form-control"></select>
+          </div>
+          <div>
+            <label for="massaSetor">Setor ou área *</label>
+            <input type="text" id="massaSetor" class="form-control" maxlength="8" value="A" />
+          </div>
+          <div>
+            <label for="massaRuas">Ruas</label>
+            <input type="number" id="massaRuas" class="form-control" min="1" max="99" value="5" />
+          </div>
+          <div>
+            <label for="massaPredios">Prédios por rua</label>
+            <input type="number" id="massaPredios" class="form-control" min="1" max="99" value="20" />
+          </div>
+          <div>
+            <label for="massaNiveis">Níveis</label>
+            <input type="number" id="massaNiveis" class="form-control" min="1" max="30" value="5" />
+          </div>
+          <div>
+            <label for="massaPosicoes">Posições por nível</label>
+            <input type="number" id="massaPosicoes" class="form-control" min="1" max="99" value="1" />
+          </div>
+          <div>
+            <label for="massaLargura">Largura (m)</label>
+            <input type="number" id="massaLargura" class="form-control" min="0.1" step="0.1" value="1.2" />
+          </div>
+          <div>
+            <label for="massaProfundidade">Profundidade (m)</label>
+            <input type="number" id="massaProfundidade" class="form-control" min="0.1" step="0.1" value="1" />
+          </div>
+          <div>
+            <label for="massaAltura">Altura (m)</label>
+            <input type="number" id="massaAltura" class="form-control" min="0.1" step="0.1" value="1.5" />
+          </div>
+          <div>
+            <label for="massaAlturaNivel">Altura do nível (m)</label>
+            <input type="number" id="massaAlturaNivel" class="form-control" min="0.1" step="0.1" value="1.5" />
+          </div>
+          <div>
+            <label for="massaCorredor">Largura do corredor (m)</label>
+            <input type="number" id="massaCorredor" class="form-control" min="0.1" step="0.1" value="2.8" />
+          </div>
+          <div>
+            <label for="massaFolga">Distância entre prédios (m)</label>
+            <input type="number" id="massaFolga" class="form-control" min="0" step="0.05" value="0.15" />
+          </div>
+          <div>
+            <label for="massaFolgaRua">Distância entre ruas (m)</label>
+            <input type="number" id="massaFolgaRua" class="form-control" min="0" step="0.1" value="2" />
+          </div>
+        </div>
+        <p id="massaGeometria" class="hint">O par 01/02 nasce em X 0, um de cada lado do corredor. O texto abaixo acompanha os metros digitados.</p>
+        <div class="filtros-actions" style="margin-top: 20px;">
+          <button type="button" id="btnMassaPrevia" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Montar prévia</button>
+          <button type="button" id="btnMassaConfirmar" class="btn-filtro btn-filtro-novo" disabled><i class="bx bx-save"></i> Confirmar geração</button>
+          <button type="button" id="btnMassaVoltar" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Cancelar</button>
+        </div>
+      </form>
+      <div id="massaPreview" class="filtros-box" style="display:none;">
+        <h3><i class="bx bx-list-ul"></i> Prévia</h3>
+        <p id="massaTotais" class="hint"></p>
+        <div class="filtros-grid">
+          <div>
+            <label for="massaFiltroRua">Rua</label>
+            <select id="massaFiltroRua" class="form-control"><option value="">Todas</option></select>
+          </div>
+          <div>
+            <label for="massaFiltroLado">Lado</label>
+            <select id="massaFiltroLado" class="form-control">
+              <option value="">Todos</option>
+              <option value="Direito">Direito</option>
+              <option value="Esquerdo">Esquerdo</option>
+            </select>
+          </div>
+        </div>
+        <div style="overflow:auto; margin-top:12px;">
+          <table class="end-simple">
+            <thead>
+              <tr>
+                <th>Código</th><th>Rua</th><th>Módulo</th><th>Nível</th><th>Posição</th><th>Lado</th><th>X</th><th>Y</th><th>Z</th><th>Rotação</th><th>Situação</th>
+              </tr>
+            </thead>
+            <tbody id="massaCorpo"></tbody>
+          </table>
+        </div>
+        <p id="massaAmostra" class="hint"></p>
+      </div>
+      <div id="massaResumo" class="filtros-box" style="display:none;">
+        <h3><i class="bx bx-check-circle"></i> Resumo</h3>
+        <p id="massaResumoTexto" class="hint"></p>
+        <div class="filtros-actions" style="margin-top: 20px;">
+          <button type="button" id="btnMassaVer" class="btn-filtro btn-filtro-novo"><i class="bx bx-grid-alt"></i> Ver endereços gerados</button>
+        </div>
+      </div>
+    </div>
+    <div class="tab-content" id="tab-visao3d">
+      <div class="filtros-box">
+        <h3><i class="bx bx-cube"></i> Visão 3D do armazém</h3>
+        <p class="hint">O galpão é desenhado com as coordenadas gravadas no endereço. WASD anda, o mouse olha, o clique abre o endereço. O chão do corredor é caminhável. O rack tem colisão. Verde é posição vazia. Azul tem produto. Vermelho está vencido. A busca por dono, produto ou lote deixa o cubo encontrado em dourado.</p>
+        <div class="filtros-grid">
+          <div>
+            <label for="visaoDeposito">Depósito</label>
+            <select id="visaoDeposito" class="form-control"></select>
+          </div>
+          <div>
+            <label for="visaoArea">Setor ou área</label>
+            <select id="visaoArea" class="form-control"><option value="">Todas</option></select>
+          </div>
+          <div>
+            <label for="visaoRua">Rua</label>
+            <select id="visaoRua" class="form-control"><option value="">Todas</option></select>
+          </div>
+          <div>
+            <label for="visaoSituacao">Situação</label>
+            <select id="visaoSituacao" class="form-control">
+              <option value="">Todas</option>
+              <option value="LIVRE">Livre</option>
+              <option value="OCUPADO">Ocupado</option>
+              <option value="BLOQUEADO">Bloqueado</option>
+              <option value="INVENTARIO">Inventário</option>
+            </select>
+          </div>
+        </div>
+        <div class="filtros-actions" style="margin-top: 20px;">
+          <button type="button" id="btnVisaoCarregar" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-refresh"></i> Carregar galpão</button>
+          <button type="button" id="btnVisaoDescer" class="btn-filtro btn-filtro-limpar"><i class="bx bx-down-arrow-alt"></i> Descer nível</button>
+          <button type="button" id="btnVisaoSubir" class="btn-filtro btn-filtro-limpar"><i class="bx bx-up-arrow-alt"></i> Subir nível</button>
+          <button type="button" id="btnVisaoRuaAnt" class="btn-filtro btn-filtro-limpar"><i class="bx bx-chevron-left"></i> Rua anterior</button>
+          <button type="button" id="btnVisaoRuaProx" class="btn-filtro btn-filtro-novo"><i class="bx bx-chevron-right"></i> Próxima rua</button>
+          <button type="button" id="btnVisaoExpandir" class="btn-filtro btn-filtro-novo"><i class="bx bx-fullscreen"></i> Expandir / Tela Cheia</button>
+        </div>
+        <div id="visaoPalco" style="position:relative; margin-top:16px; height:520px; background:#0f172a; border-radius:12px; overflow:hidden;">
+          <canvas id="visaoCanvas" style="width:100%; height:100%; display:block;"></canvas>
+          <div id="visaoBusca">
+            <div>
+              <label for="visaoDono">Dono do estoque</label>
+              <select id="visaoDono"><option value="">Todos</option></select>
+            </div>
+            <div>
+              <label for="visaoProduto">Produto</label>
+              <select id="visaoProduto"><option value="">Todos</option></select>
+            </div>
+            <div>
+              <label for="visaoLote">Lote</label>
+              <select id="visaoLote"><option value="">Todos</option></select>
+            </div>
+            <p id="visaoBuscaConta"></p>
+          </div>
+          <canvas id="visaoMini" width="180" height="180" style="position:absolute; right:12px; bottom:12px; width:180px; height:180px; background:rgba(15,23,42,0.9); border:1px solid #fff; border-radius:8px; z-index:9999; pointer-events:none;"></canvas>
+          <div id="visaoHud">Você está na Rua 01<br>Nível 1 / 5 — Altura 1,7m<br>Mouse: Solto<br>Tela: Normal</div>
+          <div id="visaoAtalhos">W A S D anda<br>Mouse olha, só travado<br>Esc solta o mouse<br>F tela cheia · F11 do navegador<br>Q / E teleporta a rua<br>PageUp / PageDown nível<br>O corredor da frente liga as ruas</div>
+          <div id="visaoMira"><div class="ponto"></div></div>
+          <button type="button" id="visaoRecarregar" title="Recarregar galpão"><i class="bx bx-refresh"></i></button>
+          <button type="button" id="visaoFechar" title="Sair da tela cheia">×</button>
+          <button type="button" id="visaoJogar">Clique para jogar — WASD anda, Mouse olha, Esc solta o mouse</button>
+          <div id="visaoDica"></div>
+          <div id="visaoFicha"></div>
+          <div id="visaoBarraFs">
+            <button type="button" id="btnVisaoSairFs" class="visao-btn visao-btn-sair"><i class="bx bx-exit-fullscreen"></i> Sair da Tela Cheia</button>
+            <button type="button" id="btnVisaoDescerFs" class="visao-btn"><i class="bx bx-down-arrow-alt"></i> Descer nível</button>
+            <button type="button" id="btnVisaoSubirFs" class="visao-btn"><i class="bx bx-up-arrow-alt"></i> Subir nível</button>
+            <button type="button" id="btnVisaoRuaAntFs" class="visao-btn"><i class="bx bx-chevron-left"></i> Rua anterior</button>
+            <button type="button" id="btnVisaoRuaProxFs" class="visao-btn visao-btn-go"><i class="bx bx-chevron-right"></i> Próxima rua</button>
+          </div>
+        </div>
+        <p id="visaoAjuda" class="hint">Clique no galpão para prender o mouse. Esc só solta o mouse e deixa a tela cheia. F ou o botão vermelho sai da tela cheia. Aponte a mira para o rack para ver o que tem, sem clicar.</p>
+      </div>
+    </div>
+    <div id="message" class="message" role="status"></div>
+  </div>
+  <script src="/js/utils.js"></script>
+  <script src="/js/grid-editor.js"></script>
+  <script src="js/script.js?v=20261204-rua"></script>
+</body>
+</html>

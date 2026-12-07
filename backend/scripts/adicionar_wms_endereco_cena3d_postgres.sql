@@ -1,0 +1,58 @@
+-- WMS — coordenadas e medidas para a visão 3D do armazém.
+-- PostgreSQL, idempotente. Não apaga endereço, não altera saldo.
+-- Rodar depois de adicionar_wms_endereco_informativo_postgres.sql.
+
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "LADO" VARCHAR(12);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "COORD_X" NUMERIC(12, 3);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "COORD_Y" NUMERIC(12, 3);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "COORD_Z" NUMERIC(12, 3);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "LARGURA_M" NUMERIC(12, 3);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "PROFUNDIDADE_M" NUMERIC(12, 3);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "ALTURA_M" NUMERIC(12, 3);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "ALTURA_NIVEL_M" NUMERIC(12, 3);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "LARGURA_CORREDOR_M" NUMERIC(12, 3);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "DISTANCIA_PREDIOS_M" NUMERIC(12, 3);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "DISTANCIA_RUAS_M" NUMERIC(12, 3);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "ROTACAO_Y" NUMERIC(8, 2);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "COR_SITUACAO" VARCHAR(20);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "FG_CAMINHAVEL" CHAR(1);
+ALTER TABLE "WMS_ENDERECO" ADD COLUMN IF NOT EXISTS "FG_COLISAO" CHAR(1);
+
+ALTER TABLE "WMS_DEPOSITO" ADD COLUMN IF NOT EXISTS "ORIGEM_X" NUMERIC(12, 3) DEFAULT 0;
+ALTER TABLE "WMS_DEPOSITO" ADD COLUMN IF NOT EXISTS "ORIGEM_Y" NUMERIC(12, 3) DEFAULT 0;
+ALTER TABLE "WMS_DEPOSITO" ADD COLUMN IF NOT EXISTS "ORIGEM_Z" NUMERIC(12, 3) DEFAULT 0;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_wms_endereco_lado') THEN
+    ALTER TABLE "WMS_ENDERECO" ADD CONSTRAINT chk_wms_endereco_lado
+      CHECK ("LADO" IS NULL OR "LADO" IN ('Direito', 'Esquerdo'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_wms_endereco_caminhavel') THEN
+    ALTER TABLE "WMS_ENDERECO" ADD CONSTRAINT chk_wms_endereco_caminhavel
+      CHECK ("FG_CAMINHAVEL" IS NULL OR "FG_CAMINHAVEL" IN ('S', 'N'));
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_wms_endereco_colisao') THEN
+    ALTER TABLE "WMS_ENDERECO" ADD CONSTRAINT chk_wms_endereco_colisao
+      CHECK ("FG_COLISAO" IS NULL OR "FG_COLISAO" IN ('S', 'N'));
+  END IF;
+END $$;
+
+COMMENT ON COLUMN "WMS_ENDERECO"."LADO" IS
+  'Direito se o prédio é ímpar, Esquerdo se é par. Gravado, não só calculado na tela.';
+COMMENT ON COLUMN "WMS_ENDERECO"."COORD_X" IS
+  'Metros ao longo da rua. Par 01/02 = 0. Par 03/04 = largura do corredor (3 m no padrão).';
+COMMENT ON COLUMN "WMS_ENDERECO"."COORD_Y" IS
+  'Metros de altura. Nível 1 = 0. Cada nível soma a altura do nível (1,5 m no padrão).';
+COMMENT ON COLUMN "WMS_ENDERECO"."COORD_Z" IS
+  'Metros. Ruas se afastam neste eixo. O lado direito fica positivo e o esquerdo negativo, em volta do corredor.';
+COMMENT ON COLUMN "WMS_ENDERECO"."FG_CAMINHAVEL" IS
+  'N no endereço (rack). O corredor entre os lados é o chão caminhável da visão 3D.';
+COMMENT ON COLUMN "WMS_ENDERECO"."FG_COLISAO" IS
+  'S no rack. O jogador não atravessa o prédio.';
+COMMENT ON COLUMN "WMS_DEPOSITO"."ORIGEM_X" IS
+  'Spawn do jogador, na entrada da rua 01. Padrão 0.';
+COMMENT ON COLUMN "WMS_DEPOSITO"."ORIGEM_Y" IS
+  'Spawn do jogador. Padrão 0 (o chão). A câmera soma a altura dos olhos.';
+COMMENT ON COLUMN "WMS_DEPOSITO"."ORIGEM_Z" IS
+  'Spawn do jogador, no corredor da rua 01. Padrão 0.';

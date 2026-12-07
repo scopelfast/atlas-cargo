@@ -7,12 +7,23 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/modulos.css" />
+  <link rel="stylesheet" href="/css/wms-como-usar.css?v=20261203b" />
   <link rel="stylesheet" href="/css/dark-mode.css" />
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
   <style>
     .wms-rec-container { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; }
-    .wms-rec-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
+    #recTrocarDonoAviso:empty { display: none; }
+    #recTrocarDonoAviso { margin: 8px 0 0; color: #64748b; font-size: 13px; }
+    #recTrocarDonoAviso.is-erro { color: #b91c1c; }
+    html[data-theme='dark'] #recTrocarDonoAviso { color: #94a3b8; }
+    html[data-theme='dark'] #recTrocarDonoAviso.is-erro { color: #fca5a5; }
+    #btnTrocarDonoReceb:disabled { opacity: 0.55; cursor: not-allowed; }
+    .wms-rec-header { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
     .wms-rec-header h2 { margin: 0; color: var(--ac-primary, #0d2137); font-size: 28px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .wms-rec-header p { margin: 8px 0 0; color: #64748b; font-size: 14px; line-height: 1.5; max-width: 52rem; }
+    html[data-theme='dark'] .wms-rec-header { border-bottom-color: #334155; }
+    html[data-theme='dark'] .wms-rec-header h2 { color: #e2e8f0; }
+    html[data-theme='dark'] .wms-rec-header p { color: #94a3b8; }
     .wms-rec-container .tabs.tabs-com-icones { display: flex; flex-wrap: wrap; margin-bottom: 25px; border-bottom: 2px solid var(--light-gray, #e2e8f0); gap: 0; }
     .wms-rec-container .tabs.tabs-com-icones .tab-btn {
       display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border: none; background: transparent; color: #94a3b8; font-weight: 600; font-size: 15px; cursor: pointer;
@@ -28,6 +39,38 @@
     html[data-theme='dark'] .wms-rec-container .tabs.tabs-com-icones .tab-btn.active span { color: var(--dc-accent, #82a077); border-bottom-color: var(--dc-accent, #82a077); }
     .filtros-box { background: white; border-radius: 12px; padding: 25px; box-shadow: var(--shadow, 0 4px 6px -1px rgba(0,0,0,0.08)); margin-bottom: 25px; border: 1px solid var(--border, #e2e8f0); }
     .filtros-box h3 { margin: 0 0 20px; color: var(--ac-primary, #0d2137); font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    #crossdockNfesTabela { width: 100%; border-collapse: collapse; margin-top: 8px; background: transparent; }
+    #crossdockNfesTabela th, #crossdockNfesTabela td { border-bottom: 1px solid var(--border, #e2e8f0); padding: 6px 8px; text-align: left; font-size: 13px; background: transparent; }
+    #painelCrossdock .crossdock-hint { margin: 6px 0 0; font-size: 12px; color: #64748b; }
+    html[data-theme='dark'] #painelCrossdock { background: #0f172a !important; border-color: #334155 !important; color: #e2e8f0; }
+    html[data-theme='dark'] #painelCrossdock h3,
+    html[data-theme='dark'] #painelCrossdock label,
+    html[data-theme='dark'] #painelCrossdock .crossdock-hint { color: #e2e8f0; }
+    html[data-theme='dark'] #painelCrossdock .crossdock-hint { color: #94a3b8; }
+    html[data-theme='dark'] #painelCrossdock .form-control { background: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    html[data-theme='dark'] #painelCrossdock #crossdockNfesTabela,
+    html[data-theme='dark'] #painelCrossdock #crossdockNfesTabela th,
+    html[data-theme='dark'] #painelCrossdock #crossdockNfesTabela td { background: #0f172a !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    .wms-coletor-painel { margin: 0 0 12px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: transparent; }
+    .wms-coletor-painel label { font-weight: 600; }
+    .wms-coletor-msg { margin: 8px 0 0; font-size: 13px; min-height: 1.2em; }
+    .wms-coletor-msg.ok { color: #047857; }
+    .wms-coletor-msg.erro { color: #b91c1c; }
+    .wms-coletor-confirma { margin-top: 8px; display: grid; grid-template-columns: 7.5rem 1fr; gap: 2px 12px; font-size: 13px; }
+    .wms-coletor-confirma[hidden] { display: none !important; }
+    .wms-coletor-confirma span { color: #64748b; }
+    .wms-coletor-confirma strong { font-weight: 600; }
+    #wmsRecDetalheLinhas tr.wms-coletor-alvo { outline: 2px solid #059669; outline-offset: -2px; }
+    html[data-theme='dark'] .wms-rec-container .wms-coletor-painel { background: #0f172a !important; border-color: #334155 !important; color: #e2e8f0; }
+    html[data-theme='dark'] .wms-rec-container .wms-coletor-painel label,
+    html[data-theme='dark'] .wms-rec-container .wms-coletor-painel .hint { color: #94a3b8; }
+    html[data-theme='dark'] .wms-rec-container .wms-coletor-painel .form-control { background: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    html[data-theme='dark'] .wms-rec-container .wms-coletor-msg.ok { color: #6ee7b7; }
+    html[data-theme='dark'] .wms-rec-container .wms-coletor-msg.erro { color: #fca5a5; }
+    html[data-theme='dark'] .wms-rec-container #wmsRecColetorConfirma { background: transparent; color: #e2e8f0; }
+    html[data-theme='dark'] .wms-rec-container #wmsRecColetorConfirma span { color: #94a3b8 !important; }
+    html[data-theme='dark'] .wms-rec-container #wmsRecColetorConfirma strong { color: #e2e8f0 !important; }
+    html[data-theme='dark'] #wmsRecDetalheLinhas tr.wms-coletor-alvo { outline-color: #34d399; }
     .filtros-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px; }
     .filtros-grid > div { display: flex; flex-direction: column; }
     /* Importar XML: duas colunas com rótulos de alturas diferentes — alinha os controles na base. */
@@ -141,65 +184,90 @@
       overflow-x: auto;
       overflow-y: visible;
       font-size: 13px;
+      color: var(--dc-text, #1c1a16);
     }
     #wmsRecDetalheLinhas table {
       width: 100%;
-      min-width: 980px;
-      border-collapse: collapse;
+      min-width: 0;
+      border-collapse: separate;
+      border-spacing: 0;
       table-layout: fixed;
     }
+    #wmsRecDetalheLinhas col.wms-rec-col-n { width: 3%; }
+    #wmsRecDetalheLinhas col.wms-rec-col-cprod { width: 12%; }
+    #wmsRecDetalheLinhas col.wms-rec-col-desc { width: 15%; }
+    #wmsRecDetalheLinhas col.wms-rec-col-qtd { width: 5%; }
+    #wmsRecDetalheLinhas col.wms-rec-col-um { width: 4%; }
+    #wmsRecDetalheLinhas col.wms-rec-col-dono { width: 18%; }
+    #wmsRecDetalheLinhas col.wms-rec-col-fator { width: 11%; }
+    #wmsRecDetalheLinhas col.wms-rec-col-qrec { width: 11%; }
+    #wmsRecDetalheLinhas col.wms-rec-col-lote { width: 9%; }
+    #wmsRecDetalheLinhas col.wms-rec-col-val { width: 12%; }
     #wmsRecDetalheLinhas th,
     #wmsRecDetalheLinhas td {
-      padding: 6px 8px;
-      border-bottom: 1px solid var(--border, #e2e8f0);
+      padding: 8px;
+      border-bottom: 1px solid var(--dc-border, #e7e3da);
       text-align: left;
       vertical-align: middle;
+      color: var(--dc-text, #1c1a16);
+      background: transparent;
+      overflow: hidden;
+    }
+    #wmsRecDetalheLinhas td.col-produto-dono {
+      overflow: visible;
     }
     #wmsRecDetalheLinhas thead th {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      background: #23334d;
+      background: var(--dc-elevated, #f5f3ee);
+      color: var(--dc-muted, #5d594f);
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-bottom: 1px solid var(--dc-border-strong, #d2cdbf);
     }
     #wmsRecDetalheLinhas th.sortable {
       cursor: pointer;
       user-select: none;
     }
     #wmsRecDetalheLinhas th.sortable:hover {
-      background: #2b4163;
+      background: var(--dc-accent-soft, #e4ebe0);
+      color: var(--dc-text, #1c1a16);
     }
-    /* # | Produto NF | Descrição | Qtd NF | UM | Produto dono | Fator | Qtd rec. | Lote | Validade */
-    #wmsRecDetalheLinhas th:nth-child(1),
-    #wmsRecDetalheLinhas td:nth-child(1) { width: 3%; }
-    #wmsRecDetalheLinhas th:nth-child(2),
-    #wmsRecDetalheLinhas td:nth-child(2) { width: 6%; word-break: break-all; }
-    #wmsRecDetalheLinhas th:nth-child(3),
-    #wmsRecDetalheLinhas td:nth-child(3) { width: 22%; }
-    #wmsRecDetalheLinhas th:nth-child(4),
-    #wmsRecDetalheLinhas td:nth-child(4) { width: 6%; text-align: right; font-variant-numeric: tabular-nums; }
-    #wmsRecDetalheLinhas th:nth-child(5),
-    #wmsRecDetalheLinhas td:nth-child(5) { width: 4%; }
-    #wmsRecDetalheLinhas th:nth-child(6),
-    #wmsRecDetalheLinhas td:nth-child(6) { width: 20%; min-width: 190px; }
-    #wmsRecDetalheLinhas th:nth-child(7),
-    #wmsRecDetalheLinhas td:nth-child(7) { width: 6%; }
-    #wmsRecDetalheLinhas th:nth-child(8),
-    #wmsRecDetalheLinhas td:nth-child(8) { width: 8%; }
-    #wmsRecDetalheLinhas th:nth-child(9),
-    #wmsRecDetalheLinhas td:nth-child(9) { width: 9%; }
-    #wmsRecDetalheLinhas th:nth-child(10),
-    #wmsRecDetalheLinhas td:nth-child(10) { width: 16%; min-width: 140px; }
+    html[data-theme='dark'] #wmsRecDetalheLinhas,
+    html[data-theme='dark'] #wmsRecDetalheLinhas th,
+    html[data-theme='dark'] #wmsRecDetalheLinhas td {
+      color: var(--dc-text, #f5f4ef);
+      border-bottom-color: var(--dc-border, #33312a);
+      background: transparent;
+    }
+    html[data-theme='dark'] #wmsRecDetalheLinhas thead th {
+      background: var(--dc-elevated, #272620);
+      color: #d6d2c6;
+      border-bottom-color: var(--dc-border-strong, #444239);
+    }
+    html[data-theme='dark'] #wmsRecDetalheLinhas th.sortable:hover {
+      background: var(--dc-accent-soft, rgba(130, 160, 119, 0.16));
+      color: var(--dc-text, #f5f4ef);
+    }
+    /* Largura vem do colgroup. Aqui só o alinhamento, para o título cair na mesma coluna do dado. */
+    #wmsRecDetalheLinhas td:nth-child(1),
+    #wmsRecDetalheLinhas td:nth-child(2),
+    #wmsRecDetalheLinhas td:nth-child(4),
+    #wmsRecDetalheLinhas td:nth-child(5) { white-space: nowrap; }
+    #wmsRecDetalheLinhas td:nth-child(2) { font-size: 12px; }
+    #wmsRecDetalheLinhas td:nth-child(4) { text-align: right; font-variant-numeric: tabular-nums; }
+    #wmsRecDetalheLinhas th:nth-child(4) { text-align: right; }
     #wmsRecDetalheLinhas .col-desc-nfe {
       overflow: hidden;
     }
     #wmsRecDetalheLinhas .wms-rec-desc-main {
-      display: block;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: normal;
+      line-height: 1.35;
       color: inherit;
     }
     #wmsRecDetalheLinhas .wms-rec-vunit-hint {
@@ -221,11 +289,22 @@
       box-sizing: border-box;
       height: 34px;
       padding: 6px 8px;
-      border: 1px solid #334155;
+      border: 1px solid var(--dc-border, #e7e3da);
       border-radius: 6px;
-      background: #0f172a;
-      color: #e2e8f0;
+      background: var(--dc-elevated, #f5f3ee);
+      color: var(--dc-text, #1c1a16);
       font-size: 13px;
+    }
+    #wmsRecDetalheLinhas .conf-input::placeholder {
+      color: var(--dc-subtle, #7d786c);
+    }
+    html[data-theme='dark'] #wmsRecDetalheLinhas .conf-input {
+      background: var(--dc-elevated, #272620);
+      color: var(--dc-text, #f5f4ef);
+      border-color: var(--dc-border, #33312a);
+    }
+    html[data-theme='dark'] #wmsRecDetalheLinhas .conf-input::placeholder {
+      color: #8e8b7f;
     }
     #wmsRecDetalheLinhas .conf-input[type="date"] {
       min-width: 0;
@@ -236,13 +315,25 @@
       text-align: right;
       font-variant-numeric: tabular-nums;
     }
-    #wmsRecDetalheLinhas .conf-input[data-field="fatorConversao"] {
-      padding-left: 4px;
-      padding-right: 4px;
+    #wmsRecDetalheLinhas .col-fator,
+    #wmsRecDetalheLinhas .col-qtd-recebida {
+      min-width: 108px;
     }
-    #wmsRecDetalheLinhas .col-qtd-recebida,
-    #wmsRecDetalheLinhas .col-fator {
-      min-width: 0;
+    #wmsRecDetalheLinhas .col-fator .conf-input,
+    #wmsRecDetalheLinhas .col-qtd-recebida .conf-input {
+      height: 38px;
+      padding: 6px 10px;
+      font-size: 15px;
+      font-weight: 600;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    #wmsRecDetalheLinhas .col-fator .conf-input::-webkit-outer-spin-button,
+    #wmsRecDetalheLinhas .col-fator .conf-input::-webkit-inner-spin-button,
+    #wmsRecDetalheLinhas .col-qtd-recebida .conf-input::-webkit-outer-spin-button,
+    #wmsRecDetalheLinhas .col-qtd-recebida .conf-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
     }
     #wmsRecDetalheLinhas .conf-produto {
       min-width: 0;
@@ -262,9 +353,9 @@
       min-width: 0;
     }
     #wmsRecDetalheLinhas .wms-rec-prod-suggest {
-      position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 40;
+      position: fixed; z-index: 1400; left: 0; top: 0; width: 280px;
       max-height: 220px; overflow-y: auto; background: #fff; border: 1px solid #cbd5e1;
-      border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+      border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
     }
     html[data-theme='dark'] #wmsRecDetalheLinhas .wms-rec-prod-suggest {
       background: #0f172a; border-color: #334155;
@@ -319,25 +410,6 @@
       color: #1e293b;
       border-color: #e2e8f0;
     }
-    .rec-help-wrap { position: relative; display: inline-block; margin: 0 0 10px; }
-    .rec-help-btn {
-      display: inline-flex; align-items: center; gap: 6px; border: 1px solid #334155; background: #0f172a;
-      color: #e2e8f0; border-radius: 8px; padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
-    }
-    .rec-help-popover {
-      display: none; position: absolute; top: calc(100% + 8px); left: 0; width: min(760px, calc(100vw - 70px));
-      background: #0b1322; color: #cbd5e1; border: 1px solid #334155; border-radius: 10px; padding: 12px;
-      font-size: 12px; line-height: 1.45; z-index: 9; box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
-    }
-    .rec-help-wrap:hover .rec-help-popover, .rec-help-wrap:focus-within .rec-help-popover { display: block; }
-    .rec-top-help {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin: -8px 0 12px;
-    }
-    .rec-top-help .rec-help-wrap { margin: 0; }
-    .rec-top-help .rec-help-popover { left: auto; right: 0; }
     /* Liberação supervisor — mesmo padrão visual da Expedição (exp-divergencias-wrap). */
     .wms-rec-liberacao-wrap {
       display: none;
@@ -900,28 +972,14 @@
   <div class="wms-rec-container">
     <div class="wms-rec-header">
       <h2><i class="bx bx-download"></i> Recebimento (NF-e)</h2>
-      <button type="button" class="btn-filtro btn-filtro-limpar" id="btnVoltarHub"><i class="bx bx-arrow-back"></i> Estoque</button>
-    </div>
-    <div class="rec-top-help">
-      <div class="rec-help-wrap" id="recHelpConferenciaWrap">
-        <button type="button" class="rec-help-btn" aria-label="Regras da conferência"><i class="bx bx-help-circle"></i> Regras da conferência</button>
-        <div class="rec-help-popover">
-          Preencha os itens e clique em <strong>Salvar conferência</strong> para gravar: na coluna <strong>Status</strong> do grid aparece <strong>✓</strong> (conferência gravada) junto ao farol; passe o mouse na célula para o texto completo.<br/>
-          O nome do <strong>conferente</strong> (quem recebeu na doca) e a <strong>data de recebimento</strong> (dia em que a mercadoria entrou) são obrigatórios ao encerrar; a data pode ser retroativa e passa a valer nos relatórios de estoque/movimentação.<br/>
-          Em <strong>Salvar de-para</strong>, ao salvar, grava o mapeamento código NF → código do dono (desmarque se não quiser alterar).<br/>
-          <strong>Etiquetas:</strong> ao clicar, escolha <strong>1 por item</strong>, <strong>quantidade fixa por item</strong> (ex.: 2 etiquetas/pallet) ou <strong>1 por unidade da Qtd recebida</strong>. NF encerrada também pode imprimir.
-        </div>
-      </div>
-      <div class="rec-help-wrap">
-        <button type="button" class="rec-help-btn" aria-label="Regras de sugestão de produto"><i class="bx bx-help-circle"></i> Regras de sugestão de Produto dono</button>
-        <div class="rec-help-popover">Digite o código de <strong>estoque</strong> completo (ex.: <code>6.03.01.001.BN</code> — sufixo com letras importa; no Mana o sufixo numérico segue o <code>cProd</code>, ex. <code>6210934500</code> → <code>6.21.09.345.00</code>). Busque por nome se não aparecer na lista. Se não existir, use <strong>Cadastrar produto</strong>. Marque <strong>Salvar de-para</strong> para ligar o <code>cProd</code> da NF ao código interno.</div>
-      </div>
+      <p>Confere a NF-e de entrada, dá entrada no saldo do dono e libera o produto para separação.</p>
     </div>
 
     <div class="tabs tabs-com-icones">
       <button type="button" class="tab-btn active" data-tab="filtros"><i class="bx bx-filter-alt"></i> Filtros</button>
       <button type="button" class="tab-btn" data-tab="grid"><i class="bx bx-grid-alt"></i> Grid</button>
       <button type="button" class="tab-btn" data-tab="dados"><i class="bx bx-edit"></i> Dados</button>
+      <button type="button" class="tab-btn" data-tab="comousar"><i class="bx bx-book-open"></i> Como usar</button>
     </div>
 
     <div class="tab-content active" id="tab-filtros">
@@ -1052,8 +1110,16 @@
                 <select id="import_cd_dono" class="form-control"><option value="">—</option></select>
               </div>
               <div>
+                <label for="import_codigo_carga">Carga de crossdock</label>
+                <input type="text" id="import_codigo_carga" class="form-control" maxlength="40" placeholder="Opcional. Vazio importa como sempre." />
+              </div>
+              <div>
                 <label for="import_arquivo">XML *</label>
-                <input type="file" id="import_arquivo" name="arquivo" accept=".xml,application/xml,text/xml" class="form-control" required />
+                <div class="wms-file-linha">
+                  <input type="file" id="import_arquivo" name="arquivo" accept=".xml,application/xml,text/xml" class="wms-file-nativo" required />
+                  <label class="btn-filtro btn-filtro-limpar" for="import_arquivo"><i class="bx bx-folder-open"></i> Escolher arquivo</label>
+                  <span class="wms-file-nome" data-wms-file-nome="import_arquivo">Nenhum arquivo escolhido</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1082,6 +1148,7 @@
               </button>
             </div>
           </div>
+          <p id="recTrocarDonoAviso" class="hint rec-trocar-dono-aviso" role="status"></p>
         </div>
         <h4 style="margin: 16px 0 8px; font-size: 15px;">Itens (XML)</h4>
         <div id="wmsRecNfEncerradaBanner" style="display: none; margin-bottom: 10px;"></div>
@@ -1166,19 +1233,32 @@
           </div>
         </div>
 
+        <div id="painelColetorRecebimento" class="wms-coletor-painel">
+          <label for="wmsRecColetorCodigo">Leitura do coletor (opcional)</label>
+          <input type="text" id="wmsRecColetorCodigo" class="form-control" maxlength="128" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Código de barras ou código do produto" />
+          <p id="wmsRecColetorMsg" class="wms-coletor-msg" role="status" aria-live="polite"></p>
+          <div id="wmsRecColetorConfirma" class="wms-coletor-confirma" hidden>
+            <span>Descrição</span><strong data-k="descricao"></strong>
+            <span>SKU</span><strong data-k="sku"></strong>
+            <span>Unidade</span><strong data-k="unidade"></strong>
+            <span>Disponível</span><strong data-k="qtd"></strong>
+          </div>
+          <p class="hint" style="margin:6px 0 0;font-size:12px;color:#64748b;">Enter confirma a leitura. Tab segue para o próximo campo. Leitura repetida imediata é ignorada. A leitura preenche o produto do item correspondente. Não salva e não encerra a NF.</p>
+        </div>
         <div id="wmsRecDetalheLinhas"></div>
         <div class="filtros-actions" style="margin-top: 16px;">
           <button type="button" id="btnImprimirListaConferencia" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-list-ul"></i> Lista conferência</button>
           <button type="button" id="btnImprimirEtiquetas" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-printer"></i> Etiquetas</button>
+          <button type="button" id="btnAcondicionarRecebimento" class="btn-filtro btn-filtro-aplicar" style="display:none;" title="Escolher a posição desta NF encerrada"><i class="bx bx-map-pin"></i> Acondicionar</button>
           <button type="button" id="btnEncerrarRecebimento" class="btn-filtro btn-filtro-novo"><i class="bx bx-lock-alt"></i> Encerrar NF</button>
           <button type="button" id="btnReabrirRecebimento" class="btn-filtro btn-filtro-aplicar" style="display:none;"><i class="bx bx-lock-open-alt"></i> Reabrir NF</button>
           <button type="button" id="btnSalvarConferencia" class="btn-filtro btn-filtro-novo"><i class="bx bx-save"></i> Salvar conferência</button>
           <button type="button" id="btnFecharDetalhe" class="btn-filtro btn-filtro-limpar"><i class="bx bx-arrow-back"></i> Voltar</button>
         </div>
       </div>
-      <!-- Painel crossdock: desligado na UI (prioridade estoque de terceiros). Reativar em script: WMS_REC_CROSSDOCK_UI_ENABLED = true -->
-      <div class="filtros-box" id="painelCrossdock" style="display: none;" aria-hidden="true">
+      <div class="filtros-box" id="painelCrossdock">
         <h3><i class="bx bx-package"></i> Crossdocking em lote</h3>
+        <p class="crossdock-hint">Vincular, desvincular ou trocar a fase não altera saldo, conferência nem status da NF. A carga associada não é expedida daqui.</p>
         <div class="filtros-grid" style="grid-template-columns: 1.2fr 1.2fr 1fr 1fr;">
           <div>
             <label for="crossdock_codigo">Código do lote *</label>
@@ -1186,7 +1266,7 @@
           </div>
           <div>
             <label for="crossdock_nome">Nome do lote</label>
-            <input type="text" id="crossdock_nome" class="form-control" maxlength="120" placeholder="Ex.: Embarcador Mana — manhã" />
+            <input type="text" id="crossdock_nome" class="form-control" maxlength="120" placeholder="Ex.: Embarcador — manhã" />
           </div>
           <div>
             <label for="crossdock_janela" title="Opcional. Útil no crossdock para janela de saída; no recebimento puro pode ficar em branco.">Previsão operacional (opcional)</label>
@@ -1197,9 +1277,32 @@
             <input type="text" id="crossdock_obs" class="form-control" maxlength="255" placeholder="Opcional" />
           </div>
         </div>
+        <label class="crossdock-hint" for="crossdock_exigir_seq_novo">
+          <input type="checkbox" id="crossdock_exigir_seq_novo" />
+          Exigir sequência neste lote (RECEBIMENTO → SEPARACAO → PRE_EMBARQUE → EMBARCADO → ENCERRADO). Desmarcado, a troca continua livre.
+        </label>
         <div class="filtros-actions" style="margin-top: 6px;">
           <button type="button" id="btnCriarLoteCrossdock" class="btn-filtro btn-filtro-novo"><i class="bx bx-plus-circle"></i> Criar lote</button>
-          <button type="button" id="btnAtualizarLotesCrossdock" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-refresh"></i> Atualizar lotes</button>
+        </div>
+        <div class="filtros-grid" style="margin-top:14px; grid-template-columns: 1fr 1fr auto;">
+          <div>
+            <label for="crossdock_filtro_codigo">Filtrar código</label>
+            <input type="text" id="crossdock_filtro_codigo" class="form-control" maxlength="40" placeholder="Parte do código" />
+          </div>
+          <div>
+            <label for="crossdock_filtro_fase">Filtrar fase</label>
+            <select id="crossdock_filtro_fase" class="form-control">
+              <option value="">Todas</option>
+              <option value="RECEBIMENTO">RECEBIMENTO</option>
+              <option value="SEPARACAO">SEPARACAO</option>
+              <option value="PRE_EMBARQUE">PRE_EMBARQUE</option>
+              <option value="EMBARCADO">EMBARCADO</option>
+              <option value="ENCERRADO">ENCERRADO</option>
+            </select>
+          </div>
+          <div class="filtros-actions" style="align-items: flex-end;">
+            <button type="button" id="btnAtualizarLotesCrossdock" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Filtrar</button>
+          </div>
         </div>
         <div style="margin-top:14px;">
           <label for="crossdock_lote_select">Lote selecionado</label>
@@ -1207,6 +1310,7 @@
             <option value="">Selecione...</option>
           </select>
         </div>
+        <p id="crossdock_carga_atual" class="crossdock-hint">Lote sem carga programada.</p>
         <div class="filtros-grid" style="margin-top:10px; grid-template-columns: 1.5fr 1fr;">
           <div>
             <label for="crossdock_nfes">Anexar NF-e no lote (CD_NFE ou chave 44 dígitos; separados por vírgula)</label>
@@ -1221,12 +1325,54 @@
               <option value="EMBARCADO">EMBARCADO</option>
               <option value="ENCERRADO">ENCERRADO</option>
             </select>
+            <label class="crossdock-hint" for="crossdock_exigir_seq">
+              <input type="checkbox" id="crossdock_exigir_seq" />
+              Exigir sequência de fases neste lote
+            </label>
+          </div>
+        </div>
+        <div class="filtros-grid" style="margin-top:10px; grid-template-columns: 1fr auto auto;">
+          <div>
+            <label for="crossdock_cd_carga">Carga programada (opcional, código já existente)</label>
+            <input type="number" id="crossdock_cd_carga" class="form-control" min="1" step="1" placeholder="CD_CARGA do mesmo tenant" />
+          </div>
+          <div class="filtros-actions" style="align-items: flex-end;">
+            <button type="button" id="btnAssociarCargaCrossdock" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-link"></i> Associar carga</button>
+          </div>
+          <div class="filtros-actions" style="align-items: flex-end;">
+            <button type="button" id="btnLimparCargaCrossdock" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Remover carga</button>
           </div>
         </div>
         <div class="filtros-actions">
           <button type="button" id="btnVincularNfesLote" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-link"></i> Anexar NF-e</button>
           <button type="button" id="btnMudarFaseLote" class="btn-filtro btn-filtro-novo"><i class="bx bx-transfer"></i> Atualizar fase</button>
         </div>
+        <div id="crossdockNfesLista" style="margin-top: 12px;"></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-comousar">
+      <div class="filtros-box wms-como-usar">
+        <h3>Para que serve</h3>
+        <p>Dá entrada na NF do fornecedor no dono certo. O saldo só passa a contar esta nota quando o recebimento está encerrado.</p>
+        <h3>O que o operador faz</h3>
+        <ol>
+          <li>Escolha o <strong>dono do estoque</strong> antes de importar o XML. O dono é de quem é a mercadoria, não o CNPJ do fornecedor.</li>
+          <li>Na aba Dados, ligue cada item ao produto do dono. Marque <strong>Salvar de-para</strong> quando o código da NF não é o código interno. Confira o fator: quantidade da NF vezes fator é a quantidade de estoque.</li>
+          <li>Preencha lote e validade quando o produto controla. Informe o conferente e a data em que a carga entrou na doca.</li>
+          <li><strong>Salvar conferência</strong> grava a nota e ela continua aberta. O farol amarelo é conferência salva. O verde é nota só importada.</li>
+          <li><strong>Encerrar NF</strong> é o passo que faz a quantidade entrar no saldo. O farol vermelho é recebimento encerrado. Gere as etiquetas se a operação pedir.</li>
+          <li>No XML, o campo <strong>Carga de crossdock</strong> é opcional. Preenchido, a nota importada entra naquela carreta. Vazio, a importação segue como antes.</li>
+          <li>Nota que está numa carga de crossdock ativa não imprime etiqueta por volume. Imprime uma etiqueta da NF e uma da carga. A etiqueta por volume continua no estoque normal.</li>
+          <li>Dono errado: use <strong>Corrigir dono</strong>. Não apague a NF e não arrume isso na separação.</li>
+        </ol>
+        <h3>O que esta tela não faz</h3>
+        <ul>
+          <li>Salvar a conferência não coloca a nota no saldo. Só o encerramento.</li>
+          <li><strong>Reabrir NF</strong> pede motivo. A nota deixa de entrar na conta do saldo. Não grava movimento de estorno. Para a quantidade voltar à conta, corrija e encerre de novo.</li>
+          <li>Cross-dock na aba Dados só agrupa a nota num lote. Não tira mercadoria do saldo e não confirma expedição.</li>
+          <li>O texto longo do dia está no <a href="/modulos/estoque/manual-operacional-wms.html#recebimento" target="_blank" rel="noopener">manual operacional</a>.</li>
+        </ul>
       </div>
     </div>
 
@@ -1357,6 +1503,8 @@
     </div>
   </div>
 
+  <script src="/js/wms-coletor-leitura.js?v=20261203-fase3-fefo"></script>
+  <script src="/js/wms-file-escolher.js?v=20261203"></script>
   <script src="/js/cache-buster.js?v=202612091200"></script>
   <script src="/js/utils.js"></script>
   <script>
@@ -1368,6 +1516,6 @@
       }
     })();
   </script>
-  <script src="js/script.js?v=20260915-conf-layout"></script>
+  <script src="js/script.js?v=20261204-carga"></script>
 </body>
 </html>

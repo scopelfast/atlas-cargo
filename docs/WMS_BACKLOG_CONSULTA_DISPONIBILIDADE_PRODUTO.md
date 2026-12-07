@@ -2,7 +2,7 @@
 
 **Status:** planejado (não implementado)  
 **Prioridade sugerida:** após fechar o ciclo piloto **recebimento → OPL → carga → NF saída → expedição**  
-**Registrado em:** maio/2026 (piloto Nutriville)
+**Registrado em:** maio/2026 (piloto Cliente 02)
 
 ---
 

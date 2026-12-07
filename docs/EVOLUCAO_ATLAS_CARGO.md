@@ -2,7 +2,7 @@
 
 O que já mudou nesta máquina e o que ainda falta. Atualizar este arquivo quando um item sair de “falta” para “feito”.
 
-Atualizado em 26/11/2026.
+Atualizado em 03/12/2026.
 
 Como subir e o padrão visual: `docs/REPAGINACAO_ATLAS_CARGO.md`. Produto e logo: `docs/PRODUTO_E_LOGO.md`.
 
@@ -39,6 +39,13 @@ Como subir e o padrão visual: `docs/REPAGINACAO_ATLAS_CARGO.md`. Produto e logo
 | 26/11 | Atlas Pay **Fase 3** (uso): fechamento periódico, D5 `America/Sao_Paulo`, geração explícita de cobrança; correções finais fuso + HTTP 403 FIN_*; testes **32/0/0**. |
 | 26/11 | Atlas Pay **Fase 4** (inadimplência): **CONCLUÍDA E VALIDADA TECNICAMENTE NO AMBIENTE LOCAL** — regra definitiva (ABERTA não vencida → warning; 403 só vencida+BLOQUEIO); fail-open com warning; testes F4 **29/0/0** + regressão F3/P2/P1. Doc: `docs/ATLAS_PAY_FASE4_INADIMPLENCIA.md`. Produção externa não autorizada. |
 | 27/11 | Atlas Pay **Fases 1–4 ENCERRADAS no HML local**: D-01 (remoção motorista cancela CONEXAO se CONFIRMADA) + D-02 (origem TORRE/MOTORISTA); suíte D-01/D-02 **16/0**; homologação UI **13/13**; regressão P2/P1/F3/F4 verdes. Doc: `docs/ATLAS_PAY_FECHAMENTO_FASES_1_A_4.md`. Pix/Fase 5 não iniciada. |
+| 03/12 | WMS **Fase 0 encerrada com ressalva**. Auth dos quatro routers, teto da baixa e transferência (saldo oficial, lock, idempotência, estorno, tenant) conferidos no código e reexecutados fora de `atlas_cargo_prd`: 7 testes sem banco operacional e 12 no banco descartável. Reabertura de NF **não** foi resolvida. Tela de posição ainda soma só quantidade positiva. Detalhe: `docs/EVOLUCAO_WMS_PLANO_MESTRE.md`, seção 13. |
+| 03/12 | WMS **Fase 1 (cross-dock) no menu**. Item `6.3.Crossdocking` (`estoque-crossdock`), liberado para `admin`. Tela com filtros, lotes, operação e memorial, nos modos claro e escuro. Texto: `docs/MEMORIAL_WMS_CROSSDOCK.md`. Scripts aplicados em `atlas_cargo_prd`: `adicionar_wms_crossdock_fase1_postgres.sql` e `menu_estoque_crossdock_postgres.sql`. Sem lote de teste. |
+| 03/12 | WMS **posição de estoque passa a identificar cross-dock**. Saldo, reserva e disponível continuam os de antes. A quantidade vinculada ao lote e o código do lote aparecem na posição já existente (impressão e CSV). Sem coluna nova e sem gravação em `atlas_cargo_prd`. Prova: `backend/test/wms-fase2/`, 22 testes. Detalhe: `docs/EVOLUCAO_WMS_PLANO_MESTRE.md`, seção 15. |
+| 03/12 | WMS **Fase 3 — coletor por teclado e sugestão FEFO**. Campo opcional no recebimento e na separação, e tela **6.4.Coletor** (`estoque-coletor`) no código. Enter lê o código, Tab segue o campo, leitura repetida imediata é ignorada. A confirmação mostra descrição, SKU, unidade e disponível. A sugestão ordena lotes pela validade mais próxima, deixa lote sem validade por último, não sugere vencido e não passa do disponível. Não reserva e não movimenta. O script `backend/scripts/menu_estoque_coletor_postgres.sql` só cria a atividade; a seção 16.2 não registra a aplicação dele em `atlas_cargo_prd`. Detalhe: `docs/EVOLUCAO_WMS_PLANO_MESTRE.md`, seção 16. |
+| 03/12 | WMS **posição de estoque alinhada à fórmula oficial** e **Fase 4 — endereço informativo**. A posição soma a quantidade numérica da NF encerrada, também zero e negativa, e continua somando o ledger. O endereço diz onde o SKU está e não muda saldo, reserva nem disponível. Menu **6.5.Endereços**, ainda sem rodar o script em `atlas_cargo_prd`. Detalhe: `docs/EVOLUCAO_WMS_PLANO_MESTRE.md`, seção 17. |
+| 03/12 | Aba **Como usar** no cadastro, recebimento, separação, cargas, expedição, baixas, relatórios, transferências, valor e cobrança. Três blocos: para que serve, o que o operador faz, o que a tela não faz. Inventário segue com Manual operador e Orientação técnica; a orientação deixou de dizer que o encerramento não existe. Coletor, cross-dock e endereços mantêm o memorial. |
+| 03/12 | Consolidação documental do WMS. O quadro abaixo separa código, teste e script em `atlas_cargo_prd`. Esta passagem não reexecutou suíte e não consultou o banco. |
 
 ## Login, o que a imagem precisaria ter
 
@@ -138,3 +145,67 @@ Torre: **Esqueci minha senha** em `/recuperar-senha.html` (login, nome ou e-mail
 - Script: `backend/scripts/apoio_whatsapp_log_postgres.sql`. Teste: `node backend/scripts/test_apoio_whatsapp.js`.
 
 **Ativação operacional (26/11, `atlas_cargo_prd` local):** canal Switch do `default` **ok** (endpoint oficial, método POST, token preenchido, userId/queueId presentes). `whatsapp_destino_suporte` = **vazio**; `TELEFONE_SUPORTE` = **vazio**. Destino mantido vazio (não inventado). Teste E2E de envio painel/motorista **não executado** — bloqueado até a Atlas informar o número.
+
+## WMS — estado vigente
+
+Registro consolidado em 03/12/2026. O detalhe das fases 0 a 4 está em `docs/EVOLUCAO_WMS_PLANO_MESTRE.md` (seções 13 a 17 e o quadro da seção 18). O inventário está em `docs/WMS_INVENTARIO_ORIENTACAO_PROCESSO.md`. O endereçamento operacional está em `docs/EVOLUCAO_WMS_ENDERECAMENTO_COLETOR_PROJETO.md`.
+
+Esta consolidação leu o código e as suítes que estão no repositório. Não reexecutou teste e não consultou `atlas_cargo_prd`. Onde um documento anterior registrou aplicação de script, isso continua como registro daquele dia, não como nova conferência do banco. Onde não há esse registro, o script fica pendente de confirmação: não se marca como aplicado.
+
+O saldo oficial continua por SKU: quantidade numérica da NF encerrada mais a soma do ledger. Lote, validade, endereço informativo e ocupação não substituem essa conta.
+
+| Código | Testes registrados | Script em `atlas_cargo_prd` | O quê |
+| --- | --- | --- | --- |
+| Implementado | Suíte `backend/test/wms-fase0/`, reexecutada em 03/12/2026: 7 sem banco operacional e 12 em banco descartável. O teste recusa `atlas_cargo_prd` | A suíte não grava no operacional | Fase 0: auth dos quatro routers, teto da baixa, transferência com a fórmula oficial, lock, idempotência, cancelamento com estorno e isolamento de tenant |
+| Implementado | Suíte `backend/test/wms-fase1/` em 03/12/2026: 6 sem banco operacional e 8 no descartável | Registro da seção 14: `adicionar_wms_crossdock_fase1_postgres.sql` e `menu_estoque_crossdock_postgres.sql` aplicados neste `atlas_cargo_prd` (índice único criado, 0 grupos duplicados, menu no código 63). Esta consolidação não reconsultou o banco. Nenhum lote de teste foi gravado | Fase 1: cross-dock utilizável, sem mudar saldo. Memorial: `docs/MEMORIAL_WMS_CROSSDOCK.md` |
+| Implementado | Suíte `backend/test/wms-fase2/` em 03/12/2026: 8 sem banco operacional e 13 no descartável | Nenhum script | Classificação de cross-dock na posição. A quantidade vinculada e o código do lote aparecem. Saldo, reserva e disponível não mudam |
+| Implementado | Suíte `backend/test/wms-fase3/` em 03/12/2026: 5 sem banco operacional e 2 no descartável | A seção 16.2 registra que nenhum script foi executado no operacional. O menu depende de `menu_estoque_coletor_postgres.sql`, que continua pendente de aplicação | Fase 3: coletor por teclado e sugestão FEFO só de leitura. Não reserva e não movimenta. Lote vencido não entra |
+| Implementado | Suíte `backend/test/wms-posicao-consistencia/` em 03/12/2026: 11 casos no descartável | Nenhum script | Posição soma a quantidade numérica da NF encerrada, também zero e negativa, e continua somando o ledger |
+| Implementado | Suíte `backend/test/wms-fase4/` em 03/12/2026: 6 sem banco operacional e 5 no descartável. O script rodou só no banco temporário | Pendente: `adicionar_wms_endereco_informativo_postgres.sql` e `menu_estoque_enderecos_postgres.sql`. A seção 17.4 registra que não foram executados em `atlas_cargo_prd` | Fase 4: endereço informativo. Diz onde o SKU está. Não grava quantidade nem movimento |
+| Implementado | Suíte `backend/test/wms-fase5/` presente. O teste recusa `atlas_cargo_prd` e aplica o script só no banco temporário. Esta consolidação não reexecutou a suíte e não inventa contagem de verdes | Pendente: `adicionar_wms_ocupacao_endereco_postgres.sql`, e antes dele os dois scripts do endereço informativo. Sem registro de aplicação no operacional | Pacote 1 de ocupação: tipo, capacidade, ocupação, movimento de endereço e conta `sem_endereco`. A ocupação distribui o saldo oficial. Não é segundo estoque. Sem putaway de tela e sem gancho em encerrar, reservar ou expedir |
+| Implementado | Suíte automatizada não localizada. O roteiro `docs/WMS_INVENTARIO_ROTEIRO_TESTES.md` cobre a fase 1 do inventário e não registra execução | Scripts existem e são idempotentes. Aplicação em `atlas_cargo_prd` não reconfirmada nesta consolidação. Não marcar como aplicado | Inventário geral, carga inicial e cíclico (fase 3a, seis critérios, política `MANTER`). Encerrar grava `INVENTARIO_AJUSTE` por SKU, chave `INV_AJUSTE\|I{id}\|P{produto}`, `ON CONFLICT DO NOTHING` |
+| Implementado | Suíte automatizada não localizada | O DDL da 3b está em `adicionar_status_recontagem_inventario_postgres.sql`. Aplicação não reconfirmada. As fases 3b.1 a 3b.6 abaixo não criam tabela nova, salvo a transferência | Fase 3b: status da linha, tolerância, recontagem, aprovação e bloqueio do encerramento só no cíclico |
+| Implementado | Suíte automatizada não localizada | Sem DDL próprio | 3b.1: edição de contada, lote e validade; dividir linha; excluir linha; reabrir; auto-heal de `ST_LINHA` |
+| Implementado | A trava de saldo da transferência está na suíte da Fase 0. O módulo (preview, PDF, auto-cadastro) não tem suíte própria localizada | `criar_wms_transferencia_dono_postgres.sql`. Aplicação não reconfirmada | 3b.2: incluir SKU manual no inventário aberto e transferência entre donos, com cancelamento que estorna no ledger (`EST\|TRANSF\|{id}`) |
+| Implementado | Suíte automatizada não localizada | `wms_diagnostico_nf_nao_soma_postgres.sql` é consulta. Não altera estrutura | 3b.3: diagnóstico de SKU na posição e na movimentação |
+| Implementado | Suíte automatizada não localizada | Sem DDL | 3b.4: auditoria de saúde do estoque, aba em Relatórios |
+| Implementado | Suíte automatizada não localizada | Sem DDL | 3b.5: trava de encerramento da NF quando o item tem produto e `qtdRecebida` vazio. Zero explícito passa. Salvar a conferência em branco continua |
+| Implementado | Suíte automatizada não localizada | Sem DDL | 3b.6: reservas OPL órfãs, consulta e limpeza só do que estiver órfão na hora da chamada |
+| Implementado, com caminho antigo se a coluna não existir | Suíte automatizada não localizada | Pendente de confirmação: `adicionar_dh_primeiro_encerramento_nfe_postgres.sql`. O código usa `information_schema` e, sem a coluna, grava só `DH_ENCERRAMENTO` | 3b.7: `DH_PRIMEIRO_ENCERRAMENTO` não é sobrescrito na reabertura. O relatório de movimentação usa essa data quando a coluna existe |
+| Não implementado | — | — | Inventário 3c (calendário e KPI) e 3d (contagem cega no celular). Saldo oficial por lote. `CD_ENDERECO` na linha do inventário |
+| Não implementado | — | — | Modo direto e híbrido do cross-dock. Fase 5 do plano (layout, onda, volume, agenda, preço, viagem além do rascunho). Pacotes 2 a 7 do endereçamento: unidade logística, putaway, coletor de gravação, picking por endereço, inventário por endereço e packing |
+| Limitação aceita | O teste da Fase 0 só mostra o efeito na fórmula. Não chama a reabertura | Sem script | Reabertura de NF continua só com motivo. O ledger não liga o movimento à NF |
+
+### Reabertura do inventário, como o código faz
+
+O botão **Reabrir** aparece com o documento `CANCELADO` ou `ENCERRADO`.
+
+- `CANCELADO` volta para `EM_CONTAGEM` e não mexe no ledger.
+- `ENCERRADO` grava um `INVENTARIO_AJUSTE` inverso por movimento daquele documento. A chave do estorno é `INV_ESTORNO_REABERTURA|I{id}|P{produto}|M{movimento}`, com `ON CONFLICT DO NOTHING`. A chave original é renomeada para `INV_AJUSTE_REABERTO|...`, para um encerramento seguinte poder gravar de novo. O movimento antigo permanece. As linhas de `WMS_INVENTARIO_SALDO_LOTE` daquele inventário são apagadas quando a tabela existe. O documento volta para `EM_CONTAGEM`.
+- Uma segunda reabertura, com o documento já em contagem, responde 409. Não estorna de novo.
+
+`WMS_INVENTARIO_SALDO_LOTE` guarda a quantidade contada por lote e validade. A posição mostra essas linhas como detalhe. O saldo do SKU não é a soma delas.
+
+### Scripts pendentes de aplicação
+
+Sem autorização e sem conferência nova do banco, não rodar nada em `atlas_cargo_prd`.
+
+1. `backend/scripts/menu_estoque_coletor_postgres.sql` — menu 6.4. O coletor já responde pela API; o item de menu não tem registro de aplicação.
+2. `backend/scripts/adicionar_wms_endereco_informativo_postgres.sql` e `backend/scripts/menu_estoque_enderecos_postgres.sql` — endereço informativo.
+3. `backend/scripts/adicionar_wms_ocupacao_endereco_postgres.sql` — só depois dos dois anteriores.
+4. `backend/scripts/adicionar_dh_primeiro_encerramento_nfe_postgres.sql` — enquanto não houver confirmação de que a coluna já existe.
+
+Os scripts de inventário e de transferência (`criar_wms_inventario_postgres.sql`, `adicionar_tipo_ciclico_inventario_postgres.sql`, `adicionar_status_recontagem_inventario_postgres.sql`, `adicionar_wms_inventario_saldo_lote_postgres.sql`, `criar_wms_transferencia_dono_postgres.sql`) estão no repositório. Esta consolidação não comprovou se já rodaram em `atlas_cargo_prd`.
+
+O cross-dock da Fase 1 não entra nesta lista: a seção 14 do plano mestre registra a aplicação em 03/12/2026. O texto antigo que mandava rodar de novo esse script estava desatualizado.
+
+### Próximo caminho
+
+1. Esta consolidação documental.
+2. Implantar o endereçamento no operacional só com autorização: primeiro os scripts do endereço informativo, depois o do Pacote 1, e só então validar depósito, endereço e a conta `sem_endereco` no `atlas_cargo_prd`.
+3. Pacote 2 (unidade, lote e volume), depois de o Pacote 1 estar aplicado e a suíte `backend/test/wms-fase5/` continuar verde. O Pacote 2 ainda não tem código.
+4. Putaway, movimentação e coletor que grava tarefa.
+5. Picking por endereço, inventário por endereço e packing/expedição.
+6. As outras evoluções do WMS: modo direto do cross-dock se o cliente decidir, calendário do cíclico, rastro `ENTRADA_NF` e o restante da fase 5 do plano.
+
+Nenhuma dessas etapas começa nesta consolidação. A reabertura de NF com vínculo no ledger continua fora.

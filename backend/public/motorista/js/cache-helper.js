@@ -136,7 +136,15 @@ async function postComFila(url, dados, tipoFila = 'acao') {
     });
 
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+      let msg = `HTTP ${response.status}`;
+      try {
+        const body = await response.json();
+        if (body && (body.message || body.error)) msg = String(body.message || body.error);
+      } catch (_) { /* corpo vazio */ }
+      if (response.status >= 400 && response.status < 500) {
+        return { success: false, online: true, fila: false, erro: msg };
+      }
+      throw new Error(msg);
     }
 
     const resultado = await response.json();

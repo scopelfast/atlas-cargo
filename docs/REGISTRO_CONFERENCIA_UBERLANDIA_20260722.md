@@ -1,10 +1,10 @@
-# Registro — Conferência em lote Uberlândia (NF Nutriville)
+# Registro — Conferência em lote Uberlândia (NF Cliente 02)
 
 **Data da gravação:** 22/07/2026  
 **Tenant:** `default`  
-**Dono do estoque:** `2` — Nutriville  
+**Dono do estoque:** `2` — Cliente 02  
 **Ação:** apenas **Salvar conferência** (não houve Encerrar)  
-**Conferente gravado:** `Uberlândia / planilha LISTA CONFERENCIA NUTRI`  
+**Conferente gravado:** `Cidade Teste / planilha LISTA CONFERENCIA CLIENTE 02`  
 **Data de recebimento (doca):** `2026-07-06`  
 **Usuário técnico no banco:** `SCRIPT_UBERLANDIA` (`SG_USER_CONFERENCIA`)
 
@@ -17,7 +17,7 @@ Dar entrada operacional nas 10 NF-e que estavam só importadas, preenchendo **qu
 | Fonte | Caminho / conteúdo |
 |--------|---------------------|
 | Itens das NF (export WMS) | `c:\Users\scope\Downloads\wms-recebimento-entrada-itens-20260722.csv` (264 linhas / 10 NF) |
-| Conferência física | `c:\Users\scope\OneDrive\Área de Trabalho\LISTA CONFERENCIA NUTRI - UBERLANDIA.xlsx` — aba **RELAÇÃO** (qtd Total + validade); aba **LISTA CONFERENCIA** só para reforçar **validade mais curta** quando havia mais de uma |
+| Conferência física | `planilha LISTA CONFERENCIA CLIENTE 02.xlsx` — aba **RELAÇÃO** (qtd Total + validade); aba **LISTA CONFERENCIA** só para reforçar **validade mais curta** quando havia mais de uma |
 | Script | `backend/scripts/wms-conferir-uberlandia-lote.js` |
 
 ## NF-e afetadas (CD_NFE → número)

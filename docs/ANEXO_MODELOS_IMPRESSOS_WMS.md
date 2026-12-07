@@ -13,10 +13,10 @@
 |----------|------------|
 | Título | **Conferência / Separação** |
 | Campos manuais | Data, início, término, **Responsável** (linha para assinatura) |
-| Operação | **MANA DO BRASIL S/A - OL** |
+| Operação | **CLIENTE 01 DO BRASIL S/A - OL** |
 | Subtítulo | **PICKING - Romaneio de Separação** + temperatura: **Seco** *ou* **Refrigerado / Congelado** |
 | Rota | Código regional (ex.: `[SC-07]`) + descrição de cidades |
-| Referência arquivo | Data + nome do espelho `.txt` (ex.: `24/04/2026 \| 30.04 Espelho Separação Mana SC - Lote 05 QUINZENA.txt`) |
+| Referência arquivo | Data + nome do espelho `.txt` (ex.: `24/04/2026 \| 30.04 Espelho Separação Cliente 01 SC - Lote 05 QUINZENA.txt`) |
 
 **Bloco por cliente (repete por entrega)**
 
@@ -40,7 +40,7 @@
 
 | Elemento | Conteúdo |
 |----------|----------|
-| Contexto | `[] MANA` **Expedição** — **CARREGAMENTO** |
+| Contexto | `[] CLIENTE 01` **Expedição** — **CARREGAMENTO** |
 | Título | **PICKING - Romaneio de carga** + identificador da carga (ex.: `Gera 445`) |
 | Logística | **Data recebimento**, **Placa** (campo manual) |
 | Conferência | Bloco igual ao espelho (data / hora / responsável) |
@@ -58,7 +58,7 @@
 | Elemento | Conteúdo |
 |----------|----------|
 | Título | **PICKING - Romaneio de carga - Relação de Resfriados e Congelados** + nº carga |
-| Por trecho | **Cliente de Entrega** (ex.: `MANA DO BRASIL S.A. - 1109 - RICKLI`), **Local** (UF \| cidade), **Nota** (número NF) |
+| Por trecho | **Cliente de Entrega** (ex.: `CLIENTE 01 DO BRASIL S.A. - 1109 - RICKLI`), **Local** (UF \| cidade), **Nota** (número NF) |
 | Itens | Código, descrição, unidade, volumes; subtotal **X Vol.** por nota/cliente |
 
 **Uso no sistema:** gerar **duas saídas** da mesma carga programada — (A) **consolidado** motorista/rota + mapa e (B) **checklist frio** por NF/cliente para coleta em câmara.
@@ -67,7 +67,7 @@
 
 ## 3. Espelho de nota (descarga NF-e) — `modelo espelho nota 1.pdf` / `... 2.pdf`
 
-### 3.1 Modelo 1 (ex.: **TIROL** — descarga Mana)
+### 3.1 Modelo 1 (ex.: **TIROL** — descarga Cliente 01)
 
 | Elemento | Conteúdo |
 |----------|----------|
@@ -111,7 +111,7 @@ Cada etiqueta concentra **um item de nota** (ou uma linha de recebimento) com ra
 | **EAN** | `7896294901979` | Barcode EAN13 |
 | **Sequencial etiqueta** | `0000788` | Controle interno / reimpressão |
 | Nome curto / SKU display | `CREME LEITE TP 1 KG` | Segunda linha comercial |
-| **Dono do estoque** | `MANA` | Titular do saldo |
+| **Dono do estoque** | `CLIENTE 01` | Titular do saldo |
 
 **P1 (modelo etiqueta):** **atendido** para levantamento de campos; falta apenas **definição gráfica** (tamanho mm, fontes, margens) se for impressão térmica vs A4.
 

@@ -15,6 +15,9 @@ router.use(requireTenantModule('convocacoes'));
 // Rotas
 router.get('/relatorio', relatorioController.buscarRelatorio);
 router.get('/estatisticas', relatorioController.buscarEstatisticas);
+router.get('/whatsapp-erros', relatorioController.listarFalhasWhatsApp);
+router.post('/whatsapp-erros/dispensar', relatorioController.dispensarFalhaWhatsApp);
+router.post('/whatsapp-erros/reenviar', relatorioController.reenviarFalhaWhatsApp);
 
 module.exports = router;
 

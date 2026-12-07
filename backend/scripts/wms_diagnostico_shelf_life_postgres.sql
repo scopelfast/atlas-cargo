@@ -6,7 +6,7 @@
 -- entra ou NÃO entra no relatório oficial.
 --
 -- Como usar:
---   1. Ajuste TENANT_ID e CD_DONO abaixo (Mana = 1).
+--   1. Ajuste TENANT_ID e CD_DONO abaixo (Cliente 01 = 1).
 --   2. Rode o bloco "DIAGNÓSTICO DETALHADO" para auditoria linha-a-linha.
 --   3. Rode o bloco "RESUMO POR MOTIVO" para ver contagens consolidadas.
 --   4. Rode o bloco "ALÉM DO HORIZONTE" se quiser ver o que está dentro de

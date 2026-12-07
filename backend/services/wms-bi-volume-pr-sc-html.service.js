@@ -9,7 +9,7 @@ function buildBiVolumePrScHtml() {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Maranata · BI Operacional PR/SC (ao vivo)</title>
+<title>BI Operacional PR/SC (ao vivo)</title>
 <meta name="bi-def" content="entrega=unidade-x-dia; nf=nota; v=2026-10-20-select-ux" />
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -40,7 +40,7 @@ aside{
   padding:16px 16px 14px;border-bottom:1px solid var(--line);
   background:radial-gradient(700px 140px at 0% 0%,rgba(227,6,19,.22),transparent 58%);
 }
-/* Duas marcas: Atlas no escuro; Maranata no chip claro (logo nasce p/ fundo branco) */
+/* Duas marcas: Atlas no escuro; Operação no chip claro (logo nasce p/ fundo branco) */
 .brand-pair{
   display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch;
   margin-bottom:10px;
@@ -52,7 +52,7 @@ aside{
 .brand-pair .slot.atlas{
   background:rgba(0,0,0,.22);border:1px solid var(--line);
 }
-.brand-pair .slot.maranata{
+.brand-pair .slot.operacao{
   background:#fff;border:1px solid rgba(255,255,255,.2);
   box-shadow:0 2px 10px rgba(0,0,0,.25);
 }
@@ -208,7 +208,7 @@ td{text-align:right;color:#e8f5ef;font-variant-numeric:tabular-nums}
   height:44px;padding:4px 10px;border-radius:8px;
 }
 .deck-end .pair .slot.atlas{background:rgba(0,0,0,.2);border:1px solid var(--line)}
-.deck-end .pair .slot.maranata{background:#fff;border:1px solid rgba(255,255,255,.15)}
+.deck-end .pair .slot.operacao{background:#fff;border:1px solid rgba(255,255,255,.15)}
 .deck-end .pair img{height:32px;width:auto;max-width:140px;object-fit:contain}
 .deck-end .pair .sep{width:1px;height:26px;background:var(--line)}
 .deck-end .right{font-size:11px;font-weight:650;letter-spacing:.08em;color:#c5ddd2;text-align:right}
@@ -282,9 +282,8 @@ td{text-align:right;color:#e8f5ef;font-variant-numeric:tabular-nums}
     <div class="eyebrow"><i></i> BI operacional</div>
     <div class="brand-pair">
       <div class="slot atlas"><img src="/img/logoAtlasTransparente.png" alt="Atlas Cargo" /></div>
-      <div class="slot maranata"><img src="/img/logo_maranata.png" alt="Maranata Logística" /></div>
     </div>
-    <p class="tagline"><b>Volume · Valor · Seco/Frio</b><br/>PR &amp; SC · Mana + Nutriville</p>
+    <p class="tagline"><b>Volume · Valor · Seco/Frio</b><br/>PR &amp; SC</p>
     <div class="live"><i></i> Ao vivo · visita = dia · frota = carga</div>
   </div>
   <div class="filters">
@@ -297,13 +296,13 @@ td{text-align:right;color:#e8f5ef;font-variant-numeric:tabular-nums}
       </label>
       <div class="chips" id="mesesChips"></div>
     </div>
-    <div><label>Buscar unidade</label><input type="search" id="busca" placeholder="Detroit, Krona, Curitiba..." /></div>
+      <div><label>Buscar unidade</label><input type="search" id="busca" placeholder="Cidade Teste" /></div>
     <div class="row2">
       <div><label>Estado</label>
         <select id="uf"><option value="ALL">PR + SC</option><option value="PR">Paraná</option><option value="SC">Santa Catarina</option></select>
       </div>
       <div><label>Dono</label>
-        <select id="dono"><option value="ALL">Ambos</option><option value="Mana">Mana</option><option value="Nutriville">Nutriville</option></select>
+        <select id="dono"><option value="ALL">Todos os donos</option></select>
       </div>
     </div>
     <div><label>Ordenar ranking</label>
@@ -381,8 +380,6 @@ td{text-align:right;color:#e8f5ef;font-variant-numeric:tabular-nums}
   <div class="deck-end">
     <div class="pair">
       <div class="slot atlas"><img src="/img/logoAtlasTransparente.png" alt="Atlas Cargo" /></div>
-      <div class="sep"></div>
-      <div class="slot maranata"><img src="/img/logo_maranata.png" alt="Maranata Logística" /></div>
     </div>
     <div class="right">ATLAS · UM SISTEMA · DOIS DONOS · ZERO MISTURA</div>
   </div>
@@ -424,6 +421,9 @@ async function carregar(force) {
   boot.classList.remove('err');
   msg.textContent = force ? 'Atualizando da base…' : 'Carregando dados ao vivo da base…';
   const t = token();
+  if (location.search.indexOf('token=') >= 0) {
+    try { history.replaceState(null, '', location.pathname); } catch (_) {}
+  }
   if (!t) {
     boot.classList.add('err');
     msg.innerHTML = 'Faça login no Atlas Cargo e abra este BI de novo.<br/>Ou use a URL com ?token=SEU_JWT';
@@ -444,6 +444,7 @@ async function carregar(force) {
       throw new Error('API antiga sem qtdEntregas — reinicie o servidor Node e recarregue a página (Ctrl+F5).');
     }
     MESES = DATA.meses || [];
+    montarDonos();
     selectedMeses = new Set([...selectedMeses].filter(m => MESES.includes(m)));
     boot.style.display = 'none';
     document.getElementById('app').style.display = 'grid';
@@ -458,6 +459,15 @@ async function carregar(force) {
     boot.classList.add('err');
     msg.textContent = 'Erro ao carregar: ' + (e.message || e);
   }
+}
+
+function montarDonos() {
+  const sel = document.getElementById('dono');
+  const atual = sel.value || 'ALL';
+  const nomes = [...new Set((DATA.series || []).map((s) => s.dono).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="ALL">Todos os donos</option>' +
+    nomes.map((n) => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('');
+  if ([...sel.options].some((o) => o.value === atual)) sel.value = atual;
 }
 
 function montarMesChips() {
@@ -727,7 +737,7 @@ function buildAgendaDays(seriesRows){
           valor: 0,
           _cargas: new Set(),
           porUf: { PR: 0, SC: 0 },
-          porDono: { Mana: 0, Nutriville: 0 },
+          porDono: {},
           unidades: [],
         });
       }
@@ -740,7 +750,7 @@ function buildAgendaDays(seriesRows){
       x.valor += d.valor || 0;
       for (const c of d.cargas || []) x._cargas.add(c);
       if (s.uf === 'PR' || s.uf === 'SC') x.porUf[s.uf] += 1;
-      if (s.dono === 'Mana' || s.dono === 'Nutriville') x.porDono[s.dono] += 1;
+      if (s.dono) x.porDono[s.dono] = (x.porDono[s.dono] || 0) + 1;
       x.unidades.push({
         key,
         nome: s.nome || s.ponto || 'Unidade',
@@ -868,9 +878,7 @@ function renderAgenda(seriesRows, f){
     const ufBits = [];
     if (d.porUf.PR) ufBits.push('PR '+d.porUf.PR);
     if (d.porUf.SC) ufBits.push('SC '+d.porUf.SC);
-    const donoBits = [];
-    if (d.porDono.Mana) donoBits.push('Mana '+d.porDono.Mana);
-    if (d.porDono.Nutriville) donoBits.push('Nutriville '+d.porDono.Nutriville);
+    const donoBits = Object.keys(d.porDono).filter((k) => d.porDono[k]).map((k) => k + ' ' + d.porDono[k]);
     return '<div class="agenda-day'+open+'" data-dia="'+d.dia+'">'+
       '<div class="hd" data-role="day">'+
         '<div class="d"><span class="chev">▶</span>'+diaLabel(d.dia)+'<span>'+fmtN(d.qtdEntregas)+' visita(s)</span></div>'+
@@ -947,7 +955,7 @@ function render(){
       nome: selectedKeys.size + ' unidades',
       cidade: f.uf==='ALL'?'PR + SC':f.uf,
       uf: f.uf==='ALL'?'':f.uf,
-      dono: f.dono==='ALL'?'Mana + Nutriville':f.dono,
+      dono: f.dono==='ALL'?'Todos os donos':f.dono,
       pesoKg:sum(seriesRank,'pesoKg'), pesoSecoKg:sum(seriesRank,'pesoSecoKg'), pesoFrioKg:sum(seriesRank,'pesoFrioKg'),
       valor:sum(seriesRank,'valor'), qtdNf:sum(seriesRank,'qtdNf'),
       qtdEntregas:seriesRank.reduce((a,s)=>a+qtdEnt(s),0), qtdViagens:0, pctSeco:0, pctFrio:0
@@ -959,7 +967,7 @@ function render(){
   } else {
     const seriesRank=seriesBase(f);
     seriesAgenda = seriesRank;
-    const fake={ nome:'Visão geral', cidade:f.uf==='ALL'?'PR + SC':f.uf, uf:f.uf==='ALL'?'':f.uf, dono:f.dono==='ALL'?'Mana + Nutriville':f.dono,
+    const fake={ nome:'Visão geral', cidade:f.uf==='ALL'?'PR + SC':f.uf, uf:f.uf==='ALL'?'':f.uf, dono:f.dono==='ALL'?'Todos os donos':f.dono,
       pesoKg:sum(seriesRank,'pesoKg'), pesoSecoKg:sum(seriesRank,'pesoSecoKg'), pesoFrioKg:sum(seriesRank,'pesoFrioKg'),
       valor:sum(seriesRank,'valor'), qtdNf:sum(seriesRank,'qtdNf'),
       qtdEntregas:seriesRank.reduce((a,s)=>a+qtdEnt(s),0), qtdViagens:0, pctSeco:0, pctFrio:0 };
@@ -986,7 +994,7 @@ function paint(mode,u,meses,units,f){
       (u.cidade||'')+(u.uf?'/'+u.uf:'')+(u.rota!=null?' · rota '+u.rota:'')+
       ' · '+labMes+(mesFoco?' (KPIs do mês)':'');
     document.getElementById('pills').innerHTML=
-      '<span class="pill '+(u.dono==='Nutriville'?'hot':'ok')+'">'+esc(u.dono||'')+'</span>'+
+      '<span class="pill ok">'+esc(u.dono||'Sem dados - Cadastre um cliente')+'</span>'+
       '<span class="pill '+(mesFoco||selectedMeses.size?'hot':'info')+'">'+esc(labMes)+'</span>'+
       '<span class="pill">Seco '+fmtPct(mesFoco?mesFoco.pctSeco:pctS)+'</span>'+
       '<span class="pill">Frio '+fmtPct(mesFoco?mesFoco.pctFrio:pctF)+'</span>';
@@ -996,7 +1004,7 @@ function paint(mode,u,meses,units,f){
     document.getElementById('rankTitle').textContent='Contexto do ranking';
   } else if (mode==='grupo') {
     document.getElementById('titulo').innerHTML=esc(u.nome||'Grupo de unidades');
-    document.getElementById('subtitulo').textContent=labMes+' · '+(f.uf==='ALL'?'PR+SC':f.uf)+' · '+(f.dono==='ALL'?'Mana+Nutriville':f.dono);
+    document.getElementById('subtitulo').textContent=labMes+' · '+(f.uf==='ALL'?'PR+SC':f.uf)+' · '+(f.dono==='ALL'?'Todos os donos':f.dono);
     document.getElementById('pills').innerHTML=
       '<span class="pill ok">Multi-seleção</span>'+
       '<span class="pill hot">'+esc(labMes)+'</span>'+
@@ -1009,7 +1017,7 @@ function paint(mode,u,meses,units,f){
     document.getElementById('rankTitle').textContent='Unidades do grupo';
   } else {
     document.getElementById('titulo').innerHTML='Visão <em>executiva</em>';
-    document.getElementById('subtitulo').textContent=labMes+' · '+(f.uf==='ALL'?'PR+SC':f.uf)+' · '+(f.dono==='ALL'?'Mana+Nutriville':f.dono);
+    document.getElementById('subtitulo').textContent=labMes+' · '+(f.uf==='ALL'?'PR+SC':f.uf)+' · '+(f.dono==='ALL'?'Todos os donos':f.dono);
     document.getElementById('pills').innerHTML='<span class="pill ok">Ao vivo</span><span class="pill hot">'+esc(labMes)+'</span><span class="pill">Seco '+fmtPct(u.pctSeco)+'</span><span class="pill">Frio '+fmtPct(u.pctFrio)+'</span><span class="pill info">'+fmtN(units.length)+' unidades</span>';
     document.getElementById('c1t').textContent='Evolução mensal · peso seco × frio';
     document.getElementById('c2t').textContent='Mix do recorte (ranking)';

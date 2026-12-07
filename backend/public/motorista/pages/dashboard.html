@@ -1462,7 +1462,8 @@
     async function atualizarContadorChat() {
       try {
         const token = localStorage.getItem('token');
-        const idMotorista = motorista?.CDCADASTRO || motorista?.id || motorista?.cdcadastro;
+        const idToken = typeof getMotoristaIdDoToken === 'function' ? getMotoristaIdDoToken() : null;
+        const idMotorista = idToken || motorista?.id || motorista?.CDCADASTRO || motorista?.cdcadastro;
         
         if (!idMotorista) return;
         
@@ -1528,7 +1529,8 @@
     async function carregarEstatisticas() {
       try {
         const token = localStorage.getItem('token');
-        const idMotorista = motorista?.CDCADASTRO || motorista?.id || motorista?.cdcadastro;
+        const idToken = typeof getMotoristaIdDoToken === 'function' ? getMotoristaIdDoToken() : null;
+        const idMotorista = idToken || motorista?.id || motorista?.CDCADASTRO || motorista?.cdcadastro;
         
         if (!idMotorista) return;
 
@@ -1580,7 +1582,10 @@
         }
         
         const data = await response.json();
-        const viagens = data.dados || data || [];
+        const viagens = Array.isArray(data)
+          ? data
+          : (data && Array.isArray(data.dados) ? data.dados
+            : (data && Array.isArray(data.viagens) ? data.viagens : []));
         console.log(`✅ [VIAGENS] ${viagens.length} viagem(ns) em andamento encontrada(s)`);
         return viagens;
       } catch (error) {
@@ -1600,7 +1605,7 @@
           const data = await response.json();
           const convocacoes = data.dados || data || [];
           // Contar só as que estão realmente pendentes (aguardando resposta). Aceitas e recusadas não entram.
-          return convocacoes.filter(c => (c.STATUS || '').toUpperCase() === 'PENDENTE');
+          return convocacoes.filter(c => (c.STATUS || '').toUpperCase() === 'PENDENTE' && Number(c.VIAGEM_JA_FECHADA != null ? c.VIAGEM_JA_FECHADA : c.viagem_ja_fechada) !== 1);
         }
       } catch (error) {
         console.warn('Erro ao buscar convocações:', error);

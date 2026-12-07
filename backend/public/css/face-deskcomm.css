@@ -306,11 +306,7 @@
 }
 
 :is(html, html[data-theme="dark"]) body .tab-btn,
-:is(html, html[data-theme="dark"]) body .tab-btn i,
-:is(html, html[data-theme="dark"]) body .tab-btn span,
-:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn,
-:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn i,
-:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn span {
+:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn {
   background: transparent !important;
   color: var(--dc-muted) !important;
   border: none !important;
@@ -320,15 +316,32 @@
   transition: none !important;
 }
 
+:is(html, html[data-theme="dark"]) body .tab-btn i,
+:is(html, html[data-theme="dark"]) body .tab-btn span,
+:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn i,
+:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn span {
+  background: transparent !important;
+  color: inherit !important;
+  border: none !important;
+  text-decoration: none !important;
+  box-shadow: none !important;
+}
+
 :is(html, html[data-theme="dark"]) body .tab-btn.active,
-:is(html, html[data-theme="dark"]) body .tab-btn.active i,
-:is(html, html[data-theme="dark"]) body .tab-btn.active span,
-:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn.active,
-:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn.active i,
-:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn.active span {
+:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn.active {
   background: transparent !important;
   color: var(--dc-accent) !important;
   border-bottom-color: var(--dc-accent) !important;
+}
+
+:is(html, html[data-theme="dark"]) body .tab-btn.active i,
+:is(html, html[data-theme="dark"]) body .tab-btn.active span,
+:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn.active i,
+:is(html, html[data-theme="dark"]) body .tabs.tabs-com-icones .tab-btn.active span {
+  background: transparent !important;
+  color: inherit !important;
+  border: none !important;
+  text-decoration: none !important;
 }
 
 :is(html, html[data-theme="dark"]) body .filtros-grid label,
@@ -443,24 +456,36 @@ html #contentArea [class*=" bx-"] {
 }
 
 html #contentArea .tab-btn,
-html #contentArea .tab-btn i,
-html #contentArea .tab-btn span,
-html #contentArea .tabs.tabs-com-icones .tab-btn,
-html #contentArea .tabs.tabs-com-icones .tab-btn i,
-html #contentArea .tabs.tabs-com-icones .tab-btn span {
+html #contentArea .tabs.tabs-com-icones .tab-btn {
   color: var(--dc-muted) !important;
   background: transparent !important;
   transition: none !important;
 }
 
+html #contentArea .tab-btn i,
+html #contentArea .tab-btn span,
+html #contentArea .tabs.tabs-com-icones .tab-btn i,
+html #contentArea .tabs.tabs-com-icones .tab-btn span {
+  color: inherit !important;
+  background: transparent !important;
+  border: none !important;
+  text-decoration: none !important;
+}
+
 html #contentArea .tab-btn.active,
-html #contentArea .tab-btn.active i,
-html #contentArea .tab-btn.active span,
-html #contentArea .tabs.tabs-com-icones .tab-btn.active,
-html #contentArea .tabs.tabs-com-icones .tab-btn.active i,
-html #contentArea .tabs.tabs-com-icones .tab-btn.active span {
+html #contentArea .tabs.tabs-com-icones .tab-btn.active {
   color: var(--dc-accent) !important;
   border-bottom-color: var(--dc-accent) !important;
+  background: transparent !important;
+}
+
+html #contentArea .tab-btn.active i,
+html #contentArea .tab-btn.active span,
+html #contentArea .tabs.tabs-com-icones .tab-btn.active i,
+html #contentArea .tabs.tabs-com-icones .tab-btn.active span {
+  color: inherit !important;
+  border: none !important;
+  text-decoration: none !important;
   background: transparent !important;
 }
 
@@ -767,4 +792,165 @@ html[data-theme="dark"] .header-icon-btn-pedidos-acesso.has-pending {
   border-color: #82a077;
   color: #d5e3cf;
   background: rgba(130, 160, 119, 0.16);
+}
+
+/* Aviso do topo: cartão branco. No escuro o texto herdava --dc-text e sumia. */
+html body .toast-message {
+  color-scheme: light !important;
+}
+html body .toast-message.toast-success,
+html body .toast-message.toast-success .toast-content,
+html body .toast-message.toast-success .toast-content span,
+html body .toast-message.toast-success .toast-close,
+html body .toast-message.toast-success .toast-close i {
+  color: #155724 !important;
+  -webkit-text-fill-color: #155724 !important;
+}
+html body .toast-message.toast-success .toast-content > i {
+  color: #2ecc71 !important;
+  -webkit-text-fill-color: #2ecc71 !important;
+}
+html body .toast-message.toast-error,
+html body .toast-message.toast-error .toast-content,
+html body .toast-message.toast-error .toast-content span,
+html body .toast-message.toast-error .toast-close,
+html body .toast-message.toast-error .toast-close i {
+  color: #721c24 !important;
+  -webkit-text-fill-color: #721c24 !important;
+}
+html body .toast-message.toast-error .toast-content > i {
+  color: #e74c3c !important;
+  -webkit-text-fill-color: #e74c3c !important;
+}
+html body .toast-message.toast-warning,
+html body .toast-message.toast-warning .toast-content,
+html body .toast-message.toast-warning .toast-content span,
+html body .toast-message.toast-warning .toast-close,
+html body .toast-message.toast-warning .toast-close i {
+  color: #78350f !important;
+  -webkit-text-fill-color: #78350f !important;
+}
+html body .toast-message.toast-warning .toast-content > i {
+  color: #d97706 !important;
+  -webkit-text-fill-color: #d97706 !important;
+}
+
+/* Confirmação: o mesmo cartão do Atlas Pay (aviso, texto, Confirmar / Cancelar). */
+:is(html, html[data-theme="dark"]) body #confirmModal.modal[style*="display: block"],
+:is(html, html[data-theme="dark"]) body #confirmModal.modal[style*="display:block"] {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(2, 6, 23, 0.72) !important;
+  padding: 16px !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal .modal-content {
+  background: #0f172a !important;
+  color: #e2e8f0 !important;
+  border: 1px solid #1e293b !important;
+  border-radius: 12px !important;
+  width: min(460px, 94vw) !important;
+  max-width: 460px !important;
+  margin: 0 !important;
+  padding: 18px 22px !important;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45) !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal .modal-content h3 {
+  margin: 0 0 10px !important;
+  color: #f8fafc !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.2px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  border: 0 !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal .modal-content h3 > i.bx-error-circle {
+  color: #fbbf24 !important;
+  -webkit-text-fill-color: #fbbf24 !important;
+  font-size: 20px !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal .modal-content h3 > i.bx:not(.bx-error-circle) {
+  display: none !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal #modalMessage,
+:is(html, html[data-theme="dark"]) body #confirmModal .modal-message-body,
+:is(html, html[data-theme="dark"]) body #confirmModal .modal-content p {
+  color: #cbd5e1 !important;
+  text-align: center !important;
+  font-size: 14px !important;
+  line-height: 1.55 !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal #modalMessage strong,
+:is(html, html[data-theme="dark"]) body #confirmModal .modal-message-body strong,
+:is(html, html[data-theme="dark"]) body #confirmModal .convocacao-modal-meta,
+:is(html, html[data-theme="dark"]) body #confirmModal .convocacao-modal-meta strong,
+:is(html, html[data-theme="dark"]) body #confirmModal .convocacao-modal-meta-valor {
+  color: #f8fafc !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  font-weight: 700 !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal .convocacao-modal-alerta {
+  background: #fffbeb !important;
+  border: 1px solid #fcd34d !important;
+  border-left: 4px solid #d97706 !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal #modalMessage .convocacao-modal-alerta,
+:is(html, html[data-theme="dark"]) body #confirmModal #modalMessage .convocacao-modal-alerta p,
+:is(html, html[data-theme="dark"]) body #confirmModal #modalMessage .convocacao-modal-alerta strong,
+:is(html, html[data-theme="dark"]) body #confirmModal .convocacao-modal-alerta__titulo,
+:is(html, html[data-theme="dark"]) body #confirmModal .convocacao-modal-alerta__texto,
+:is(html, html[data-theme="dark"]) body #confirmModal .convocacao-modal-alerta__nota,
+:is(html, html[data-theme="dark"]) body #confirmModal .convocacao-modal-reativar-label {
+  color: #78350f !important;
+  -webkit-text-fill-color: #78350f !important;
+  font-weight: 600 !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal .convocacao-modal-alerta__titulo .bx {
+  color: #b45309 !important;
+  -webkit-text-fill-color: #b45309 !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal .modal-actions {
+  display: flex !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  flex-wrap: wrap !important;
+  border-top: 1px solid #334155 !important;
+  margin-top: 10px !important;
+  padding-top: 14px !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal #confirmYes {
+  background: #0ea5e9 !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  padding: 8px 18px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal #confirmNo {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  -webkit-text-fill-color: #e2e8f0 !important;
+  border: 1px solid #334155 !important;
+  border-radius: 8px !important;
+  padding: 8px 18px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+:is(html, html[data-theme="dark"]) body #confirmModal select,
+:is(html, html[data-theme="dark"]) body #confirmModal input,
+:is(html, html[data-theme="dark"]) body #confirmModal textarea {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border: 1px solid #334155 !important;
 }

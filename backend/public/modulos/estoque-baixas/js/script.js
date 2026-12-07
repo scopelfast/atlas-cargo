@@ -187,12 +187,37 @@
     if (def) sel.value = def.value;
   }
 
+  function showTab(tabId) {
+    var root = document.querySelector('.wms-baixa-container');
+    if (!root) return;
+    root.querySelectorAll('.tab-content').forEach(function (c) {
+      c.classList.remove('active');
+    });
+    root.querySelectorAll('.tab-btn').forEach(function (b) {
+      b.classList.remove('active');
+    });
+    var content = document.getElementById('tab-' + tabId);
+    var btn = root.querySelector('.tab-btn[data-tab="' + tabId + '"]');
+    if (content) content.classList.add('active');
+    if (btn) btn.classList.add('active');
+  }
+
+  function mostrarPainelDados(qual) {
+    var nova = document.getElementById('painelNovaBaixa');
+    var det = document.getElementById('painelDetalheBaixa');
+    var vazio = document.getElementById('painelDadosVazio');
+    if (nova) nova.hidden = qual !== 'nova';
+    if (det) det.hidden = qual !== 'detalhe';
+    if (vazio) vazio.hidden = qual !== 'vazio';
+  }
+
   function abrirModalNovaBaixa() {
-    document.getElementById('modalNovaBaixa').hidden = false;
+    mostrarPainelDados('nova');
+    showTab('dados');
   }
 
   function fecharModalNovaBaixa() {
-    document.getElementById('modalNovaBaixa').hidden = true;
+    mostrarPainelDados('vazio');
   }
 
   function renderDocLinhas() {
@@ -239,7 +264,8 @@
     });
   }
 
-  async function carregarLista() {
+  async function carregarLista(opcoes) {
+    var irGrid = !!(opcoes && opcoes.irGrid);
     var qs = [];
     var cdDono = document.getElementById('filtroDono').value;
     var di = document.getElementById('filtroDataInicio').value;
@@ -268,6 +294,7 @@
       renderLista();
     } finally {
       hideLoadingOverlay();
+      if (irGrid) showTab('grid');
     }
   }
 
@@ -622,7 +649,7 @@
       fecharModalNovaBaixa();
       docLinhas = [];
       showMessage('Baixa confirmada · Doc. ' + (j.nrDocumento || ''), 'success');
-      carregarLista();
+      carregarLista({ irGrid: true });
     } catch (e) {
       showMessage(e.message || 'Erro ao confirmar.', 'error');
     } finally {
@@ -668,7 +695,8 @@
         .join('');
       var btnEst = document.getElementById('modalDetEstornar');
       btnEst.style.display = String(h.ST_BAIXA).toUpperCase() === 'CONFIRMADO' ? '' : 'none';
-      document.getElementById('modalDetalheBaixa').hidden = false;
+      mostrarPainelDados('detalhe');
+      showTab('dados');
     } catch (e) {
       showMessage(e.message || 'Erro.', 'error');
     } finally {
@@ -732,10 +760,10 @@
       var j = await r.json();
       if (!r.ok || !j.ok) throw new Error(j.erro || 'Falha no estorno.');
       fecharModalEstorno();
-      document.getElementById('modalDetalheBaixa').hidden = true;
+      mostrarPainelDados('vazio');
       detalheAtual = null;
       showMessage('Documento estornado.', 'success');
-      carregarLista();
+      carregarLista({ irGrid: true });
     } catch (e) {
       showMessage(e.message || 'Erro ao estornar.', 'error');
     } finally {
@@ -772,13 +800,24 @@
   }
 
   function bindEvents() {
+    document.querySelectorAll('.wms-baixa-container .tab-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        showTab(b.getAttribute('data-tab'));
+      });
+    });
     document.getElementById('btnNovaBaixa').addEventListener('click', novaBaixa);
-    document.getElementById('btnFecharNovaBaixa').addEventListener('click', fecharModalNovaBaixa);
+    document.getElementById('btnNovaBaixaGrid').addEventListener('click', novaBaixa);
+    document.getElementById('btnVoltarGrid').addEventListener('click', function () {
+      showTab('filtros');
+    });
+    document.getElementById('btnFecharNovaBaixa').addEventListener('click', function () {
+      fecharModalNovaBaixa();
+      showTab('filtros');
+    });
     document.getElementById('formFiltros').addEventListener('submit', function (e) {
       e.preventDefault();
-      carregarLista();
+      carregarLista({ irGrid: true });
     });
-    document.getElementById('btnFiltrarLista').addEventListener('click', carregarLista);
     document.getElementById('btnLimparFiltros').addEventListener('click', function () {
       document.getElementById('filtroDono').value = '';
       document.getElementById('filtroDataInicio').value = '';
@@ -800,8 +839,9 @@
     document.getElementById('modalPreviewCancelar').addEventListener('click', fecharModalPreview);
     document.getElementById('modalPreviewConfirmar').addEventListener('click', confirmarDocumento);
     document.getElementById('modalDetFechar').addEventListener('click', function () {
-      document.getElementById('modalDetalheBaixa').hidden = true;
+      mostrarPainelDados('vazio');
       detalheAtual = null;
+      showTab('grid');
     });
     document.getElementById('modalDetImprimir').addEventListener('click', imprimirDocumentoBaixa);
     document.getElementById('modalDetEstornar').addEventListener('click', abrirModalEstorno);

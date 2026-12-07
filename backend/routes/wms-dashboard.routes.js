@@ -9,7 +9,7 @@ const { towerAuthAndTenant } = require('../middleware/tower-auth-chain.middlewar
 
 router.use(towerAuthAndTenant);
 
-/** BI operacional PR/SC (Mana+Nutriville) — ao vivo */
+/** BI operacional PR/SC (Cliente 01+Cliente 02) — ao vivo */
 router.get('/wms/bi/volume-pr-sc.html', biCtrl.obterHtml);
 router.get('/wms/bi/volume-pr-sc', biCtrl.obterJson);
 
