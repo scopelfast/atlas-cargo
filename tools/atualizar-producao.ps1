@@ -94,14 +94,28 @@ if (-not $changed) {
   exit 0
 }
 
-# Resumo de commits para novidade
-$commitRange = if ($after -ne $before) { "$before..$after" } else { "-1" }
-$logLines = @(git log $commitRange --pretty=format:"• %s" 2>$null)
-if (-not $logLines -or $logLines.Count -eq 0) {
-  $logLines = @((git log -1 --pretty=format:"• %s"))
-}
-$novidadeCorpo = ($logLines | Select-Object -First 15) -join "`n"
+# Novidade do painel: primeira seção de docs/NOVIDADES.md. Se faltar, usa o assunto dos commits.
 $novidadeTitulo = "Atualização {0}" -f (Get-Date -Format "dd/MM/yyyy HH:mm")
+$novidadeCorpo = ""
+$novidadeTipo = "CORRECAO"
+$novidadesPath = Join-Path $DeployRoot "docs\NOVIDADES.md"
+if (Test-Path $novidadesPath) {
+  $md = Get-Content -Path $novidadesPath -Raw -Encoding UTF8
+  $sec = [regex]::Match($md, '(?s)\r?\n##\s+([^\r\n]+)\r?\n(.*?)(?=\r?\n##\s|\z)')
+  if ($sec.Success) {
+    $novidadeTitulo = $sec.Groups[1].Value.Trim()
+    $novidadeCorpo = $sec.Groups[2].Value.Trim()
+    if ($novidadeCorpo -match 'NOVIDADE') { $novidadeTipo = 'NOVIDADE' }
+  }
+}
+if (-not $novidadeCorpo) {
+  $commitRange = if ($after -ne $before) { "$before..$after" } else { "-1" }
+  $logLines = @(git log $commitRange --pretty=format:"• %s" 2>$null)
+  if (-not $logLines -or $logLines.Count -eq 0) {
+    $logLines = @((git log -1 --pretty=format:"• %s"))
+  }
+  $novidadeCorpo = ($logLines | Select-Object -First 15) -join "`n"
+}
 $shortHash = $after.Substring(0, [Math]::Min(7, $after.Length))
 
 # --- PGPASSWORD ---
@@ -216,7 +230,7 @@ if (-not $DryRun) {
   @(
     'INSERT INTO "SISTEMA_NOVIDADE" ("TIPO", "TITULO", "CORPO", "COMMIT_HASH", "FG_PUBLICADO", "SGUSUARIO")',
     'VALUES (',
-    "  'CORRECAO',",
+    "  '$novidadeTipo',",
     "  '$tituloSql',",
     "  E'$corpoSql',",
     "  '$shortHash',",

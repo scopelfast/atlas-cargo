@@ -7,13 +7,31 @@ O robô `tools/atualizar-producao.ps1` também grava automaticamente em **Novida
 
 ## 2026-12-06 — Torre, mapa e WMS
 
-**Tipo:** NOVIDADE + CORREÇÃO
+**Tipo:** NOVIDADE
 
-- Mapa de Viagem: apontar macro na mesma regra do app, desfazer só a última, situação pelo nome
-- Viagem - Fim marcada como fim de rota; Encerrar tira a viagem da lista
-- Falha de WhatsApp dispensada sem reenviar; motivo de recusa em viagem ou carregado
-- WMS: endereço, ocupação, coletor, acondicionamento e crossdock
-- Fila do robô completa em `backend/scripts/producao_manifest.txt` (rodar tudo, sem dump)
+Mapa de Viagem
+- Apontar a macro da viagem aberta no mapa, só as que o app do motorista liberaria naquela etapa
+- A combo segue o app: Partida, Paradas, Carregamento, Descarga e Final
+- Viagem - Início entra uma vez. Viagem - Fim fica em Final
+- Encerrar, com a viagem no final da rota, tira ela da lista
+- Desfazer só a última macro. A viagem volta para a macro anterior e segue no acompanhamento
+- Grade, pin e faixa mostram a mesma situação e a mesma última macro
+
+App do motorista
+- A etapa segue a última macro registrada, também quando a torre aponta com horário anterior
+
+WhatsApp e convocação
+- Falha de envio aparece no alerta e abre a tela de falhas, para ver e dispensar sem reenviar
+- Recusa da oferta: em viagem por outra transportadora ou já carregado
+- Relatório de convocações com data no formato dia/mês/ano
+- Envios da torre seguem o ritmo e a configuração já gravada no Switch
+
+WMS
+- Endereços do galpão, ocupação da posição e visão do depósito
+- Coletor
+- Acondicionamento com etiqueta de palete
+- Crossdocking: lote, vínculo da nota, fase e carga da carreta
+- Recebimento, separação e expedição convivem com o crossdock. O saldo não muda por vincular a nota
 
 ## 2026-12-01 — Admin de Novidades
 
