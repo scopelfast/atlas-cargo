@@ -2267,6 +2267,7 @@
 
         // Reaplicar traduções após scripts do módulo (podem ter inserido mais DOM com data-i18n)
         if (typeof window.applyI18nWeb === 'function') window.applyI18nWeb(contentArea);
+        if (typeof window.wmsVestirEscolhaArquivo === 'function') window.wmsVestirEscolhaArquivo(contentArea);
 
         // Alinhar título da aba ao módulo (mesmo texto do menu, quando existir em locales)
         setDocumentTitleForCurrentModule(programa);
@@ -3073,6 +3074,7 @@
       convocacoesPendentes: 0,
       divergenciaPlacas: 0,
       whatsappErros: 0,
+      viagensNoMapa: 0,
     };
     
     try {
@@ -3090,10 +3092,13 @@
         stats.viagensPendentes = dataConv.VIAGENS_PENDENTES || 0;
         stats.divergenciaPlacas = Number(dataConv.DIVERGENCIA_PLACAS ?? dataConv.divergencia_placas ?? 0) || 0;
         stats.whatsappErros = Number(dataConv.WHATSAPP_ERROS ?? dataConv.whatsapp_erros ?? 0) || 0;
+        stats.viagensNoMapa = Number(dataConv.VIAGENS_NO_MAPA ?? dataConv.viagens_no_mapa ?? 0) || 0;
       }
     } catch (e) {
       console.warn('Erro ao carregar estatísticas de convocações:', e);
     }
+
+    const wmsHome = await fetchWmsDashboardResumo();
     
     // Carregar permissões do usuário para validar links rápidos
     let quickLinks = [];
@@ -3101,137 +3106,82 @@
     // Definir links rápidos com suas respectivas permissões e chaves i18n
     const availableQuickLinks = [
       { programa: 'gerenciar-viagens', nome: _t('web.dashboard.gerenciarViagens'), icon: 'bx-trip' },
+      { programa: 'gerenciar-mapa-viagem', nome: 'Mapa de Viagem', icon: 'bx-map' },
       { programa: 'relatorio-convocacoes', nome: _t('web.dashboard.relatorioConvocacoes'), icon: 'bx-bar-chart-alt-2' },
-      { programa: 'gerenciar-equipamentos', nome: _t('web.dashboard.gerenciarEquipamentos'), icon: 'bx-package' },
-      { programa: 'gerenciar-mesorregiao', nome: _t('web.dashboard.gerenciarMesorregiao') || 'Mesorregiões', icon: 'bx-map' },
-      { programa: 'gerenciar-estados', nome: _t('web.dashboard.gerenciarEstados') || 'Estados', icon: 'bx-map-pin' },
+      { programa: 'falhas-whatsapp', nome: _t('web.dashboard.whatsappErrosEnvio'), icon: 'bxl-whatsapp' },
+      { programa: 'estoque-recebimento', nome: 'Recebimento', icon: 'bx-download' },
+      { programa: 'estoque-cargas', nome: 'Cargas', icon: 'bx-truck' },
+      { programa: 'estoque-expedicao', nome: 'Expedição', icon: 'bx-export' },
+      { programa: 'estoque-crossdock', nome: 'Crossdocking', icon: 'bx-package' },
+      { programa: 'gerenciar-cadastro-geral', nome: 'Cadastro Geral', icon: 'bx-id-card' },
       { programa: 'gerenciar-logs-acesso', nome: _t('web.dashboard.logsAcesso'), icon: 'bx-history' }
     ];
     
-    // Verificar permissões se o sistema estiver disponível
-    if (typeof window.Permissions !== 'undefined' && window.Permissions.hasPermission) {
-      for (const link of availableQuickLinks) {
-        try {
-          const hasPermission = await window.Permissions.hasPermission(link.programa);
-          if (hasPermission) {
-            quickLinks.push(link);
-          }
-        } catch (e) {
-          console.warn(`Erro ao verificar permissão para ${link.programa}:`, e);
-          quickLinks.push(link);
-        }
-      }
-    }
-    // Sempre mostrar Acesso Rápido: se nenhum link passou na permissão, usar todos
-    if (quickLinks.length === 0) {
-      quickLinks = availableQuickLinks;
-    }
+    quickLinks = availableQuickLinks;
 
-    const estoqueHubLinks = await collectDashboardHubLinks('estoque');
-    const escHub = (s) =>
-      String(s || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/"/g, '&quot;');
-    const estoqueHubBlock =
-      estoqueHubLinks.length > 0
-        ? `
-      <div class="dashboard-quick-links dashboard-module-hub">
-        <h4><i class='bx bx-store'></i> ${_t('web.dashboard.hubEstoqueTitulo')}</h4>
-        <p class="dashboard-module-hub-desc">${escHub(_t('web.dashboard.hubEstoqueDesc'))}</p>
-        <div class="quick-links-grid">
-          ${estoqueHubLinks
-            .map(
-              (link) => `
-            <button type="button" class="quick-link-btn" onclick="window.loadModuleContent('${link.programa}')">
-              <i class='bx ${escHub(link.icon)}'></i>
-              <span>${escHub(link.nome)}</span>
-            </button>
-          `
-            )
-            .join('')}
-        </div>
-      </div>
-      `
+    const nHome = (v) => (v == null ? '—' : Number(v).toLocaleString(localeForNumber));
+    const cardHome = (cls, icon, titulo, valor, sub, programa) => {
+      const abre = programa
+        ? ` style="cursor:pointer" role="button" tabindex="0" onclick="window.loadModuleContent('${programa}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.loadModuleContent('${programa}');}"`
         : '';
+      return `<div class="dashboard-stat-card ${cls}"${abre}>
+          <div class="stat-card-icon"><i class='bx ${icon}'></i></div>
+          <div class="stat-card-content">
+            <h4>${escHtml(titulo)}</h4>
+            <p class="stat-value">${escHtml(String(valor))}</p>
+            <span class="stat-label">${escHtml(sub)}</span>
+          </div>
+        </div>`;
+    };
+    const pickHome = wmsHome.oplPickingPendentesMontagem != null ? wmsHome.oplPickingPendentesMontagem : wmsHome.oplPickingPendentes;
 
     contentArea.innerHTML = `
-      <!-- Área de Boas-vindas -->
       <div class="welcome-section">
-        <h3>${_t('web.dashboard.bemVindo')}</h3>
-        <p>${_t('web.dashboard.selecioneOpcao')}</p>
+        <h3>${escHtml(_t('web.dashboard.homeTodosTitulo'))}</h3>
+        <p>${escHtml(_t('web.dashboard.homeTodosSub'))}</p>
       </div>
 
-      <!-- Cards de Estatísticas -->
+      <h4 class="dashboard-home-titulo"><i class='bx bx-trip'></i> ${escHtml(_t('web.dashboard.homeTodosTorre'))}</h4>
       <div class="dashboard-stats-grid">
-        <div class="dashboard-stat-card primary">
-          <div class="stat-card-icon">
-            <i class='bx bx-trip'></i>
-          </div>
-          <div class="stat-card-content">
-            <h4>${_t('web.dashboard.totalViagens')}</h4>
-            <p class="stat-value">${stats.totalViagens.toLocaleString(localeForNumber)}</p>
-            <span class="stat-label">${_t('web.dashboard.viagensCadastradas')}</span>
-          </div>
-        </div>
-
-        <div class="dashboard-stat-card ${stats.viagensPendentes > 0 ? 'warning' : 'success'}">
-          <div class="stat-card-icon">
-            <i class='bx bx-time-five'></i>
-          </div>
-          <div class="stat-card-content">
-            <h4>${_t('web.dashboard.viagensPendentes')}</h4>
-            <p class="stat-value">${stats.viagensPendentes.toLocaleString(localeForNumber)}</p>
-            <span class="stat-label">${_t('web.dashboard.aguardandoAcao')}</span>
-          </div>
-        </div>
-
-        <div class="dashboard-stat-card ${stats.convocacoesPendentes > 0 ? 'warning' : 'info'}">
-          <div class="stat-card-icon">
-            <i class='bx bx-bell'></i>
-          </div>
-          <div class="stat-card-content">
-            <h4>${_t('web.dashboard.convocacoesPendentes')}</h4>
-            <p class="stat-value">${stats.convocacoesPendentes.toLocaleString(localeForNumber)}</p>
-            <span class="stat-label">${_t('web.dashboard.aguardandoResposta')}</span>
-          </div>
-        </div>
-
+        ${cardHome('primary', 'bx-trip', _t('web.dashboard.totalViagens'), nHome(stats.totalViagens), _t('web.dashboard.viagensCadastradas'), 'gerenciar-viagens')}
+        ${cardHome(stats.viagensNoMapa > 0 ? 'warning' : 'info', 'bx-map', _t('web.dashboard.homeTodosNoMapa'), nHome(stats.viagensNoMapa), _t('web.dashboard.homeTodosNoMapaSub'), 'gerenciar-mapa-viagem')}
+        ${cardHome(stats.viagensPendentes > 0 ? 'warning' : 'success', 'bx-time-five', _t('web.dashboard.viagensPendentes'), nHome(stats.viagensPendentes), _t('web.dashboard.aguardandoAcao'), 'gerenciar-viagens')}
+        ${cardHome(stats.convocacoesPendentes > 0 ? 'warning' : 'info', 'bx-bell', _t('web.dashboard.convocacoesPendentes'), nHome(stats.convocacoesPendentes), _t('web.dashboard.aguardandoResposta'), 'relatorio-convocacoes')}
         ${
           stats.divergenciaPlacas > 0
             ? `<div class="dashboard-stat-card warning" style="cursor:pointer" role="button" tabindex="0" onclick="window.loadModuleContent('gerenciar-viagens',{convocacoesDivergenciaPlacas:true})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.loadModuleContent('gerenciar-viagens',{convocacoesDivergenciaPlacas:true});}">
-          <div class="stat-card-icon">
-            <i class='bx bx-error-alt'></i>
-          </div>
+          <div class="stat-card-icon"><i class='bx bx-error-alt'></i></div>
           <div class="stat-card-content">
-            <h4>${_t('web.dashboard.divergenciaPlacasMotorista')}</h4>
-            <p class="stat-value">${stats.divergenciaPlacas.toLocaleString(localeForNumber)}</p>
-            <span class="stat-label">${_t('web.dashboard.divergenciaPlacasMotoristaSub')}</span>
+            <h4>${escHtml(_t('web.dashboard.divergenciaPlacasMotorista'))}</h4>
+            <p class="stat-value">${escHtml(nHome(stats.divergenciaPlacas))}</p>
+            <span class="stat-label">${escHtml(_t('web.dashboard.divergenciaPlacasMotoristaSub'))}</span>
           </div>
         </div>`
-            : `<div class="dashboard-stat-card info">
-          <div class="stat-card-icon">
-            <i class='bx bx-info-circle'></i>
-          </div>
-          <div class="stat-card-content">
-            <h4>${_t('web.dashboard.dicaDia')}</h4>
-            <p class="stat-tip">${_t('web.dashboard.dicaFiltros')}</p>
-            <span class="stat-label">${_t('web.dashboard.dicaUtil')}</span>
-          </div>
-        </div>`
+            : ''
         }
         ${
           stats.whatsappErros > 0
-            ? `<div class="dashboard-stat-card warning" style="cursor:pointer" role="button" tabindex="0" onclick="window.loadModuleContent('falhas-whatsapp')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.loadModuleContent('falhas-whatsapp');}">
-          <div class="stat-card-icon">
-            <i class='bx bxl-whatsapp'></i>
-          </div>
-          <div class="stat-card-content">
-            <h4>${_t('web.dashboard.whatsappErrosEnvio')}</h4>
-            <p class="stat-value">${stats.whatsappErros.toLocaleString(localeForNumber)}</p>
-            <span class="stat-label">${_t('web.dashboard.whatsappErrosEnvioSub')}</span>
-          </div>
-        </div>`
+            ? cardHome('warning', 'bxl-whatsapp', _t('web.dashboard.whatsappErrosEnvio'), nHome(stats.whatsappErros), _t('web.dashboard.whatsappErrosEnvioSub'), 'falhas-whatsapp')
+            : ''
+        }
+      </div>
+
+      <h4 class="dashboard-home-titulo"><i class='bx bx-package'></i> ${escHtml(_t('web.dashboard.homeTodosEstoque'))}</h4>
+      <div class="dashboard-stats-grid">
+        ${cardHome((wmsHome.nfAbertas || 0) > 0 ? 'warning' : 'info', 'bx-download', _t('web.dashboard.homeEstoqueCardNfOperacao'), nHome(wmsHome.nfAbertas), _t('web.dashboard.homeTodosNfOperacaoSub'), 'estoque-recebimento')}
+        ${cardHome('success', 'bx-check-circle', _t('web.dashboard.homeEstoqueCardNfEncerradas'), nHome(wmsHome.nfEncerradas), _t('web.dashboard.homeTodosNfEncSub'), 'estoque-recebimento')}
+        ${cardHome((pickHome || 0) > 0 ? 'warning' : 'info', 'bx-list-ul', _t('web.dashboard.homeEstoqueCardOplPickPendente'), nHome(pickHome), _t('web.dashboard.homeTodosPickSub'), 'estoque-separacao')}
+        ${cardHome((wmsHome.separacaoPendentes || 0) > 0 ? 'warning' : 'info', 'bx-truck', _t('web.dashboard.homeEstoqueCardSepPendente'), nHome(wmsHome.separacaoPendentes), _t('web.dashboard.homeTodosMontagemSub'), 'estoque-cargas')}
+        ${cardHome((wmsHome.cargasPendentesExpedicao || 0) > 0 ? 'warning' : 'info', 'bx-export', _t('web.dashboard.homeEstoqueCardExpPendente'), nHome(wmsHome.cargasPendentesExpedicao), _t('web.dashboard.homeTodosExpSub'), 'estoque-expedicao')}
+        ${cardHome((wmsHome.inventariosAbertos || 0) > 0 ? 'warning' : 'info', 'bx-clipboard', _t('web.dashboard.homeEstoqueCardInventarios'), nHome(wmsHome.inventariosAbertos), _t('web.dashboard.homeTodosInvSub'), 'estoque-inventario')}
+        ${
+          (wmsHome.shelfLifeTotal || 0) > 0
+            ? cardHome('warning', 'bx-calendar-exclamation', _t('web.dashboard.homeEstoqueCardValidade'), nHome(wmsHome.shelfLifeTotal), _t('web.dashboard.homeTodosValidadeSub'), 'estoque-relatorios')
+            : ''
+        }
+        ${
+          (wmsHome.saldoNegativos || 0) > 0
+            ? cardHome('danger', 'bx-error', _t('web.dashboard.homeEstoqueCardSaldoNeg'), nHome(wmsHome.saldoNegativos), _t('web.dashboard.homeTodosSaldoNegSub'), 'estoque-relatorios')
             : ''
         }
       </div>
@@ -3255,7 +3205,7 @@
       <!-- Links Rápidos -->
       ${quickLinks.length > 0 ? `
       <div class="dashboard-quick-links">
-        <h4><i class='bx bx-link'></i> ${_t('web.dashboard.acessoRapido')}</h4>
+        <h4><i class='bx bx-link'></i> ${escHtml(_t('web.dashboard.homeTodosAbrir'))}</h4>
         <div class="quick-links-grid">
           ${quickLinks.map(link => `
             <button class="quick-link-btn" onclick="window.loadModuleContent('${link.programa}')">
@@ -3266,7 +3216,6 @@
         </div>
       </div>
       ` : ''}
-      ${estoqueHubBlock}
     `;
     if (typeof window.applyI18nWeb === 'function') window.applyI18nWeb(contentArea);
     restoreDashboardDocTitle();

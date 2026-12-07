@@ -100,8 +100,10 @@
     }
     .btn-filtro:hover { transform: translateY(-1px); }
     .btn-filtro .bx, .btn-filtro i { font-size: 1.1rem; }
-    .btn-filtro-aplicar, .btn-filtro-novo { background: var(--dc-accent, #506d48); color: var(--dc-accent-fg, #fff); }
-    .btn-filtro-aplicar:hover, .btn-filtro-novo:hover { background: var(--dc-accent-hover, #41573b); }
+    .btn-filtro-aplicar { background: #0ea5e9; color: #fff; }
+    .btn-filtro-aplicar:hover { background: #0284c7; }
+    .btn-filtro-novo { background: #059669; color: #fff; }
+    .btn-filtro-novo:hover { background: #047857; }
     .btn-filtro-limpar { background: transparent; color: var(--dc-text, #1c1a16); border: 1px solid var(--dc-border-strong, #d2cdbf); }
     .btn-filtro-limpar:hover { background: var(--dc-elevated, #f5f3ee); }
     .btn-filtro:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
@@ -589,7 +591,7 @@
         </div>
         <p class="hint" style="margin-top:4px;">Ordenação e separadores valem para a impressão HTML.</p>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="saldo" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="saldo" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Exportar CSV</button>
           <button type="button" class="btn-filtro btn-filtro-limpar" id="btnEtiquetasSaldo" title="Gera etiquetas no layout do Recebimento, com base no saldo filtrado"><i class="bx bx-barcode"></i> Etiquetas</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="saldo" data-fmt="html"><i class="bx bx-printer"></i> Imprimir</button>
         </div>
@@ -621,7 +623,7 @@
           </div>
         </div>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="movimentacao" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="movimentacao" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Exportar CSV</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="movimentacao" data-fmt="html"><i class="bx bx-printer"></i> Imprimir</button>
         </div>
       </div>
@@ -667,8 +669,8 @@
           </div>
         </div>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="separacao-opl" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV detalhado</button>
-          <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="separacao-opl" data-fmt="csv" data-modo="resumo"><i class="bx bx-cube"></i> CSV resumo por SKU</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="separacao-opl" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Exportar CSV (detalhado)</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="separacao-opl" data-fmt="csv" data-modo="resumo"><i class="bx bx-spreadsheet"></i> Exportar CSV (resumo SKU)</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="separacao-opl" data-fmt="html"><i class="bx bx-printer"></i> Imprimir</button>
         </div>
       </div>
@@ -677,7 +679,7 @@
       <div class="filtros-box">
         <p class="hint">Mesmos lançamentos da movimentação, em formato demonstrativo: por dono e produto, com <strong>Entrada</strong> e <strong>Saída</strong> <strong>somadas por dia</strong> e <strong>Saldo</strong> acumulado. Use o período nos filtros comuns.</p>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="demonstrativo-movimentacao" data-fmt="csv"><i class="bx bx-spreadsheet"></i> CSV</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="demonstrativo-movimentacao" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Exportar CSV</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="demonstrativo-movimentacao" data-fmt="html"><i class="bx bx-printer"></i> Imprimir</button>
         </div>
       </div>
@@ -701,8 +703,8 @@
           </div>
         </div>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="conversao-embalagem" data-fmt="csv">
-            <i class="bx bx-spreadsheet"></i> CSV
+          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="conversao-embalagem" data-fmt="csv">
+            <i class="bx bx-spreadsheet"></i> Exportar CSV
           </button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="conversao-embalagem" data-fmt="html">
             <i class="bx bx-printer"></i> Imprimir
@@ -786,8 +788,8 @@
           </div>
         </div>
         <div class="filtros-actions" style="margin-top:4px;">
-          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnGerarNfOplCsv" title="Exporta CSV (UTF-8 BOM) — abre no Excel"><i class="bx bx-spreadsheet"></i> Exportar Excel (CSV)</button>
-          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnGerarNfOplHtml" title="Abre o comparativo em nova aba, separado por categoria"><i class="bx bx-show"></i> Visualizar / Imprimir</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnGerarNfOplCsv" title="Exporta CSV (UTF-8 BOM) — abre no Excel"><i class="bx bx-spreadsheet"></i> Exportar CSV</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnGerarNfOplHtml" title="Abre o comparativo em nova aba, separado por categoria"><i class="bx bx-printer"></i> Imprimir</button>
         </div>
       </div>
     </div>
@@ -834,9 +836,9 @@
           </div>
         </div>
         <div class="filtros-actions" style="margin-top:4px;">
-          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnGerarDivergExpCsv" title="CSV detalhado: uma linha por divergência (com valor unitário e impacto monetário)"><i class="bx bx-spreadsheet"></i> CSV detalhado</button>
-          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnGerarDivergExpSkuCsv" title="CSV consolidado por SKU (uma linha por código) — ideal para cruzar com saldo contábil"><i class="bx bx-cube"></i> CSV por SKU</button>
-          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnGerarDivergExpHtml" title="Abre o relatório completo em nova aba (com resumo, consolidado por SKU e detalhe por carga)"><i class="bx bx-printer"></i> Imprimir / Visualizar</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnGerarDivergExpCsv" title="CSV detalhado: uma linha por divergência (com valor unitário e impacto monetário)"><i class="bx bx-spreadsheet"></i> Exportar CSV (detalhado)</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnGerarDivergExpSkuCsv" title="CSV consolidado por SKU (uma linha por código) — ideal para cruzar com saldo contábil"><i class="bx bx-spreadsheet"></i> Exportar CSV (por SKU)</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnGerarDivergExpHtml" title="Abre o relatório completo em nova aba (com resumo, consolidado por SKU e detalhe por carga)"><i class="bx bx-printer"></i> Imprimir</button>
         </div>
       </div>
     </div>
@@ -906,10 +908,10 @@
           <div class="wms-rel-btn-group">
             <span class="wms-rel-btn-group-label">Exportar CSV</span>
             <div class="wms-rel-btn-row">
-              <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="shelf-life" data-modo="saldo" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Saldo</button>
-              <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="shelf-life" data-modo="cobranca" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Cobrança</button>
-              <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="shelf-life" data-modo="validade-audit" data-fmt="csv" title="CSV com colunas vazias LOTE, VALIDADE, QTD_COLETADA e OBS"><i class="bx bx-spreadsheet"></i> Sem validade</button>
-              <button type="button" class="btn-filtro btn-filtro-limpar" data-rel="shelf-life" data-modo="entrada" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Entrada NF</button>
+              <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="shelf-life" data-modo="saldo" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Exportar CSV (saldo)</button>
+              <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="shelf-life" data-modo="cobranca" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Exportar CSV (cobrança)</button>
+              <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="shelf-life" data-modo="validade-audit" data-fmt="csv" title="CSV com colunas vazias LOTE, VALIDADE, QTD_COLETADA e OBS"><i class="bx bx-spreadsheet"></i> Exportar CSV (sem validade)</button>
+              <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="shelf-life" data-modo="entrada" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Exportar CSV (entrada)</button>
             </div>
           </div>
         </div>
@@ -1013,8 +1015,8 @@
           </div>
         </div>
         <div class="filtros-actions">
-          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnDemandaCsv" title="CSV (UTF-8 BOM) — abre no Excel"><i class="bx bx-spreadsheet"></i> Exportar Excel (CSV)</button>
-          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnDemandaHtml"><i class="bx bx-printer"></i> Imprimir</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnDemandaCsv" title="CSV (UTF-8 BOM) — abre no Excel"><i class="bx bx-spreadsheet"></i> Exportar CSV</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnDemandaHtml"><i class="bx bx-printer"></i> Imprimir</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnDemandaConsultar"><i class="bx bx-search"></i> Consultar</button>
         </div>
         <div id="demandaDiaResultado"></div>

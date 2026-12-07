@@ -51,7 +51,21 @@
     .exp-card-head .btn-filtro { padding: 8px 14px; font-size: 14px; }
     .exp-card-head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .exp-body { padding: 16px; }
-    .exp-list { max-height: 62vh; overflow: auto; display: grid; gap: 8px; }
+    .exp-list { max-height: 62vh; overflow: auto; }
+    .wms-grid-padrao .grid-table { table-layout: fixed; width: 100%; }
+    .wms-grid-padrao .grid-table thead th,
+    .wms-grid-padrao .grid-cell { padding: 10px 8px; overflow: hidden; }
+    .wms-grid-padrao .grid-cell .cell-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wms-grid-padrao .grid-actions,
+    .wms-grid-padrao .grid-actions-header {
+      display: table-cell !important;
+      width: 10% !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      padding: 8px 6px !important;
+      text-align: right !important;
+      vertical-align: middle !important;
+    }
     .exp-item { border: 1px solid #dbeafe; border-radius: 10px; padding: 10px 12px; cursor: pointer; background: #f8fbff; }
     .exp-item.active { border-color: #2563eb; background: #eff6ff; }
     .exp-item-title { font-weight: 700; color: #0f172a; margin: 0 0 4px; font-size: 13px; line-height: 1.35; word-break: break-word; }
@@ -867,7 +881,7 @@
           </span>
         </div>
         <div class="exp-body">
-          <div class="exp-list" id="listaCargasExpedicao"></div>
+          <div class="exp-list wms-grid-padrao" id="listaCargasExpedicao"></div>
         </div>
       </section>
     </div>
@@ -1032,10 +1046,10 @@
                   title="Recalcula as divergências desta carga usando a lógica atual (útil quando o algoritmo de match foi atualizado ou após correção retroativa).">
                   <i class="bx bx-refresh"></i> Re-validar carga
                 </button>
-                <button type="button" class="btn-filtro btn-filtro-limpar" id="btnImprimirResumoExp" disabled><i class="bx bx-printer"></i> Resumo ¹</button>
-                <button type="button" class="btn-filtro btn-filtro-limpar" id="btnImprimirFriosExp" disabled><i class="bx bx-printer"></i> Resumo ²</button>
-                <button type="button" class="btn-filtro btn-filtro-limpar" id="btnImprimirDivergenciasExp" disabled title="Relatório de divergências entre NF-e e separação física desta carga (para validação fiscal/contábil)"><i class="bx bx-error-circle"></i> Divergências</button>
-                <button type="button" class="btn-filtro btn-filtro-limpar" id="btnExportarDivergenciasCsvExp" disabled title="Exporta CSV (Excel-BR) com todas as divergências desta carga"><i class="bx bx-spreadsheet"></i> CSV</button>
+                <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnImprimirResumoExp" disabled><i class="bx bx-printer"></i> Imprimir resumo ¹</button>
+                <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnImprimirFriosExp" disabled><i class="bx bx-printer"></i> Imprimir resumo ²</button>
+                <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnImprimirDivergenciasExp" disabled title="Relatório de divergências entre NF-e e separação física desta carga (para validação fiscal/contábil)"><i class="bx bx-printer"></i> Imprimir divergências</button>
+                <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnExportarDivergenciasCsvExp" disabled title="Exporta CSV (Excel-BR) com todas as divergências desta carga"><i class="bx bx-spreadsheet"></i> Exportar CSV</button>
               </div>
             </div>
           </div>
@@ -1223,7 +1237,7 @@
       </div>
       </div>
       <div class="rom-rodape-acoes">
-        <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnExRomGerar"><i class="bx bx-printer"></i> Gerar impressão</button>
+        <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnExRomGerar"><i class="bx bx-printer"></i> Imprimir</button>
       </div>
     </div>
   </div>
@@ -1368,7 +1382,7 @@
       </div>
       </div>
       <div class="rom-rodape-acoes">
-        <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnRsRomGerarExp"><i class="bx bx-printer"></i> Gerar impressão</button>
+        <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnRsRomGerarExp"><i class="bx bx-printer"></i> Imprimir</button>
       </div>
     </div>
   </div>
@@ -1383,6 +1397,7 @@
   </div>
 
   <script src="/js/utils.js?v=202606011430"></script>
-  <script src="js/script.js?v=20261204-cross-auth"></script>
+  <script src="/js/grid-editor.js?v=20261206-padrao"></script>
+  <script src="js/script.js?v=20261206-grid"></script>
 </body>
 </html>

@@ -116,8 +116,10 @@
     .btn-filtro i { font-size: 1.1rem; }
     .btn-filtro-limpar { background: transparent; color: var(--dc-text, #1c1a16); border: 1px solid var(--dc-border-strong, #d2cdbf); }
     .btn-filtro-limpar:hover { background: var(--dc-elevated, #f5f3ee); }
-    .btn-filtro-aplicar, .btn-filtro-novo { background: var(--dc-accent, #506d48); color: var(--dc-accent-fg, #fff); }
-    .btn-filtro-aplicar:hover, .btn-filtro-novo:hover { background: var(--dc-accent-hover, #41573b); }
+    .btn-filtro-aplicar { background: #0ea5e9; color: #fff; }
+    .btn-filtro-aplicar:hover { background: #0284c7; }
+    .btn-filtro-novo { background: #059669; color: #fff; }
+    .btn-filtro-novo:hover { background: #047857; }
     .btn-filtro:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
 
     .lista-box {
@@ -140,20 +142,50 @@
       color: var(--gray, #64748b);
       line-height: 1.45;
     }
+    .wms-grid-padrao { overflow-x: auto; min-height: 80px; }
+    .wms-grid-padrao .grid-table { table-layout: fixed; width: 100%; }
+    .wms-grid-padrao .grid-table thead th,
+    .wms-grid-padrao .grid-cell { padding: 10px 8px; overflow: hidden; }
+    .wms-grid-padrao .grid-cell .cell-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wms-grid-padrao .grid-actions,
+    .wms-grid-padrao .grid-actions-header {
+      display: table-cell !important;
+      width: 10% !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      padding: 8px 6px !important;
+      text-align: right !important;
+      vertical-align: middle !important;
+    }
     .linha-sub { color: var(--dc-muted, #5d594f); font-size: 12px; }
     table.wms-transf-tabela {
       width: 100%;
       border-collapse: collapse;
       font-size: 14px;
+      table-layout: fixed;
     }
     table.wms-transf-tabela th,
     table.wms-transf-tabela td {
-      padding: 10px 12px;
+      padding: 12px 14px;
       text-align: left;
       border-bottom: 1px solid var(--dc-border, #e7e3da);
       vertical-align: top;
       color: var(--dc-text, #1c1a16);
     }
+    table.wms-transf-tabela th.col-id,
+    table.wms-transf-tabela td.col-id { width: 200px; white-space: nowrap; }
+    table.wms-transf-tabela th.col-rota,
+    table.wms-transf-tabela td.col-rota { width: 240px; }
+    table.wms-transf-tabela th.col-prod,
+    table.wms-transf-tabela td.col-prod { width: auto; }
+    table.wms-transf-tabela th.col-qtd,
+    table.wms-transf-tabela td.col-qtd {
+      width: 72px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    table.wms-transf-tabela th.col-status,
+    table.wms-transf-tabela td.col-status { width: 124px; text-align: center; }
+    table.wms-transf-tabela th.col-acoes,
+    table.wms-transf-tabela td.col-acoes { width: 196px; text-align: right; white-space: nowrap; }
     table.wms-transf-tabela th {
       background: var(--dc-elevated, #f5f3ee);
       color: var(--dc-muted, #5d594f);
@@ -173,22 +205,29 @@
       font-weight: 600;
       letter-spacing: 0.3px;
     }
-    .badge-ok { background: var(--dc-accent-soft, #e4ebe0); color: var(--dc-accent-hover, #41573b); }
+    .badge-ok { background: #d1fae5; color: #065f46; }
     .badge-cancel { background: #fee2e2; color: #991b1b; }
-    .acoes-celula { display: flex; gap: 6px; flex-wrap: nowrap; }
+    .acoes-celula { display: flex; gap: 8px; flex-wrap: nowrap; justify-content: flex-end; align-items: center; }
     .btn-acao {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      padding: 4px 10px;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
       border-radius: 8px;
-      border: 1px solid var(--dc-border-strong, #d2cdbf);
-      background: var(--dc-surface, #fff);
-      color: var(--dc-text, #1c1a16);
-      font-size: 12px;
-      font-weight: 500;
+      border: 1px solid transparent;
+      background: #0ea5e9;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s, color 0.15s, border-color 0.15s;
+      box-sizing: border-box;
+    }
+    .btn-acao-cancel,
+    .btn-acao:disabled {
+      width: 36px;
+      padding: 0;
     }
     .btn-acao:hover { background: var(--dc-elevated, #f5f3ee); color: var(--dc-text, #1c1a16); border-color: var(--dc-accent, #506d48); }
     .btn-acao i { font-size: 14px; }
@@ -600,7 +639,7 @@
           <button type="button" id="btnNovaTransfGrid" class="btn-filtro btn-filtro-novo"><i class="bx bx-plus"></i> Novo</button>
         </div>
         <div class="wms-transf-meta" id="listaMeta">—</div>
-        <div id="listaWrapper" style="overflow-x: auto;">
+        <div id="listaWrapper" class="wms-grid-padrao">
           <div class="vazio-msg"><i class="bx bx-loader-alt bx-spin"></i>Carregando…</div>
         </div>
       </div>
@@ -735,6 +774,7 @@
   <div id="message" class="message" style="display:none"></div>
 
   <script src="/js/utils.js"></script>
-  <script src="js/script.js?v=20261203-transf-abas"></script>
+  <script src="/js/grid-editor.js?v=20261206-padrao"></script>
+  <script src="js/script.js?v=20261206-grid"></script>
 </body>
 </html>

@@ -407,7 +407,7 @@ h3.form-subtitulo-painel > i.bx,
 }
 
 .message.show {
-    display: block;
+    display: none !important;
 }
 
 .message.success {
@@ -514,6 +514,27 @@ h3.form-subtitulo-painel > i.bx,
 
 .toast-success .toast-close:hover {
     background: rgba(21, 87, 36, 0.1);
+}
+
+.toast-info {
+    background: #fff !important;
+    border-left: 5px solid #0ea5e9;
+    color: #0c4a6e !important;
+    -webkit-text-fill-color: #0c4a6e !important;
+}
+
+.toast-info .toast-content i:first-child {
+    color: #0ea5e9;
+    font-size: 24px;
+    flex-shrink: 0;
+}
+
+.toast-info .toast-close {
+    color: #0c4a6e;
+}
+
+.toast-info .toast-close:hover {
+    background: rgba(12, 74, 110, 0.1);
 }
 
 .toast-warning {
@@ -1235,23 +1256,33 @@ html[data-theme='dark'] .modal.modal--confirm #confirmModalInput:focus {
     box-sizing: border-box !important;
 }
 
+.grid-btn-edit i,
+.grid-btn-delete i,
+.grid-btn-save i,
+.grid-btn-cancel i {
+    font-size: 18px;
+    line-height: 1;
+    color: #fff !important;
+    pointer-events: none;
+}
+
 .grid-btn-edit {
-    background: var(--info) !important;
+    background: #0ea5e9 !important;
     color: white !important;
 }
 
 .grid-btn-edit:hover {
-    background: #2980b9 !important;
+    background: #0284c7 !important;
     transform: scale(1.1);
 }
 
 .grid-btn-delete {
-    background: var(--danger) !important;
+    background: #dc2626 !important;
     color: white !important;
 }
 
 .grid-btn-delete:hover {
-    background: #c0392b !important;
+    background: #b91c1c !important;
     transform: scale(1.1);
 }
 

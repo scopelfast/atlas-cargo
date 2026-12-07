@@ -174,6 +174,23 @@ function showMessage(text, type = 'success', messageElement = null, fieldId = nu
         }
       }, 300);
     }, 12000);
+  } else if (type === 'info') {
+    toast.className = 'toast-message toast-info';
+    toast.innerHTML = `
+      <div class="toast-content">
+        <i class="bx bx-info-circle"></i>
+        <span>${escapeHtml(msg)}</span>
+        <button class="toast-close" onclick="this.parentElement.parentElement.remove()">
+          <i class="bx bx-x"></i>
+        </button>
+      </div>
+    `;
+    setTimeout(() => {
+      toast.classList.remove('show');
+      setTimeout(() => {
+        if (toast.parentElement) toast.remove();
+      }, 300);
+    }, 5000);
   } else {
     // Toast verde para sucesso
     toast.className = 'toast-message toast-success';
@@ -205,16 +222,12 @@ function showMessage(text, type = 'success', messageElement = null, fieldId = nu
     toast.classList.add('show');
   }, 10);
   
-  // Também exibir no elemento message padrão se existir (para compatibilidade)
-  if (message) {
-    message.textContent = msg;
-    message.style.display = '';
-    message.className = `message ${type} show`;
-    // Auto-ocultar após o tempo correspondente
-    setTimeout(() => {
-      message.className = 'message';
-    }, type === 'error' ? 8000 : (type === 'warning' ? 12000 : 5000));
-  }
+  // O aviso do sistema é o toast. A faixa no fim da tela não entra.
+  document.querySelectorAll('#contentArea .message').forEach((el) => {
+    el.textContent = '';
+    el.className = 'message';
+    el.style.display = 'none';
+  });
 }
 
 /**

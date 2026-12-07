@@ -614,7 +614,11 @@ const relatorioController = {
                   AND "c"."TENANT_ID" = "v"."TENANT_ID"
                   AND "c"."STATUS" IN ('ACEITA', 'CONFIRMADA')
               )
-          )::int AS "VIAGENS_PENDENTES"
+          )::int AS "VIAGENS_PENDENTES",
+          COUNT(*) FILTER (
+            WHERE "v"."FGACTIVE" = 'A'
+              AND COALESCE("v"."FGSITVIAGEM", '') NOT IN ('F', 'C')
+          )::int AS "VIAGENS_NO_MAPA"
         FROM "VIAGEMMESTRE" "v"
         WHERE "v"."TENANT_ID" = $1`;
     try {
@@ -637,6 +641,7 @@ const relatorioController = {
         const cadRow = cad.rows[0] || {};
         row.TOTAL_VIAGENS_CADASTRO = Number(cadRow.TOTAL_VIAGENS_CADASTRO) || 0;
         row.VIAGENS_PENDENTES = Number(cadRow.VIAGENS_PENDENTES) || 0;
+        row.VIAGENS_NO_MAPA = Number(cadRow.VIAGENS_NO_MAPA) || 0;
       } catch (cadErr) {
         console.warn('Estatísticas: falha ao contar VIAGEMMESTRE, usando fallback de convocações:', cadErr.message);
         row.TOTAL_VIAGENS_CADASTRO = Number(row.TOTAL_VIAGENS) || 0;

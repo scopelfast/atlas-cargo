@@ -55,6 +55,9 @@
     this.editingId = null;
     this.originalData = null;
     this.showActions = options.showActions !== false;
+    this.showEdit = options.showEdit !== false;
+    this.editTitle = options.editTitle || 'Editar';
+    this.deleteTitle = options.deleteTitle || 'Excluir';
     this.actionsWidth = options.actionsWidth || null;
     this.autoSave = options.autoSave !== false;
     this.batchSize = options.batchSize || 50;
@@ -392,12 +395,12 @@
     
     const allowDelete = !this.canDeleteRow || this.canDeleteRow(row);
     const deleteCell = allowDelete
-      ? '<button type="button" class="btn grid-btn-delete" title="Excluir">🗑</button>'
+      ? `<button type="button" class="btn grid-btn-delete" title="${this.deleteTitle}"><i class="bx bx-trash"></i></button>`
       : '';
-    const editDelete = `
-      <button type="button" class="btn grid-btn-edit" title="Editar">✎</button>
-      ${deleteCell}
-    `;
+    const editCell = this.showEdit
+      ? `<button type="button" class="btn grid-btn-edit" title="${this.editTitle}"><i class="bx bx-edit-alt"></i></button>`
+      : '';
+    const editDelete = `${editCell}${deleteCell}`;
     if (this.customActionsBefore && customActionsHtml) {
       return `${customActionsHtml}<span class="grid-actions-sep" aria-hidden="true"></span>${editDelete}`;
     }
@@ -780,7 +783,7 @@
     }
     
     if (col.type === 'number') {
-      const decimal = col.decimal || 2;
+      const decimal = col.decimal == null ? 2 : col.decimal;
       return parseFloat(value).toLocaleString('pt-BR', { 
         minimumFractionDigits: decimal,
         maximumFractionDigits: decimal

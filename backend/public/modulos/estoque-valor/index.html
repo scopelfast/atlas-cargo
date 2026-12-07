@@ -212,11 +212,11 @@
           </label>
           <button type="button" class="btn-filtro btn-filtro-limpar" id="btnLimpar"><i class="bx bx-x"></i> Limpar</button>
           <button type="submit" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Filtrar</button>
-          <button type="button" class="btn-filtro btn-filtro-outline" id="btnAuditarUm" title="Compara vUnCom (antigo) vs vProd/qtdConvertida (novo)"><i class="bx bx-analyse"></i> Auditar UM</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnAuditarUm" title="Compara vUnCom (antigo) vs vProd/qtdConvertida (novo)"><i class="bx bx-analyse"></i> Auditar UM</button>
           <button type="button" class="btn-filtro btn-filtro-novo" id="btnSnapshot"><i class="bx bx-camera"></i> Gerar snapshot hoje</button>
-          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnBackfillMes" title="Snapshots diários desde 18/05 no mês da Referência"><i class="bx bx-calendar-check"></i> Gerar snapshots do mês</button>
-          <button type="button" class="btn-filtro btn-filtro-limpar" id="btnExportCsv"><i class="bx bx-spreadsheet"></i> Exportar posição CSV</button>
-          <button type="button" class="btn-filtro btn-filtro-outline" id="btnExportSemPreco" title="Lista para preencher VLR_UNITARIO e reimportar"><i class="bx bx-error-circle"></i> Exportar sem preço</button>
+          <button type="button" class="btn-filtro btn-filtro-novo" id="btnBackfillMes" title="Snapshots diários desde 18/05 no mês da Referência"><i class="bx bx-calendar-check"></i> Gerar snapshots do mês</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnExportCsv"><i class="bx bx-spreadsheet"></i> Exportar CSV (posição)</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnExportSemPreco" title="Lista para preencher VLR_UNITARIO e reimportar"><i class="bx bx-spreadsheet"></i> Exportar CSV (sem preço)</button>
           <button type="button" class="btn-filtro btn-filtro-novo" id="btnImportValor" title="CSV/XLSX exportado com coluna VLR_UNITARIO preenchida"><i class="bx bx-upload"></i> Importar valores</button>
           <input type="file" id="inputImportValor" accept=".csv,.txt,.xlsx,.xls" style="display:none;" />
         </div>
@@ -309,7 +309,7 @@
         <ol>
           <li>Filtre o dono e o mês. <strong>Só SKUs sem preço</strong> mostra o que ainda não entra no valor.</li>
           <li><strong>Auditar UM</strong> compara o preço antigo com o preço na unidade da conferência. Não grave snapshot se o total corrigido não fizer sentido.</li>
-          <li><strong>Exportar sem preço</strong>, preencha <strong>VLR_UNITARIO</strong> e <strong>Importar valores</strong>. Isso grava preço, não quantidade.</li>
+          <li><strong>Exportar CSV (sem preço)</strong>, preencha <strong>VLR_UNITARIO</strong> e <strong>Importar valores</strong>. Isso grava preço, não quantidade.</li>
           <li><strong>Gerar snapshot hoje</strong> fotografa o valor do dia. <strong>Gerar snapshots do mês</strong> preenche os dias que faltam no mês da referência. Os dois pedem confirmação.</li>
           <li>A tabela de pico é a base da cobrança de armazenagem. A cobrança fechada do período está em Cobrança operacional.</li>
         </ol>

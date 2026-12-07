@@ -378,8 +378,6 @@
 
 :is(html, html[data-theme="dark"]) body .btn-primary,
 :is(html, html[data-theme="dark"]) body .btn-info,
-:is(html, html[data-theme="dark"]) body .btn-filtro-aplicar,
-:is(html, html[data-theme="dark"]) body .btn-filtro-novo,
 :is(html, html[data-theme="dark"]) body .btn-success {
   background: var(--dc-accent) !important;
   color: var(--dc-accent-fg) !important;
@@ -387,18 +385,43 @@
 }
 
 :is(html, html[data-theme="dark"]) body .btn-primary:hover,
-:is(html, html[data-theme="dark"]) body .btn-filtro-aplicar:hover,
-:is(html, html[data-theme="dark"]) body .btn-filtro-novo:hover,
 :is(html, html[data-theme="dark"]) body .btn-success:hover {
   background: var(--dc-accent-hover) !important;
   color: var(--dc-accent-fg) !important;
 }
 
+/* Padrão dos módulos: contorno = sair/desfazer, azul = consultar, verde = gravar. */
+:is(html, html[data-theme="dark"]) body .btn-filtro-aplicar {
+  background: #0ea5e9 !important;
+  color: #fff !important;
+  border: 1px solid transparent !important;
+}
+:is(html, html[data-theme="dark"]) body .btn-filtro-aplicar:hover {
+  background: #0284c7 !important;
+  color: #fff !important;
+}
+:is(html, html[data-theme="dark"]) body .btn-filtro-novo {
+  background: #059669 !important;
+  color: #fff !important;
+  border: 1px solid transparent !important;
+}
+:is(html, html[data-theme="dark"]) body .btn-filtro-novo:hover {
+  background: #047857 !important;
+  color: #fff !important;
+}
+
 :is(html, html[data-theme="dark"]) body .btn-secondary,
-:is(html, html[data-theme="dark"]) body .btn-filtro-limpar {
-  background: transparent !important;
-  color: var(--dc-text) !important;
-  border: 1px solid var(--dc-border-strong) !important;
+:is(html, html[data-theme="dark"]) body .btn-filtro-limpar,
+:is(html, html[data-theme="dark"]) body .btn.cancel {
+  background: #475569 !important;
+  color: #fff !important;
+  border: 1px solid #334155 !important;
+}
+:is(html, html[data-theme="dark"]) body .btn-secondary:hover,
+:is(html, html[data-theme="dark"]) body .btn-filtro-limpar:hover,
+:is(html, html[data-theme="dark"]) body .btn.cancel:hover {
+  background: #334155 !important;
+  color: #fff !important;
 }
 
 :is(html, html[data-theme="dark"]) body .btn-danger,
@@ -425,6 +448,103 @@
 
 :is(html, html[data-theme="dark"]) body .grid-table tbody tr:hover {
   background: var(--dc-elevated) !important;
+}
+
+/* Todo grid do painel usa o mesmo cabeçalho e a mesma linha do grid padrão. */
+html body #contentArea#contentArea table thead th {
+  background: var(--dc-elevated) !important;
+  color: var(--dc-muted) !important;
+  border-bottom: 1px solid var(--dc-border) !important;
+  box-shadow: none !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.03em !important;
+}
+html body #contentArea#contentArea table tbody td {
+  background: var(--dc-surface) !important;
+  color: var(--dc-text) !important;
+  border-bottom: 1px solid var(--dc-border) !important;
+}
+html body #contentArea#contentArea table tbody tr:hover td {
+  background: var(--dc-elevated) !important;
+}
+html body #contentArea#contentArea .message,
+html body #contentArea#contentArea .acond-toast,
+html body #contentArea#contentArea .exp-painel-alerta {
+  display: none !important;
+}
+
+/* Campo de texto: uma caixa. Número: a mesma caixa, alinhado à direita. Vale no painel inteiro. */
+html body #contentArea#contentArea :is(
+  input.form-control:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="number"]),
+  select.form-control,
+  textarea.form-control
+) {
+  text-align: left !important;
+  min-height: 42px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--dc-border) !important;
+  background: var(--dc-elevated) !important;
+  color: var(--dc-text) !important;
+}
+html body #contentArea#contentArea input.form-control[type="number"] {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums !important;
+  min-height: 42px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--dc-border) !important;
+  background: var(--dc-elevated) !important;
+  color: var(--dc-text) !important;
+}
+
+/* Card do painel: filtros, formulário e ficha. */
+html body #contentArea#contentArea :is(.filtros-box, .form-box, .form-dados-card) {
+  background: var(--dc-surface) !important;
+  color: var(--dc-text) !important;
+  border: 1px solid var(--dc-border) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+
+/* Modal e popup de confirmação: o mesmo cartão, nos dois temas. */
+html body :is(.modal-content, #confirmModal .modal-content) {
+  background: var(--dc-surface) !important;
+  color: var(--dc-text) !important;
+  border: 1px solid var(--dc-border) !important;
+  border-radius: 12px !important;
+}
+html body :is(.modal-content, #confirmModal .modal-content) :is(h2, h3, p, label) {
+  color: var(--dc-text) !important;
+}
+html body #contentArea#contentArea .wms-file-linha .btn-filtro {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  width: auto !important;
+  height: 42px !important;
+  padding: 0 14px !important;
+  border-radius: 8px !important;
+  background: #475569 !important;
+  color: #fff !important;
+  border: 1px solid #334155 !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+html body #contentArea#contentArea .wms-file-linha .btn-filtro:hover {
+  background: #334155 !important;
+  color: #fff !important;
+}
+
+html body #confirmModalInput,
+html body .modal-content input.form-control,
+html body .modal-content select.form-control,
+html body .modal-content textarea.form-control {
+  background: var(--dc-elevated) !important;
+  color: var(--dc-text) !important;
+  border: 1px solid var(--dc-border) !important;
+  border-radius: 8px !important;
 }
 
 :is(html, html[data-theme="dark"]) body .modal-content,
@@ -500,26 +620,305 @@ html #contentArea .form-dados-card-header {
 /* Viagens (e outros) pintam Filtrar/Novo com #tab-grid e !important.
    Dois ids vencem essa regra nos dois temas. */
 html body #contentArea .btn-filtro-aplicar,
-html body #contentArea .btn-filtro-novo,
 html body #contentArea .btn-filtro-aplicar:hover,
-html body #contentArea .btn-filtro-novo:hover,
 html body #contentArea #tab-grid .filtros-actions .btn-filtro-aplicar,
-html body #contentArea #tab-grid .filtros-actions .btn-filtro-novo,
-html body #contentArea #tab-grid .filtros-actions .btn-filtro-aplicar:hover,
-html body #contentArea #tab-grid .filtros-actions .btn-filtro-novo:hover {
-  background: var(--dc-accent) !important;
-  color: var(--dc-accent-fg) !important;
+html body #contentArea #tab-grid .filtros-actions .btn-filtro-aplicar:hover {
+  background: #0ea5e9 !important;
+  color: #fff !important;
   border-color: transparent !important;
   box-shadow: none !important;
+}
+html body #contentArea .btn-filtro-aplicar:hover,
+html body #contentArea #tab-grid .filtros-actions .btn-filtro-aplicar:hover {
+  background: #0284c7 !important;
+}
+html body #contentArea .btn-filtro-novo,
+html body #contentArea .btn-filtro-novo:hover,
+html body #contentArea #tab-grid .filtros-actions .btn-filtro-novo,
+html body #contentArea #tab-grid .filtros-actions .btn-filtro-novo:hover {
+  background: #059669 !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html body #contentArea .btn-filtro-novo:hover,
+html body #contentArea #tab-grid .filtros-actions .btn-filtro-novo:hover {
+  background: #047857 !important;
 }
 
 html body #contentArea .btn-filtro-limpar,
 html body #contentArea #tab-grid .filtros-actions .btn-filtro-limpar,
 html body #contentArea #tab-grid .filtros-actions .btn-filtro-limpar:hover {
+  background: #475569 !important;
+  color: #fff !important;
+  border: 1px solid #334155 !important;
+  box-shadow: none !important;
+}
+
+/* Dois ids: vence o CSS que o módulo injeta depois (Viagens usa #tab-grid !important).
+   Contorno = sair/desfazer. Azul = consultar. Verde = gravar. Vermelho = excluir. */
+html body #contentArea#contentArea :is(
+  .btn-filtro-aplicar,
+  .btn-primary,
+  .btn-info,
+  .btn.info
+) {
+  background: #0ea5e9 !important;
+  color: #fff !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+}
+html body #contentArea#contentArea :is(
+  .btn-filtro-aplicar,
+  .btn-primary,
+  .btn-info,
+  .btn.info
+):hover {
+  background: #0284c7 !important;
+  color: #fff !important;
+}
+html body #contentArea#contentArea :is(
+  .btn-filtro-novo,
+  .btn-success,
+  .btn.save
+) {
+  background: #059669 !important;
+  color: #fff !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+}
+html body #contentArea#contentArea :is(
+  .btn-filtro-novo,
+  .btn-success,
+  .btn.save
+):hover {
+  background: #047857 !important;
+  color: #fff !important;
+}
+html body #contentArea#contentArea :is(
+  .btn-filtro-limpar,
+  .btn-secondary,
+  .btn.cancel
+) {
+  background: #475569 !important;
+  color: #fff !important;
+  border: 1px solid #334155 !important;
+  box-shadow: none !important;
+}
+html body #contentArea#contentArea :is(
+  .btn-filtro-limpar,
+  .btn-secondary,
+  .btn.cancel
+):hover {
+  background: #334155 !important;
+  color: #fff !important;
+}
+html body #contentArea#contentArea :is(
+  .btn-filtro-danger,
+  .btn-danger
+) {
+  background: #dc2626 !important;
+  color: #fff !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+}
+html body #contentArea#contentArea :is(
+  .btn-filtro-danger,
+  .btn-danger
+):hover {
+  background: #b91c1c !important;
+  color: #fff !important;
+}
+
+/* Seletor de tipo (Cadastros WMS): o ativo era verde no claro e azul no escuro. */
+html body #contentArea#contentArea :is(.entity-btns, .wms-cad-modal-tabs) button {
   background: transparent !important;
   color: var(--dc-text) !important;
   border: 1px solid var(--dc-border-strong) !important;
   box-shadow: none !important;
+}
+html body #contentArea#contentArea :is(.entity-btns, .wms-cad-modal-tabs) button.active {
+  background: #0ea5e9 !important;
+  color: #fff !important;
+  border-color: transparent !important;
+}
+
+/* Qualquer ação que não seja consultar, gravar ou excluir fica cinza sólido.
+   Cobre Limpar, Voltar, Cancelar, Remover e o que o módulo esqueceu de pintar. */
+html body #contentArea#contentArea :is(
+  button.btn-filtro,
+  label.btn-filtro,
+  .filtros-actions button,
+  .filtros-actions label.btn-filtro,
+  .entity-btns button,
+  .wms-cad-modal-tabs button
+):not(.btn-filtro-aplicar):not(.btn-filtro-novo):not(.btn-filtro-danger):not(.btn-filtro-alerta):not(.btn-primary):not(.btn-success):not(.btn-info):not(.btn-danger):not(.active) {
+  background: #475569 !important;
+  color: #fff !important;
+  border: 1px solid #334155 !important;
+  box-shadow: none !important;
+}
+html body #contentArea#contentArea :is(
+  button.btn-filtro,
+  label.btn-filtro,
+  .filtros-actions button
+):not(.btn-filtro-aplicar):not(.btn-filtro-novo):not(.btn-filtro-danger):not(.btn-filtro-alerta):not(.btn-primary):not(.btn-success):not(.btn-info):not(.btn-danger):not(.active):hover {
+  background: #334155 !important;
+  color: #fff !important;
+}
+
+/* Overlay de carregamento: o mesmo cartão de Gerenciar Cidades, nos dois temas.
+   O módulo não pode encolher o spinner nem deixar o cartão branco no escuro. */
+html body #contentArea#contentArea .calculando-overlay {
+  background: rgba(15, 23, 42, 0.55) !important;
+  z-index: 10000 !important;
+}
+html[data-theme="dark"] body #contentArea#contentArea .calculando-overlay {
+  background: rgba(0, 0, 0, 0.72) !important;
+}
+html body #contentArea#contentArea .calculando-content {
+  background: #ffffff !important;
+  color: #1c1a16 !important;
+  padding: 40px 50px !important;
+  border-radius: 12px !important;
+  border: 1px solid #e7e3da !important;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3) !important;
+  text-align: center !important;
+  max-width: 400px !important;
+  min-width: 280px !important;
+}
+html[data-theme="dark"] body #contentArea#contentArea .calculando-content {
+  background: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+html body #contentArea#contentArea .calculando-spinner {
+  width: 60px !important;
+  height: 60px !important;
+  border: 5px solid #e2e8f0 !important;
+  border-top-color: #0ea5e9 !important;
+  border-radius: 50% !important;
+  margin: 0 auto 25px !important;
+  box-sizing: border-box !important;
+}
+html[data-theme="dark"] body #contentArea#contentArea .calculando-spinner {
+  border-color: #334155 !important;
+  border-top-color: #0ea5e9 !important;
+}
+html body #contentArea#contentArea .calculando-content h3 {
+  color: #1c1a16 !important;
+  font-size: 22px !important;
+  font-weight: 600 !important;
+  margin: 0 0 12px !important;
+}
+html[data-theme="dark"] body #contentArea#contentArea .calculando-content h3 {
+  color: #f1f5f9 !important;
+}
+html body #contentArea#contentArea .calculando-content p {
+  color: #5d594f !important;
+  font-size: 15px !important;
+  margin: 8px 0 !important;
+  line-height: 1.5 !important;
+}
+html[data-theme="dark"] body #contentArea#contentArea .calculando-content p {
+  color: #cbd5e1 !important;
+}
+html body #contentArea#contentArea .calculando-detalhe {
+  color: #7d786c !important;
+  font-size: 13px !important;
+  font-style: italic !important;
+  margin-top: 10px !important;
+}
+html[data-theme="dark"] body #contentArea#contentArea .calculando-detalhe {
+  color: #94a3b8 !important;
+}
+
+/* Ação na linha do grid: mesma cor do botão da barra, no tamanho da célula. */
+html body #contentArea#contentArea :is(
+  button.btn-acao,
+  button.btn-acao-linha,
+  button.btn-acao-subst-item
+) {
+  background: #0ea5e9 !important;
+  color: #fff !important;
+  border: 1px solid transparent !important;
+}
+html body #contentArea#contentArea :is(
+  button.btn-acao-cancel,
+  button.btn-acao-excluir,
+  button.btn-acao-canc-item,
+  button.btn-rm-linha
+) {
+  background: #dc2626 !important;
+  color: #fff !important;
+  border-color: transparent !important;
+}
+html body #contentArea#contentArea :is(
+  button.btn-acao-aprovar,
+  button.btn-acao-subst-item
+) {
+  background: #059669 !important;
+  color: #fff !important;
+  border-color: transparent !important;
+}
+html body #contentArea#contentArea :is(
+  button.btn-acao,
+  button.btn-acao-linha,
+  button.btn-acao-canc-item,
+  button.btn-acao-subst-item
+):disabled {
+  opacity: 0.45 !important;
+}
+
+/* Lápis e lixeira da grade. Cor fixa: o tema tinha trocado --info e --danger por azul acinzentado e vermelho salmon. */
+html body #contentArea#contentArea :is(button.grid-btn-edit, .grid-btn-edit) {
+  background: #0ea5e9 !important;
+  color: #fff !important;
+  border: none !important;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  border-radius: 4px !important;
+}
+html body #contentArea#contentArea :is(.grid-btn-edit, .grid-btn-delete) i {
+  font-size: 18px !important;
+  line-height: 1 !important;
+  color: #fff !important;
+  pointer-events: none !important;
+}
+html body #contentArea#contentArea :is(button.grid-btn-edit, .grid-btn-edit):hover {
+  background: #0284c7 !important;
+  color: #fff !important;
+}
+html body #contentArea#contentArea :is(button.grid-btn-delete, .grid-btn-delete) {
+  background: #dc2626 !important;
+  color: #fff !important;
+  border: none !important;
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  border-radius: 4px !important;
+}
+html body #contentArea#contentArea :is(button.grid-btn-delete, .grid-btn-delete):hover {
+  background: #b91c1c !important;
+  color: #fff !important;
+}
+
+/* Voltar do detalhe do inventário era um contorno branco. */
+html body #contentArea#contentArea .wms-inv-breadcrumb-btn {
+  background: #475569 !important;
+  color: #fff !important;
+  border-color: #334155 !important;
+}
+html body #contentArea#contentArea .wms-inv-breadcrumb-btn i {
+  color: #fff !important;
+  background: transparent !important;
+}
+html body #contentArea#contentArea .wms-inv-breadcrumb-btn:hover {
+  background: #334155 !important;
+  color: #fff !important;
 }
 
 html body #contentArea input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),

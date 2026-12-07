@@ -518,6 +518,7 @@ function parseProdutosFromXml(xmlString) {
       ignoreAttributes: false,
       attributeNamePrefix: '@_',
       trimValues: true,
+      parseTagValue: false,
     });
     const parsed = parser.parse(xmlString);
     const inf = extractInfNfe(parsed);

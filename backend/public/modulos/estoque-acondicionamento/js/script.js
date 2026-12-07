@@ -28,13 +28,10 @@
   }
 
   function toast(texto, tipo) {
-    var el = $('acondToast');
-    if (!el) return;
-    el.textContent = texto || '';
-    el.className = 'acond-toast' + (tipo === 'ok' ? ' ok' : tipo === 'erro' ? ' erro' : '');
-    el.style.display = texto ? 'block' : 'none';
-    if (toastTimer) clearTimeout(toastTimer);
-    if (texto) toastTimer = setTimeout(function () { el.style.display = 'none'; }, 4500);
+    var kind = tipo === 'ok' ? 'success' : tipo === 'erro' ? 'error' : 'info';
+    if (typeof window.showMessage === 'function') {
+      window.showMessage(texto || '', kind, false);
+    }
   }
 
   function showLoading(titulo, texto) {
@@ -169,15 +166,25 @@
       container: '#acondGrid',
       columns: [
         { field: '_id', header: 'ID', editable: false, isId: true, hidden: true },
-        { field: 'NUMERO_NF', header: 'NF', editable: false, width: '90px' },
-        { field: 'nItem', header: 'Item', editable: false, width: '70px' },
-        { field: 'codigoProduto', header: 'Produto', editable: false, width: '140px' },
-        { field: 'descricao', header: 'Descrição', editable: false },
-        { field: 'loteExibicao', header: 'Lote', editable: false, width: '120px' },
-        { field: 'validade', header: 'Validade', editable: false, width: '110px', format: function (v) { return dataBr(v); } },
-        { field: 'qtdPendente', header: 'Pendente', editable: false, width: '100px', align: 'right', format: function (v) { return qtdTxt(v); } },
+        { field: 'NUMERO_NF', header: 'NF', editable: false, width: '11%' },
+        { field: 'nItem', header: 'Item', editable: false, width: '7%' },
+        {
+          field: 'codigoProduto',
+          header: 'Produto',
+          editable: false,
+          width: '32%',
+          format: function (v, row) {
+            var cod = v || '—';
+            var desc = row && row.descricao ? String(row.descricao) : '';
+            return '<span class="acond-prod-cod" title="' + esc(cod) + '">' + esc(cod) + '</span>' +
+              (desc ? '<span class="acond-prod-desc" title="' + esc(desc) + '">' + esc(desc) + '</span>' : '');
+          },
+        },
+        { field: 'loteExibicao', header: 'Lote', editable: false, width: '16%', format: function (v) { var t = v || '—'; return '<span title="' + esc(t) + '">' + esc(t) + '</span>'; } },
+        { field: 'validade', header: 'Validade', editable: false, width: '13%', format: function (v) { return dataBr(v); } },
+        { field: 'qtdPendente', header: 'Pendente', editable: false, width: '11%', align: 'right', format: function (v) { return qtdTxt(v); } },
       ],
-      actionsWidth: '76px',
+      actionsWidth: '10%',
       apiEndpoint: '/api/wms/acondicionamento/pendentes',
       buildFetchHeaders: function () { return authHeaders(false); },
       autoSave: false,
@@ -267,16 +274,16 @@
       container: '#acondPosGrid',
       columns: [
         { field: 'CD_ENDERECO', header: 'ID', editable: false, isId: true, hidden: true },
-        { field: 'CODIGO', header: 'Posição', editable: false, width: '200px' },
-        { field: 'MODULO', header: 'Módulo', editable: false, width: '90px' },
-        { field: 'NIVEL', header: 'Nível', editable: false, width: '80px' },
-        { field: 'POSICAO', header: 'Pos', editable: false, width: '70px' },
-        { field: 'tipoTxt', header: 'Tipo', editable: false, width: '120px' },
-        { field: 'ocupacaoTxt', header: 'Ocupação', editable: false, width: '130px' },
-        { field: 'DONOS', header: 'Dono', editable: false },
-        { field: 'QTD_OCUPADA', header: 'Qtd', editable: false, width: '90px', align: 'right', format: function (v) { return qtdTxt(v); } },
+        { field: 'CODIGO', header: 'Posição', editable: false, width: '20%', format: function (v) { var t = v || '—'; return '<span title="' + esc(t) + '">' + esc(t) + '</span>'; } },
+        { field: 'MODULO', header: 'Módulo', editable: false, width: '7%' },
+        { field: 'NIVEL', header: 'Nível', editable: false, width: '6%' },
+        { field: 'POSICAO', header: 'Pos', editable: false, width: '6%' },
+        { field: 'tipoTxt', header: 'Tipo', editable: false, width: '14%', format: function (v) { var t = v || '—'; return '<span title="' + esc(t) + '">' + esc(t) + '</span>'; } },
+        { field: 'ocupacaoTxt', header: 'Ocupação', editable: false, width: '13%', format: function (v) { var t = v || '—'; return '<span title="' + esc(t) + '">' + esc(t) + '</span>'; } },
+        { field: 'DONOS', header: 'Dono', editable: false, width: '18%', format: function (v) { var t = v || '—'; return '<span title="' + esc(t) + '">' + esc(t) + '</span>'; } },
+        { field: 'QTD_OCUPADA', header: 'Qtd', editable: false, width: '8%', align: 'right', format: function (v) { return qtdTxt(v); } },
       ],
-      actionsWidth: '76px',
+      actionsWidth: '8%',
       apiEndpoint: '/api/wms/ocupacao/sugestao',
       buildFetchHeaders: function () { return authHeaders(false); },
       autoSave: false,

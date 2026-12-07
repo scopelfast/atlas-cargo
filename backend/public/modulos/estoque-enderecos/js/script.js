@@ -724,7 +724,7 @@
       }
       body.innerHTML = rows.map(function (p) {
         return '<tr><td>' + esc(p.CD_DONO) + (p.NM_DONO ? ' — ' + esc(p.NM_DONO) : '') + '</td><td>' + esc(p.CODIGO) + '</td><td>' + esc(p.NOME) + '</td>' +
-          '<td><button type="button" class="end-link" data-remover="' + esc(p.CD_PRODUTO) + '">Remover</button></td></tr>';
+          '<td><button type="button" class="btn-filtro btn-filtro-danger" data-remover="' + esc(p.CD_PRODUTO) + '">Remover</button></td></tr>';
       }).join('');
       body.querySelectorAll('[data-remover]').forEach(function (btn) {
         btn.addEventListener('click', function () { removerProduto(Number(btn.getAttribute('data-remover'))); });

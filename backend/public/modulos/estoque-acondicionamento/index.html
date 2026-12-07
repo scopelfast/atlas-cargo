@@ -32,7 +32,39 @@
     }
     .acond-container .tabs.tabs-com-icones .tab-btn i { font-size: 1.15rem; color: inherit; }
     .acond-container .tabs.tabs-com-icones .tab-btn.active { color: #0d2137; border-bottom-color: #0d2137; background: transparent; }
-    .acond-container #etqGrid .grid-table { table-layout: fixed; width: 100%; }
+    .acond-container #acondGrid,
+    .acond-container #acondPosGrid,
+    .acond-container #etqGrid { overflow-x: hidden; }
+    .acond-container #acondGrid .grid-table,
+    .acond-container #acondPosGrid .grid-table,
+    .acond-container #etqGrid .grid-table { table-layout: fixed; width: 100%; max-width: 100%; }
+    .acond-container #acondGrid .grid-table thead th,
+    .acond-container #acondGrid .grid-cell,
+    .acond-container #acondPosGrid .grid-table thead th,
+    .acond-container #acondPosGrid .grid-cell { padding: 10px 8px; overflow: hidden; }
+    .acond-container #acondGrid .grid-table thead th,
+    .acond-container #acondPosGrid .grid-table thead th { white-space: nowrap; text-overflow: ellipsis; }
+    .acond-container #acondGrid .grid-cell .cell-value,
+    .acond-container #acondPosGrid .grid-cell .cell-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .acond-container #acondPosGrid th[data-field="MODULO"],
+    .acond-container #acondPosGrid td[data-field="MODULO"],
+    .acond-container #acondPosGrid th[data-field="NIVEL"],
+    .acond-container #acondPosGrid td[data-field="NIVEL"],
+    .acond-container #acondPosGrid th[data-field="POSICAO"],
+    .acond-container #acondPosGrid td[data-field="POSICAO"] { text-align: center; }
+    .acond-container #acondGrid .grid-cell[data-field="codigoProduto"] .cell-value { white-space: normal; text-overflow: unset; }
+    .acond-container #acondGrid .acond-prod-cod,
+    .acond-container #acondGrid .acond-prod-desc { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .acond-container #acondGrid .grid-actions,
+    .acond-container #acondGrid .grid-actions-header,
+    .acond-container #acondPosGrid .grid-actions,
+    .acond-container #acondPosGrid .grid-actions-header {
+      display: table-cell !important;
+      width: 8% !important; min-width: 0 !important; max-width: none !important; padding: 8px 6px !important;
+      text-align: right !important; vertical-align: middle;
+    }
+    .acond-container #acondGrid .grid-actions,
+    .acond-container #acondGrid .grid-actions-header { width: 10% !important; }
     .acond-container #etqGrid .grid-cell .cell-value,
     .acond-container #acondPosGrid .grid-cell[data-field="CODIGO"] .cell-value {
       white-space: nowrap;
@@ -310,6 +342,6 @@
     </div>
   </div>
   <div id="acondToast" class="acond-toast" role="status"></div>
-  <script src="js/script.js?v=20261204-chave"></script>
+  <script src="js/script.js?v=20261206-pos"></script>
 </body>
 </html>

@@ -43,10 +43,10 @@
     .col-container th, .col-container td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #e2e8f0; background: transparent; color: #0f172a; }
     .col-container th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; }
     .col-container tr.sel td { background: #f0fdf4; }
-    .col-container .message { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
-    .col-container .message.success { display: block; background: #dcfce7; color: #166534; }
-    .col-container .message.error { display: block; background: #fee2e2; color: #991b1b; }
-    .col-container .message.info { display: block; background: #e0f2fe; color: #075985; }
+    .col-container .message,
+    .col-container .message.success,
+    .col-container .message.error,
+    .col-container .message.info { display: none !important; }
     .col-leitura { max-width: 36rem; }
     .col-confirma { margin-top: 12px; display: grid; grid-template-columns: 7.5rem 1fr; gap: 4px 12px; font-size: 14px; }
     .col-confirma[hidden] { display: none !important; }
@@ -295,6 +295,6 @@
     <div id="message" class="message" role="status"></div>
   </div>
   <script src="/js/wms-coletor-leitura.js?v=20261203-coletor-menu"></script>
-  <script src="js/script.js?v=20261204-onde"></script>
+  <script src="js/script.js?v=20261206-dono"></script>
 </body>
 </html>

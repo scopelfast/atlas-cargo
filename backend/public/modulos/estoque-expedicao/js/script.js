@@ -12,6 +12,7 @@
     liberacaoEstoqueAprovada: false,
   };
   var lastRenderedCargaId = null;
+  var gridExp = null;
   var detalheValidacaoSeq = 0;
   var painelAlertTimer = null;
   var ultimaValidacaoBloqueada = null;
@@ -1405,9 +1406,14 @@
   }
 
   function showMessage(text, type, opts) {
-    var kind = type === 'success' ? 'success' : type === 'error' ? 'error' : 'warning';
     opts = opts || {};
-    showPainelAlerta(text, kind, opts.focusId, opts.errorInputs, opts.autoHideMs);
+    if (typeof window.showMessage === 'function') {
+      window.showMessage(text || '', type || 'info', false, opts.focusId);
+    }
+    (opts.errorInputs || []).forEach(function (hid) {
+      var n = byId(hid);
+      if (n) n.classList.add('input-erro-exp');
+    });
   }
 
   function aplicarPermissaoReabrirUI() {
@@ -1562,31 +1568,48 @@
       el.innerHTML = '<div class="exp-item">Nenhuma carga para os filtros informados.</div>';
       return;
     }
-    el.innerHTML = state.cargas.map(function (c) {
-      var st = pick(c, 'ST_EXPEDICAO') || 'PRONTA_EXPEDICAO';
-      var stLabel = rotuloStatusExpedicao(st);
-      var active =
-        state.selecionada && Number(pick(state.selecionada, 'CD_CARGA')) === Number(pick(c, 'CD_CARGA'))
-          ? ' active'
-          : '';
-      return '' +
-        '<div class="exp-item' + active + '" data-carga="' + c.CD_CARGA + '">' +
-          '<p class="exp-item-title">#' + c.CD_CARGA + ' - ' + txt(c.NM_DESCRICAO || 'Sem descrição') + '</p>' +
-          '<div class="exp-item-meta">' +
-            '<span class="' + statusClass(st) + '">' + stLabel + '</span>' +
-            '<span>NF-e: ' + Number(c.Q_NFES || 0) + '</span>' +
-            '<span>Criada: ' + fmtData(c.DH_CRIACAO) + '</span>' +
-          '</div>' +
-        '</div>';
-    }).join('');
+    if (typeof window.GridEditor === 'undefined') return;
+    if (!gridExp) {
+      gridExp = new window.GridEditor({
+        container: '#listaCargasExpedicao',
+        actionsWidth: '10%',
+        autoSave: false,
+        editTitle: 'Abrir',
+        canDeleteRow: function () { return false; },
+        onBeforeEdit: function (id) {
+          esconderPainelAlerta();
+          var cd = Number(id);
+          if (Number.isFinite(cd) && cd > 0) {
+            showTabExp('dados');
+            carregarDetalhe(cd);
+          }
+          return false;
+        },
+        columns: [
+          { field: 'CD_CARGA', header: '#', editable: false, isId: true, width: '8%', align: 'right' },
+          { field: 'NM_DESCRICAO', header: 'Descrição', editable: false, width: '36%', format: function (v) {
+            var t = v || 'Sem descrição';
+            return '<span title="' + escaparHtml(t) + '">' + escaparHtml(t) + '</span>';
+          } },
+          { field: 'ST_EXPEDICAO', header: 'Status', editable: false, width: '18%', format: function (v) {
+            var st = v || 'PRONTA_EXPEDICAO';
+            return '<span class="' + statusClass(st) + '">' + escaparHtml(rotuloStatusExpedicao(st)) + '</span>';
+          } },
+          { field: 'Q_NFES', header: 'NF-e', editable: false, width: '10%', align: 'right', format: function (v) { return String(Number(v || 0)); } },
+          { field: 'DH_CRIACAO', header: 'Criada', editable: false, width: '18%', format: function (v) { return escaparHtml(fmtData(v)); } }
+        ]
+      });
+    }
+    gridExp.render(state.cargas);
+    marcarCargaAtivaLista();
   }
 
   function marcarCargaAtivaLista() {
     var el = byId('listaCargasExpedicao');
     if (!el) return;
     var sel = state.selecionada ? Number(pick(state.selecionada, 'CD_CARGA')) : null;
-    Array.prototype.forEach.call(el.querySelectorAll('.exp-item[data-carga]'), function (item) {
-      var cd = Number(item.getAttribute('data-carga'));
+    Array.prototype.forEach.call(el.querySelectorAll('tr[data-grid-id]'), function (item) {
+      var cd = Number(item.getAttribute('data-grid-id'));
       item.classList.toggle('active', sel != null && cd === sel);
     });
   }

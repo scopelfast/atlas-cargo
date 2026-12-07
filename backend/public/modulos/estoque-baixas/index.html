@@ -121,11 +121,37 @@
       color: var(--gray, #64748b);
       font-size: 14px;
     }
+    .wms-grid-padrao { overflow-x: auto; min-height: 80px; }
+    .wms-grid-padrao .grid-table { table-layout: fixed; width: 100%; }
+    .wms-grid-padrao .grid-table thead th,
+    .wms-grid-padrao .grid-cell { padding: 10px 8px; overflow: hidden; }
+    .wms-grid-padrao .grid-cell .cell-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wms-grid-padrao .grid-actions,
+    .wms-grid-padrao .grid-actions-header {
+      display: table-cell !important;
+      width: 10% !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      padding: 8px 6px !important;
+      text-align: right !important;
+      vertical-align: middle !important;
+    }
     table.wms-baixa-tabela {
       width: 100%;
       border-collapse: collapse;
       font-size: 14px;
+      table-layout: fixed;
     }
+    table.wms-baixa-tabela .col-data { width: 14%; }
+    table.wms-baixa-tabela .col-doc { width: 12%; }
+    table.wms-baixa-tabela .col-dono { width: 16%; }
+    table.wms-baixa-tabela .col-mot { width: 16%; }
+    table.wms-baixa-tabela .col-linhas { width: 8%; text-align: right; }
+    table.wms-baixa-tabela .col-qtd { width: 8%; text-align: right; }
+    table.wms-baixa-tabela .col-user { width: 10%; }
+    table.wms-baixa-tabela .col-status { width: 10%; text-align: center; }
+    table.wms-baixa-tabela .col-acoes { width: 6%; text-align: right; }
+    table.wms-baixa-tabela .btn-acao { height: 36px; padding: 0 12px; }
     table.wms-baixa-tabela th,
     table.wms-baixa-tabela td {
       padding: 8px 10px;
@@ -522,7 +548,7 @@
           <button type="button" id="btnNovaBaixaGrid" class="btn-filtro btn-filtro-novo"><i class="bx bx-plus"></i> Novo</button>
         </div>
         <div class="wms-baixa-meta" id="listaMeta">—</div>
-        <div id="listaWrapper" style="overflow-x: auto;">
+        <div id="listaWrapper" class="wms-grid-padrao">
           <div class="vazio-msg"><i class="bx bx-loader-alt bx-spin"></i> Carregando…</div>
         </div>
       </div>
@@ -729,6 +755,7 @@
   <div id="message" class="message" style="display:none;"></div>
 
   <script src="/js/utils.js"></script>
-  <script src="js/script.js?v=20261203-baixas-abas"></script>
+  <script src="/js/grid-editor.js?v=20261206-padrao"></script>
+  <script src="js/script.js?v=20261206-grid"></script>
 </body>
 </html>

@@ -26,9 +26,9 @@
     .wms-cadastros-container .tabs.tabs-com-icones .tab-btn.active i { color: var(--ac-primary, #0d2137); }
     .wms-tipo-cadastro .entity-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .wms-tipo-cadastro .entity-btns button {
-      padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border, #e2e8f0); background: #fff; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 14px;
+      padding: 10px 16px; border-radius: 8px; border: 1px solid var(--dc-border-strong, #d2cdbf); background: transparent; color: var(--dc-text, #1c1a16); font-weight: 600; cursor: pointer; font-family: inherit; font-size: 14px;
     }
-    .wms-tipo-cadastro .entity-btns button.active { background: var(--ac-accent, #0ea5e9); color: #fff; border-color: var(--ac-accent, #0ea5e9); }
+    .wms-tipo-cadastro .entity-btns button.active { background: #0ea5e9; color: #fff; border-color: transparent; }
     html[data-theme='dark'] .wms-cadastros-header { border-bottom-color: #334155; }
     html[data-theme='dark'] .wms-cadastros-header h2 { color: #e2e8f0; }
     html[data-theme='dark'] .wms-cadastros-header p { color: #94a3b8; }
@@ -38,8 +38,8 @@
     html[data-theme='dark'] .wms-cadastros-container .tabs.tabs-com-icones .tab-btn.active,
     html[data-theme='dark'] .wms-cadastros-container .tabs.tabs-com-icones .tab-btn.active span { color: var(--dc-accent, #82a077); border-bottom-color: var(--dc-accent, #82a077); }
     html[data-theme='dark'] .wms-cadastros-container .tabs.tabs-com-icones .tab-btn.active i { color: var(--dc-accent, #82a077); }
-    html[data-theme='dark'] .wms-tipo-cadastro .entity-btns button { background: #1e293b; border-color: #334155; color: #e2e8f0; }
-    html[data-theme='dark'] .wms-tipo-cadastro .entity-btns button.active { background: #0284c7; color: #fff; border-color: #0284c7; }
+    html[data-theme='dark'] .wms-tipo-cadastro .entity-btns button { background: transparent; border-color: var(--dc-border-strong, #444239); color: var(--dc-text, #f5f4ef); }
+    html[data-theme='dark'] .wms-tipo-cadastro .entity-btns button.active { background: #0ea5e9; color: #fff; border-color: transparent; }
     html[data-theme='dark'] .wms-cadastros-container .filtros-box { background: #0f172a; border-color: #334155; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.35); }
     html[data-theme='dark'] .wms-cadastros-container .filtros-box h3 { color: #e2e8f0; }
     html[data-theme='dark'] .wms-cadastros-container .filtros-grid label { color: #cbd5e1; }
@@ -341,16 +341,16 @@
     html[data-theme='dark'] #sugCategoriasResumo { color: #94a3b8; }
     .wms-cad-modal-tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
     .wms-cad-modal-tabs button {
-      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border, #e2e8f0);
-      background: #fff; font-weight: 600; cursor: pointer; font-family: inherit;
+      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--dc-border-strong, #d2cdbf);
+      background: transparent; color: var(--dc-text, #1c1a16); font-weight: 600; cursor: pointer; font-family: inherit;
     }
-    .wms-cad-modal-tabs button.active { background: var(--ac-accent, #0ea5e9); color: #fff; border-color: var(--ac-accent, #0ea5e9); }
+    .wms-cad-modal-tabs button.active { background: #0ea5e9; color: #fff; border-color: transparent; }
     .cons-badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; }
     .cons-SECO { background: #fef3c7; color: #92400e; }
     .cons-REFRIGERADO { background: #dbeafe; color: #1e40af; }
     .cons-CONGELADO { background: #e0f2fe; color: #0c4a6e; }
-    html[data-theme='dark'] .wms-cad-modal-tabs button { background: #1e293b; border-color: #334155; color: #e2e8f0; }
-    html[data-theme='dark'] .wms-cad-modal-tabs button.active { background: #0284c7; color: #fff; }
+    html[data-theme='dark'] .wms-cad-modal-tabs button { background: transparent; border-color: var(--dc-border-strong, #444239); color: var(--dc-text, #f5f4ef); }
+    html[data-theme='dark'] .wms-cad-modal-tabs button.active { background: #0ea5e9; color: #fff; border-color: transparent; }
     html[data-theme='dark'] .cons-SECO { background: #422006; color: #fde68a; }
     html[data-theme='dark'] .cons-REFRIGERADO { background: #1e3a5f; color: #93c5fd; }
     html[data-theme='dark'] .cons-CONGELADO { background: #0c4a6e; color: #7dd3fc; }
@@ -682,15 +682,7 @@
   <script src="/js/wms-file-escolher.js?v=20261203"></script>
   <script src="/js/cache-buster.js?v=202604281015"></script>
   <script src="/js/utils.js"></script>
-  <script>
-    (function () {
-      if (typeof window.GridEditor === 'undefined') {
-        var s = document.createElement('script');
-        s.src = '/js/grid-editor.js';
-        document.head.appendChild(s);
-      }
-    })();
-  </script>
+  <script src="/js/grid-editor.js?v=20261207-icone"></script>
   <script src="js/script.js?v=20261203-mascara-alfa"></script>
 </body>
 </html>

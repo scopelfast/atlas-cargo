@@ -3,6 +3,7 @@
   var seq = 0;
   var estado = { codigo: '', em: 0, emCurso: false };
   var donoCarregado = '';
+  var donosLista = [];
 
   function authHeaders() {
     var headers = { 'Content-Type': 'application/json' };
@@ -16,10 +17,9 @@
   }
 
   function showMessage(text, type) {
-    var el = document.getElementById('message');
-    if (!el) return;
-    el.textContent = text || '';
-    el.className = 'message' + (text ? ' ' + (type || 'info') : '');
+    if (typeof window.showMessage === 'function') {
+      window.showMessage(text || '', type || 'info', false);
+    }
   }
 
   function showLoading(titulo, texto, det) {
@@ -66,8 +66,22 @@
     });
   }
 
+  function selectDono() {
+    return document.querySelector('.col-container #filtroDono');
+  }
+
   function cdDonoAtual() {
-    return parseInt(document.getElementById('filtroDono').value, 10);
+    var sel = selectDono();
+    if (!sel) return NaN;
+    var opt = sel.options[sel.selectedIndex];
+    if (!opt || opt.value === '') return NaN;
+    var n = parseInt(opt.getAttribute('data-cd') || opt.value, 10);
+    if (Number.isFinite(n) && n > 0) return n;
+    var texto = String(opt.textContent || '').trim();
+    for (var i = 0; i < donosLista.length; i++) {
+      if (donosLista[i].rotulo === texto) return donosLista[i].id;
+    }
+    return NaN;
   }
 
   function limparResultado() {
@@ -341,17 +355,32 @@
     }).then(function (r) {
       return r.json().then(function (body) { return { ok: r.ok, body: body }; });
     }).then(function (resp) {
-      var sel = document.getElementById('filtroDono');
-      var atual = sel.value;
+      var sel = selectDono();
+      if (!sel) return;
+      var atual = parseInt(sel.value, 10);
       var rows = Array.isArray(resp.body) ? resp.body : [];
-      var html = '<option value="">Selecione...</option>';
+      donosLista = [];
+      sel.innerHTML = '';
+      var ph = document.createElement('option');
+      ph.value = '';
+      ph.textContent = 'Selecione...';
+      sel.appendChild(ph);
       rows.forEach(function (d) {
-        var id = d.CD_DONO != null ? String(d.CD_DONO) : '';
-        var nome = (d.CODIGO ? d.CODIGO + ' — ' : '') + (d.NOME || ('Dono ' + id));
-        html += '<option value="' + esc(id) + '">' + esc(nome) + '</option>';
+        var id = parseInt(d && (d.CD_DONO != null ? d.CD_DONO : d.cd_dono), 10);
+        if (!Number.isFinite(id) || id <= 0) return;
+        var cod = d.CODIGO != null ? String(d.CODIGO).trim() : '';
+        var nome = d.NOME != null ? String(d.NOME).trim() : '';
+        var rotulo = cod && nome ? cod + ' — ' + nome : (nome || cod || ('Dono ' + id));
+        donosLista.push({ id: id, rotulo: rotulo });
+        var opt = document.createElement('option');
+        opt.value = String(id);
+        opt.setAttribute('data-cd', String(id));
+        opt.textContent = rotulo;
+        sel.appendChild(opt);
       });
-      sel.innerHTML = html;
-      if (atual) sel.value = atual;
+      if (Number.isFinite(atual) && atual > 0) sel.value = String(atual);
+      if (!sel.value && donosLista.length === 1) sel.value = String(donosLista[0].id);
+      if (Number.isFinite(cdDonoAtual())) showMessage('', '');
       if (!resp.ok) showMessage((resp.body && resp.body.error) || 'Não foi possível listar os donos.', 'error');
     }).catch(function () {
       showMessage('Não foi possível listar os donos. Nada foi gravado.', 'error');
@@ -370,7 +399,8 @@
   });
 
   document.getElementById('btnLimpar').addEventListener('click', function () {
-    document.getElementById('filtroDono').value = '';
+    var selDono = selectDono();
+    if (selDono) selDono.value = '';
     document.getElementById('colCodigo').value = '';
     leituras = [];
     donoCarregado = '';
@@ -387,7 +417,8 @@
     abrirLeitura();
   });
 
-  document.getElementById('filtroDono').addEventListener('change', function () {
+  selectDono().addEventListener('change', function () {
+    if (Number.isFinite(cdDonoAtual())) showMessage('', '');
     if (String(cdDonoAtual() || '') !== donoCarregado) {
       leituras = [];
       renderGrid();

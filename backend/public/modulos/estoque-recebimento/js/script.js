@@ -3092,7 +3092,7 @@
       );
     }
     w.document.write(
-      '<div class="toolbar"><button type="button" id="wmsPrintBtn">Imprimir / PDF</button> <button type="button" id="wmsCloseBtn">Fechar</button></div></body></html>'
+      '<div class="toolbar"><button type="button" id="wmsPrintBtn">Imprimir</button> <button type="button" id="wmsCloseBtn">Fechar</button></div></body></html>'
     );
     w.document.close();
     var pb = w.document.getElementById('wmsPrintBtn');

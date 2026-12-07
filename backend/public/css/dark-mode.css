@@ -369,6 +369,10 @@ body[data-theme="dark"] .sidebar .menu-item[data-programa="gerenciar-cadastro-ge
   color: #f1f5f9 !important;
 }
 
+[data-theme="dark"] .dashboard-home-titulo {
+  color: #e2e8f0;
+}
+
 [data-theme="dark"] .dashboard-stat-card {
   background: #334155;
   border: 1px solid #475569;

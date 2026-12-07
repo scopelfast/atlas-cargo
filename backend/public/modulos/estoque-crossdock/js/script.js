@@ -14,10 +14,9 @@
   }
 
   function showMessage(text, type) {
-    var el = document.getElementById('message');
-    if (!el) return;
-    el.textContent = text || '';
-    el.className = 'message' + (text ? ' ' + (type || 'info') : '');
+    if (typeof window.showMessage === 'function') {
+      window.showMessage(text || '', type || 'info', false);
+    }
   }
 
   function showLoading(titulo, texto, det) {
@@ -67,6 +66,51 @@
     return null;
   }
 
+  function rotuloFase(fase) {
+    var f = String(fase || '').toUpperCase();
+    if (f === 'RECEBIMENTO') return 'Recebimento';
+    if (f === 'SEPARACAO') return 'Separação';
+    if (f === 'PRE_EMBARQUE') return 'Pré-embarque';
+    if (f === 'EMBARCADO') return 'Embarcado';
+    if (f === 'ENCERRADO') return 'Encerrado';
+    return fase ? String(fase) : '—';
+  }
+
+  function classeFase(fase) {
+    var f = String(fase || '').toUpperCase();
+    if (f === 'EMBARCADO') return 'badge-ok';
+    if (f === 'ENCERRADO') return 'badge-mute';
+    if (f === 'SEPARACAO' || f === 'PRE_EMBARQUE') return 'badge-alerta';
+    return 'badge-info';
+  }
+
+  function badge(texto, classe) {
+    return '<span class="badge ' + classe + '">' + esc(texto) + '</span>';
+  }
+
+  function rotuloStatusNf(st) {
+    var f = String(st || '').toUpperCase();
+    if (f === 'ABERTA') return { t: 'Aberta', c: 'badge-info' };
+    if (f === 'ENCERRADA') return { t: 'Encerrada', c: 'badge-ok' };
+    if (f === 'REABERTA') return { t: 'Reaberta', c: 'badge-alerta' };
+    return { t: st ? String(st) : '—', c: 'badge-mute' };
+  }
+
+  function rotuloCross(st) {
+    var f = String(st || '').toUpperCase();
+    if (f === 'PENDENTE') return { t: 'Pendente', c: 'badge-mute' };
+    if (f === 'ENTROU') return { t: 'Entrou', c: 'badge-info' };
+    if (f === 'SAIU') return { t: 'Saiu', c: 'badge-ok' };
+    return { t: st ? String(st) : '—', c: 'badge-mute' };
+  }
+
+  function rotuloOrigem(st) {
+    var f = String(st || '').toUpperCase();
+    if (f === 'AUTO') return { t: 'Automático', c: 'badge-info' };
+    if (f === 'MANUAL') return { t: 'Manual', c: 'badge-alerta' };
+    return { t: st ? String(st) : '—', c: 'badge-mute' };
+  }
+
   function faseBloqueia(fase) {
     var f = String(fase || '').toUpperCase();
     return f === 'EMBARCADO' || f === 'ENCERRADO';
@@ -85,33 +129,65 @@
     });
   }
 
+  function pintarGrid(id, vazio, rows, factory) {
+    var host = document.getElementById(id);
+    if (!host) return Promise.resolve();
+    if (!rows || !rows.length) {
+      host.innerHTML = '<p class="hint">' + vazio + '</p>';
+      return Promise.resolve();
+    }
+    return carregarGridEditor().then(function () {
+      if (!gridsCdk[id]) gridsCdk[id] = factory();
+      gridsCdk[id].render(rows);
+    });
+  }
+
   function renderNfes(rows) {
-    var host = document.getElementById('nfesLista');
     var lote = loteAtual();
     var lista = Array.isArray(rows) ? rows : [];
     if (!lote) {
-      host.innerHTML = '<p class="hint">Selecione um lote para ver as NF.</p>';
+      var host = document.getElementById('nfesLista');
+      if (host) host.innerHTML = '<p class="hint">Selecione um lote para ver as NF.</p>';
       return;
     }
-    if (!lista.length) {
-      host.innerHTML = '<p class="hint">Nenhuma NF vinculada a este lote.</p>';
-      return;
-    }
-    var bloqueado = faseBloqueia(lote.FASE);
-    var html = '<table><thead><tr><th>NF</th><th>Chave</th><th>Status</th><th></th></tr></thead><tbody>';
-    lista.forEach(function (n) {
-      var cd = n.CD_NFE != null ? String(n.CD_NFE) : '';
-      html += '<tr><td>' + esc(n.NUMERO_NF || cd) + '</td><td>' + esc(n.CHAVE_NFE || '') + '</td><td>' + esc(n.ST_RECEBIMENTO || '') + '</td><td>';
-      if (bloqueado) {
-        html += '<button type="button" class="btn-filtro btn-filtro-limpar" disabled title="Lote embarcado ou encerrado não permite desvincular.">Desvincular</button>';
-      } else {
-        html += '<button type="button" class="btn-filtro btn-filtro-limpar btn-desvincular" data-cd="' + esc(cd) + '"><i class="bx bx-unlink"></i> Desvincular</button>';
-      }
-      html += '</td></tr>';
+    pintarGrid('nfesLista', 'Nenhuma NF vinculada a este lote.', lista, function () {
+      return new window.GridEditor({
+        container: '#nfesLista',
+        actionsWidth: '10%',
+        showEdit: false,
+        deleteTitle: 'Desvincular',
+        autoSave: false,
+        onBeforeEdit: function () { return false; },
+        canDeleteRow: function () {
+          var atual = loteAtual();
+          return !!(atual && !faseBloqueia(atual.FASE));
+        },
+        onDelete: function (id) {
+          var atual = loteAtual();
+          if (!atual) return;
+          guardar(function () {
+            showLoading('Crossdocking', 'Desvinculando NF...', 'A NF e o saldo permanecem.');
+            return yieldPaint().then(function () {
+              return api('/api/wms/recebimento/crossdock/lotes/' + atual.CD_LOTE + '/desvincular-nfes', {
+                method: 'PUT', headers: authHeaders(), body: JSON.stringify({ cdNfes: [id] })
+              });
+            }).then(function () {
+              showMessage('NF desvinculada. A nota não foi apagada e o saldo não mudou.', 'success');
+              return carregar();
+            });
+          });
+        },
+        columns: [
+          { field: 'CD_NFE', header: 'Id', editable: false, isId: true, hidden: true },
+          { field: 'NUMERO_NF', header: 'NF', editable: false, width: '14%', align: 'right', format: function (v, row) { return celula(v || row.CD_NFE); } },
+          { field: 'CHAVE_NFE', header: 'Chave', editable: false, width: '58%', format: function (v) { return celula(v); } },
+          { field: 'ST_RECEBIMENTO', header: 'Status', editable: false, width: '18%', format: function (v) {
+            var st = rotuloStatusNf(v);
+            return badge(st.t, st.c);
+          } }
+        ]
+      });
     });
-    html += '</tbody></table>';
-    if (bloqueado) html += '<p class="hint">Não é possível desvincular NF de lote embarcado ou encerrado.</p>';
-    host.innerHTML = html;
   }
 
   function sincronizar() {
@@ -145,7 +221,7 @@
       var o = document.createElement('option');
       o.value = String(l.CD_LOTE);
       var carga = l.CD_CARGA != null && l.CD_CARGA !== '' ? ' · carga ' + l.CD_CARGA : '';
-      o.textContent = (l.CODIGO || '') + ' — ' + (l.FASE || '') + ' (' + (l.Q_NFES || 0) + ' NF)' + carga;
+      o.textContent = (l.CODIGO || '') + ' — ' + rotuloFase(l.FASE) + ' (' + (l.Q_NFES || 0) + ' NF)' + carga;
       sel.appendChild(o);
     });
     if (atual && Array.prototype.some.call(sel.options, function (x) { return x.value === atual; })) sel.value = atual;
@@ -156,28 +232,91 @@
       lotes.forEach(function (l) {
         var o = document.createElement('option');
         o.value = String(l.CD_LOTE);
-        o.textContent = (l.CODIGO || '') + ' — ' + (l.NOME || l.FASE || '');
+        o.textContent = (l.CODIGO || '') + ' — ' + (l.NOME || rotuloFase(l.FASE));
         cargaSel.appendChild(o);
       });
       if (atualCarga && Array.prototype.some.call(cargaSel.options, function (x) { return x.value === atualCarga; })) cargaSel.value = atualCarga;
     }
   }
 
+  var gridLotes = null;
+  var gridsCdk = {};
+
+  function carregarGridEditor() {
+    if (typeof window.GridEditor !== 'undefined') return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = '/js/grid-editor.js';
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('Não foi possível carregar o grid.')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function celula(v) {
+    var t = esc(v == null ? '' : v);
+    return '<span title="' + t + '">' + t + '</span>';
+  }
+
+  function colunasLotes() {
+    return [
+      { field: 'CD_LOTE', header: 'Id', editable: false, isId: true, hidden: true },
+      { field: 'CODIGO', header: 'Código', editable: false, width: '34%', format: function (v) { return celula(v); } },
+      { field: 'FASE', header: 'Fase', editable: false, width: '18%', format: function (v) {
+        return '<span class="badge ' + classeFase(v) + '">' + esc(rotuloFase(v)) + '</span>';
+      } },
+      { field: 'Q_NFES', header: 'NF', editable: false, width: '10%', align: 'right', type: 'number', decimal: 0 },
+      { field: 'CARGA_TXT', header: 'Carga', editable: false, width: '12%', align: 'right', format: function (v) { return celula(v); } },
+      { field: 'SEQ', header: 'Sequência', editable: false, width: '16%', format: function (v) {
+        return v === 'S'
+          ? '<span class="badge badge-info">Exigida</span>'
+          : '<span class="badge badge-mute">Livre</span>';
+      } }
+    ];
+  }
+
+  function linhasLotes() {
+    return lotes.map(function (l) {
+      return {
+        CD_LOTE: l.CD_LOTE,
+        CODIGO: l.CODIGO || '',
+        FASE: l.FASE || '',
+        Q_NFES: Number(l.Q_NFES) || 0,
+        CARGA_TXT: l.CD_CARGA != null && l.CD_CARGA !== '' ? String(l.CD_CARGA) : '—',
+        SEQ: String(l.FG_EXIGIR_SEQUENCIA || '').trim().toUpperCase() === 'S' ? 'S' : 'N'
+      };
+    });
+  }
+
   function renderTabela() {
-    var body = document.getElementById('lotesBody');
     var meta = document.getElementById('lotesMeta');
+    var host = document.getElementById('lotesGrid');
     meta.textContent = lotes.length + ' lote(s).';
+    if (!host) return Promise.resolve();
     if (!lotes.length) {
-      body.innerHTML = '<tr><td colspan="6">Nenhum lote com esse filtro.</td></tr>';
-      return;
+      host.innerHTML = '<p class="empty">Nenhum lote com esse filtro.</p>';
+      return Promise.resolve();
     }
-    var sel = document.getElementById('loteSelect').value;
-    body.innerHTML = lotes.map(function (l) {
-      var id = String(l.CD_LOTE);
-      var seq = String(l.FG_EXIGIR_SEQUENCIA || '').trim().toUpperCase() === 'S' ? 'Sim' : 'Livre';
-      var carga = l.CD_CARGA != null && l.CD_CARGA !== '' ? String(l.CD_CARGA) : '—';
-      return '<tr class="' + (sel === id ? 'sel' : '') + '" data-id="' + esc(id) + '"><td>' + esc(l.CODIGO) + '</td><td>' + esc(l.FASE) + '</td><td>' + esc(l.Q_NFES || 0) + '</td><td>' + esc(carga) + '</td><td>' + seq + '</td><td><button type="button" class="btn-filtro btn-filtro-aplicar btn-abrir" data-id="' + esc(id) + '">Abrir</button></td></tr>';
-    }).join('');
+    return carregarGridEditor().then(function () {
+      if (!gridLotes) {
+        gridLotes = new window.GridEditor({
+          container: '#lotesGrid',
+          columns: colunasLotes(),
+          actionsWidth: '10%',
+          autoSave: false,
+          editTitle: 'Abrir',
+          canDeleteRow: function () { return false; },
+          onBeforeEdit: function (id) {
+            document.getElementById('loteSelect').value = String(id);
+            showTab('dados');
+            sincronizar().catch(function (e) { showMessage(e.message, 'error'); });
+            return false;
+          }
+        });
+      }
+      gridLotes.columns = colunasLotes();
+      gridLotes.render(linhasLotes());
+    });
   }
 
   function carregar() {
@@ -216,7 +355,6 @@
     e.preventDefault();
     showLoading('Crossdocking', 'Filtrando lotes...', 'Aguarde.');
     yieldPaint().then(carregar).then(function () {
-      showMessage('Filtro aplicado: ' + lotes.length + ' lote(s).', 'info');
       showTab('grid');
     }).catch(function (err) {
       showMessage((err && err.message) || 'Erro ao filtrar.', 'error');
@@ -228,7 +366,6 @@
     document.getElementById('filtroFase').value = '';
     showLoading('Crossdocking', 'Limpando filtro...', 'Aguarde.');
     yieldPaint().then(carregar).then(function () {
-      showMessage('Filtro limpo.', 'info');
     }).catch(function (err) {
       showMessage((err && err.message) || 'Erro ao limpar.', 'error');
     }).finally(hideLoading);
@@ -241,15 +378,6 @@
 
   document.getElementById('loteSelect').addEventListener('change', function () {
     renderTabela();
-    sincronizar().catch(function (e) { showMessage(e.message, 'error'); });
-  });
-
-  document.getElementById('lotesBody').addEventListener('click', function (ev) {
-    var btn = ev.target.closest('.btn-abrir');
-    if (!btn) return;
-    document.getElementById('loteSelect').value = btn.getAttribute('data-id');
-    renderTabela();
-    showTab('dados');
     sincronizar().catch(function (e) { showMessage(e.message, 'error'); });
   });
 
@@ -430,14 +558,27 @@
         host.innerHTML = '<p class="hint">' + (soFaltam ? 'Nenhuma nota entrou e ficou para sair.' : 'Nenhuma nota nesta página.') + '</p>';
         return;
       }
-      var html = '<table><thead><tr><th>Na doca</th><th>Código</th><th>NF</th><th>Série</th><th>Chave</th><th>Destinatário</th><th>Valor</th><th>Situação</th><th>Romaneio</th></tr></thead><tbody>';
-      rows.forEach(function (n) {
-        html += '<tr><td><input type="checkbox" class="nf-fisica" data-cd="' + esc(n.CD_NFE) + '"' + (n.FG_FISICA === 'S' ? ' checked' : '') + '></td><td>' + esc(n.CD_NFE) + '</td>';
-        html += '<td>' + esc(n.NUMERO_NF || n.CD_NFE) + '</td><td>' + esc(n.SERIE || '') + '</td><td>' + esc(n.CHAVE_NFE || '') + '</td>';
-        html += '<td>' + esc(n.XNOME_DEST || '') + '</td><td>' + esc(n.valor) + '</td><td>' + esc(n.ST_CROSS || '') + '</td><td>' + esc(n.CD_ROMANEIO || '') + '</td></tr>';
+      pintarGrid('cargaNotas', soFaltam ? 'Nenhuma nota entrou e ficou para sair.' : 'Nenhuma nota nesta página.', rows, function () {
+        return new window.GridEditor({
+          container: '#cargaNotas',
+          showActions: false,
+          autoSave: false,
+          columns: [
+            { field: 'CD_NFE', header: 'Id', editable: false, isId: true, hidden: true },
+            { field: 'FG_FISICA', header: 'Na doca', editable: false, sortable: false, width: '8%', format: function (_v, row) {
+              return '<input type="checkbox" class="nf-fisica" data-cd="' + esc(row.CD_NFE) + '"' + (row.FG_FISICA === 'S' ? ' checked' : '') + '>';
+            } },
+            { field: 'CD_NFE_VIS', header: 'Código', editable: false, width: '8%', align: 'right', format: function (_v, row) { return celula(row.CD_NFE); } },
+            { field: 'NUMERO_NF', header: 'NF', editable: false, width: '10%', align: 'right', format: function (v, row) { return celula(v || row.CD_NFE); } },
+            { field: 'SERIE', header: 'Série', editable: false, width: '7%', format: function (v) { return celula(v); } },
+            { field: 'CHAVE_NFE', header: 'Chave', editable: false, width: '24%', format: function (v) { return celula(v); } },
+            { field: 'XNOME_DEST', header: 'Destinatário', editable: false, width: '16%', format: function (v) { return celula(v); } },
+            { field: 'valor', header: 'Valor', editable: false, width: '10%', align: 'right', format: function (v) { return celula(v); } },
+            { field: 'ST_CROSS', header: 'Situação', editable: false, width: '10%', format: function (v) { var sit = rotuloCross(v); return badge(sit.t, sit.c); } },
+            { field: 'CD_ROMANEIO', header: 'Romaneio', editable: false, width: '7%', align: 'right', format: function (v) { return celula(v || '—'); } }
+          ]
+        });
       });
-      html += '</tbody></table>';
-      host.innerHTML = html;
     });
   }
 
@@ -454,38 +595,72 @@
         host.innerHTML = '<p class="hint">Sem itens nas notas desta carga.</p>';
         return;
       }
-      var html = '<table><thead><tr><th>Produto</th><th>Descrição</th><th>Un.</th><th>Total</th><th>Conferida</th><th>Diferença</th></tr></thead><tbody>';
-      j.itens.forEach(function (i) {
-        html += '<tr><td>' + esc(i.cProd) + '</td><td>' + esc(i.xProd) + '</td><td>' + esc(i.unidade) + '</td><td>' + esc(i.qtdTotal) + '</td>';
-        html += '<td><input class="sku-conf form-control" data-cprod="' + esc(i.cProd) + '" value="' + esc(i.qtdConferida) + '"></td>';
-        html += '<td>' + esc(i.diferenca) + '</td></tr>';
+      var itens = (j.itens || []).map(function (i, idx) {
+        i._id = i.cProd || String(idx);
+        return i;
       });
-      html += '</tbody></table>';
-      if (!j.bate) html += '<p class="hint">Ainda há diferença. A separação não libera.</p>';
-      host.innerHTML = html;
+      pintarGrid('cargaSkus', 'Sem itens nas notas desta carga.', itens, function () {
+        return new window.GridEditor({
+          container: '#cargaSkus',
+          showActions: false,
+          autoSave: false,
+          columns: [
+            { field: '_id', header: 'Id', editable: false, isId: true, hidden: true },
+            { field: 'cProd', header: 'Produto', editable: false, width: '16%', format: function (v) { return celula(v); } },
+            { field: 'xProd', header: 'Descrição', editable: false, width: '34%', format: function (v) { return celula(v); } },
+            { field: 'unidade', header: 'Un.', editable: false, width: '8%', format: function (v) { return celula(v); } },
+            { field: 'qtdTotal', header: 'Total', editable: false, width: '12%', align: 'right', format: function (v) { return celula(v); } },
+            { field: 'qtdConferida', header: 'Conferida', editable: false, sortable: false, width: '16%', align: 'right', format: function (v, row) {
+              return '<input class="sku-conf form-control" data-cprod="' + esc(row.cProd) + '" value="' + esc(v) + '">';
+            } },
+            { field: 'diferenca', header: 'Diferença', editable: false, width: '14%', align: 'right', format: function (v) { return celula(v); } }
+          ]
+        });
+      }).then(function () {
+        if (!j.bate) host.insertAdjacentHTML('beforeend', '<p class="hint">Ainda há diferença. A separação não libera.</p>');
+      });
     });
   }
 
   function carregarRomaneios() {
     var id = cargaId();
     var host = document.getElementById('cargaRomaneios');
-    if (!id) { host.innerHTML = ''; return Promise.resolve(); }
+    if (!id) {
+      host.innerHTML = '';
+      var sepVazio = document.getElementById('romSep');
+      if (sepVazio) sepVazio.hidden = true;
+      return Promise.resolve();
+    }
     return api('/api/wms/recebimento/crossdock/lotes/' + id + '/romaneios', { headers: authHeaders() }).then(function (j) {
       var rows = j.romaneios || [];
+      var sep = document.getElementById('romSep');
       if (!rows.length) {
         host.innerHTML = '<p class="hint">Nenhum romaneio ainda.</p>';
+        if (sep) sep.hidden = true;
         return;
       }
-      var html = '<table><thead><tr><th></th><th>Romaneio</th><th>Destinatário</th><th>Notas</th><th>Origem</th><th></th></tr></thead><tbody>';
-      rows.forEach(function (r) {
-        html += '<tr><td><input type="checkbox" class="rom-marca" data-cd="' + esc(r.CD_ROMANEIO) + '"></td>';
-        html += '<td>' + esc(r.CD_ROMANEIO) + '</td><td>' + esc(r.NOME_DEST || '') + '</td><td>' + esc(r.notas) + '</td><td>' + esc(r.ORIGEM) + '</td>';
-        html += '<td><button type="button" class="btn-filtro btn-filtro-aplicar btn-imprimir-rom" data-cd="' + esc(r.CD_ROMANEIO) + '">Imprimir</button></td></tr>';
+      if (sep) sep.hidden = false;
+      pintarGrid('cargaRomaneios', 'Nenhum romaneio ainda.', rows, function () {
+        return new window.GridEditor({
+          container: '#cargaRomaneios',
+          actionsWidth: '10%',
+          showEdit: true,
+          editTitle: 'Imprimir',
+          canDeleteRow: function () { return false; },
+          autoSave: false,
+          onBeforeEdit: function (id) { imprimirRomaneio(id); return false; },
+          columns: [
+            { field: 'CD_ROMANEIO', header: 'Id', editable: false, isId: true, hidden: true },
+            { field: 'MARCA', header: '', editable: false, sortable: false, width: '6%', format: function (_v, row) {
+              return '<input type="checkbox" class="rom-marca" data-cd="' + esc(row.CD_ROMANEIO) + '">';
+            } },
+            { field: 'CD_ROMANEIO_VIS', header: 'Romaneio', editable: false, width: '12%', align: 'right', format: function (_v, row) { return celula(row.CD_ROMANEIO); } },
+            { field: 'NOME_DEST', header: 'Destinatário', editable: false, width: '42%', format: function (v) { return celula(v); } },
+            { field: 'notas', header: 'Notas', editable: false, width: '12%', align: 'right', format: function (v) { return celula(v); } },
+            { field: 'ORIGEM', header: 'Origem', editable: false, width: '18%', format: function (v) { var origem = rotuloOrigem(v); return badge(origem.t, origem.c); } }
+          ]
+        });
       });
-      html += '</tbody></table>';
-      html += '<div class="filtros-grid"><div><label>Produto na separação</label><input id="sepProd" class="form-control"></div><div><label>Quantidade</label><input id="sepQtd" class="form-control"></div><div><label>Romaneio</label><input id="sepRom" class="form-control"></div></div>';
-      html += '<button type="button" id="btnSeparar" class="btn-filtro btn-filtro-aplicar">Lançar na separação</button>';
-      host.innerHTML = html;
     });
   }
 
@@ -631,7 +806,9 @@
         return proxima();
       }).then(function (ok) {
         showMessage(ok + ' nota(s) nesta carga.', 'success');
-        document.getElementById('cargaXml').value = '';
+        var xml = document.getElementById('cargaXml');
+        xml.value = '';
+        xml.dispatchEvent(new Event('change', { bubbles: true }));
         return abrirCarga();
       });
     });
@@ -700,11 +877,8 @@
     });
   });
 
-  document.getElementById('cargaRomaneios').addEventListener('click', function (ev) {
-    var btn = ev.target.closest('.btn-imprimir-rom');
-    if (btn) imprimirRomaneio(btn.getAttribute('data-cd'));
-    if (ev.target.id === 'btnSeparar') lancarSeparacao();
-  });
+  var btnSeparar = document.getElementById('btnSeparar');
+  if (btnSeparar) btnSeparar.addEventListener('click', lancarSeparacao);
 
   function imprimirRomaneio(cd) {
     api('/api/wms/recebimento/crossdock/romaneios/' + cd, { headers: authHeaders() }).then(function (j) {

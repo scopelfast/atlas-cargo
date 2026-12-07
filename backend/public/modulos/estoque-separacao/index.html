@@ -12,6 +12,27 @@
   <link rel="stylesheet" href="/css/dark-mode.css" />
   <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet" />
   <style>
+    .wms-grid-padrao .grid-table { table-layout: fixed; width: 100%; }
+    .wms-grid-padrao .grid-table thead th,
+    .wms-grid-padrao .grid-cell { padding: 10px 8px; overflow: hidden; }
+    .wms-grid-padrao .grid-cell .cell-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wms-grid-padrao .grid-actions,
+    .wms-grid-padrao .grid-actions-header {
+      display: table-cell !important;
+      width: 12% !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      padding: 8px 6px !important;
+      text-align: right !important;
+      vertical-align: middle !important;
+    }
+    #listaImportacoes .grid-btn-reabrir {
+      width: 32px; height: 32px; min-width: 32px; padding: 0; margin: 0 0 0 6px;
+      border: none; border-radius: 4px; background: #0ea5e9; color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    #listaImportacoes .grid-btn-reabrir i { font-size: 18px; line-height: 1; color: #fff; pointer-events: none; }
+    .wms-grid-padrao .grid-cell[data-field="PICK"] .cell-value { white-space: normal; overflow: visible; }
     .wms-sep-container { padding: 20px; font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif; }
     .wms-sep-header { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--light-gray, #e2e8f0); }
     .wms-sep-header h2 { margin: 0; color: var(--ac-primary, #0d2137); font-size: 28px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
@@ -1023,7 +1044,7 @@
           </div>
           <p class="hint" id="oplValidarHint" style="margin:0 0 12px;">Marque 2+ arquivos e use <strong>Validar entre selecionados</strong> (pedido + destino + volume). Ou marque 1+ e use <strong>Validar × histórico</strong>.</p>
         </form>
-        <div id="listaImportacoes" class="wms-sep-table-wrap wms-sep-table-wrap-scroll">
+        <div id="listaImportacoes" class="wms-sep-table-wrap wms-sep-table-wrap-scroll wms-grid-padrao">
           <p class="empty" style="padding: 16px;">Carregando…</p>
         </div>
       </div>
@@ -1349,7 +1370,7 @@
 
               <div class="filtros-actions" style="justify-content:flex-start;margin-top:8px;flex-wrap:wrap;gap:8px">
                 <button type="button" id="btnRomaneioImprimir" class="btn-filtro btn-filtro-aplicar">
-                  <i class="bx bx-printer"></i> Gerar impressão
+                  <i class="bx bx-printer"></i> Imprimir
                 </button>
                 <button type="button" id="btnAuditoriaCadastroOpl" class="btn-filtro btn-filtro-limpar" title="Códigos sem cadastro ou com SECO no WMS mas frios por NCM/descrição">
                   <i class="bx bx-list-check"></i> Revisar cadastro do espelho
@@ -1369,10 +1390,10 @@
               </div>
               <div class="filtros-actions" style="justify-content:flex-start;margin-bottom:12px;flex-wrap:wrap">
                 <button type="button" id="btnExportarCoberturaFisica" class="btn-filtro btn-filtro-aplicar" title="CSV com SKU em falta: NF encerrada, movimentos, NF abertas e posição de estoque">
-                  <i class="bx bx-spreadsheet"></i> Exportar lista conferência física
+                  <i class="bx bx-spreadsheet"></i> Exportar CSV (conferência)
                 </button>
-                <button type="button" id="btnExportarCoberturaCompleta" class="btn-filtro btn-filtro-limpar" title="Todos os SKU agregados do espelho">
-                  <i class="bx bx-table"></i> Exportar cobertura completa
+                <button type="button" id="btnExportarCoberturaCompleta" class="btn-filtro btn-filtro-aplicar" title="Todos os SKU agregados do espelho">
+                  <i class="bx bx-spreadsheet"></i> Exportar CSV (cobertura)
                 </button>
               </div>
               <div id="oplDetSimulacaoHost"></div>
@@ -1522,7 +1543,7 @@
       <div id="oplValidarPedidosBody" class="modal-message-body" style="max-height: min(70vh, 640px); overflow: auto;"></div>
       <div class="modal-actions" style="flex-wrap: wrap;">
         <button type="button" id="oplValidarPedidosHtml" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-printer"></i> Abrir HTML</button>
-        <button type="button" id="oplValidarPedidosCsv" class="btn-filtro btn-filtro-limpar"><i class="bx bx-spreadsheet"></i> CSV</button>
+        <button type="button" id="oplValidarPedidosCsv" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-spreadsheet"></i> Exportar CSV</button>
         <button type="button" id="oplValidarPedidosFechar" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-check"></i> Fechar</button>
       </div>
     </div>
@@ -1574,6 +1595,7 @@
   <script src="/js/wms-file-escolher.js?v=20261203"></script>
   <script src="/js/cache-buster.js?v=202605211400"></script>
   <script src="/js/utils.js?v=202605201030"></script>
-  <script src="js/script.js?v=20261203-dono"></script>
+  <script src="/js/grid-editor.js?v=20261206-padrao"></script>
+  <script src="js/script.js?v=20261206-grid"></script>
 </body>
 </html>

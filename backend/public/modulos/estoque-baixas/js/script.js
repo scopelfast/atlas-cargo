@@ -4,6 +4,7 @@
   var donosCache = [];
   var motivosCache = [];
   var listaAtual = [];
+  var gridBaixas = null;
   var docLinhas = [];
   var previewAtual = null;
   var detalheAtual = null;
@@ -305,42 +306,39 @@
       wrap.innerHTML = '<div class="vazio-msg"><i class="bx bx-folder-open"></i>Nenhuma baixa encontrada.</div>';
       return;
     }
-    wrap.innerHTML =
-      '<table class="wms-baixa-tabela"><thead><tr>' +
-      '<th>Data</th><th>Documento</th><th>Dono</th><th>Motivo</th><th class="num">Linhas</th><th class="num">Qtd</th><th>Usuário</th><th>Status</th><th></th>' +
-      '</tr></thead><tbody>' +
-      listaAtual
-        .map(function (b) {
-          var st = String(b.ST_BAIXA || '').toUpperCase();
-          var badge =
-            st === 'ESTORNADO'
-              ? '<span class="badge badge-est">ESTORNADO</span>'
-              : '<span class="badge badge-ok">CONFIRMADO</span>';
-          var mot = (b.COD_MOTIVO ? b.COD_MOTIVO + ' — ' : '') + (b.DS_MOTIVO || '');
-          return (
-            '<tr><td>' +
-            esc(fmtDh(b.DH_BAIXA)) +
-            '</td><td>' +
-            esc(b.NR_DOCUMENTO) +
-            '</td><td>' +
-            esc((b.NM_DONO || '') + ' (' + b.CD_DONO + ')') +
-            '</td><td>' +
-            esc(mot) +
-            '</td><td class="num">' +
-            esc(b.Q_LINHAS) +
-            '</td><td class="num">' +
-            esc(fmtQtd(b.QTD_TOTAL)) +
-            '</td><td>' +
-            esc(b.SG_USER || '') +
-            '</td><td>' +
-            badge +
-            '</td><td><button type="button" class="btn-acao btn-ver-baixa" data-id="' +
-            esc(b.CD_BAIXA) +
-            '" title="Ver documento"><i class="bx bx-show"></i> Ver</button></td></tr>'
-          );
-        })
-        .join('') +
-      '</tbody></table>';
+    if (typeof window.GridEditor === 'undefined') {
+      showMessage('Não foi possível carregar o grid.', 'error');
+      return;
+    }
+    if (!gridBaixas) {
+      gridBaixas = new window.GridEditor({
+        container: '#listaWrapper',
+        actionsWidth: '10%',
+        autoSave: false,
+        editTitle: 'Ver',
+        canDeleteRow: function () { return false; },
+        onBeforeEdit: function (id) { verDetalhe(id); return false; },
+        columns: [
+          { field: 'CD_BAIXA', header: 'Id', editable: false, isId: true, hidden: true },
+          { field: 'DH_BAIXA', header: 'Data', editable: false, width: '14%', format: function (v) { return esc(fmtDh(v)); } },
+          { field: 'NR_DOCUMENTO', header: 'Documento', editable: false, width: '12%', format: function (v) { return esc(v); } },
+          { field: 'NM_DONO', header: 'Dono', editable: false, width: '18%', format: function (v, row) { return esc((v || '') + ' (' + row.CD_DONO + ')'); } },
+          { field: 'DS_MOTIVO', header: 'Motivo', editable: false, width: '18%', format: function (v, row) {
+            var mot = (row.COD_MOTIVO ? row.COD_MOTIVO + ' — ' : '') + (v || '');
+            return '<span title="' + esc(mot) + '">' + esc(mot) + '</span>';
+          } },
+          { field: 'Q_LINHAS', header: 'Linhas', editable: false, width: '8%', align: 'right' },
+          { field: 'QTD_TOTAL', header: 'Qtd', editable: false, width: '8%', align: 'right', format: function (v) { return esc(fmtQtd(v)); } },
+          { field: 'SG_USER', header: 'Usuário', editable: false, width: '10%', format: function (v) { return esc(v || ''); } },
+          { field: 'ST_BAIXA', header: 'Status', editable: false, width: '12%', format: function (v) {
+            return String(v || '').toUpperCase() === 'ESTORNADO'
+              ? '<span class="badge badge-est">Estornado</span>'
+              : '<span class="badge badge-ok">Confirmado</span>';
+          } }
+        ]
+      });
+    }
+    gridBaixas.render(listaAtual);
   }
 
   function novaBaixa() {

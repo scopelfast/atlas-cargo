@@ -207,6 +207,21 @@
     .form-dados-card-body { padding: 20px; }
     .form-dados-card-body .filtros-grid { margin-bottom: 0; }
 
+    .wms-grid-padrao { overflow-x: auto; min-height: 80px; }
+    .wms-grid-padrao .grid-table { table-layout: fixed; width: 100%; }
+    .wms-grid-padrao .grid-table thead th,
+    .wms-grid-padrao .grid-cell { padding: 10px 8px; overflow: hidden; }
+    .wms-grid-padrao .grid-cell .cell-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wms-grid-padrao .grid-actions,
+    .wms-grid-padrao .grid-actions-header {
+      display: table-cell !important;
+      width: 10% !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      padding: 8px 6px !important;
+      text-align: right !important;
+      vertical-align: middle !important;
+    }
     .wms-inv-table-wrap {
       overflow-x: auto;
       border: 1px solid var(--border, #e2e8f0);
@@ -218,7 +233,40 @@
       width: 100%;
       border-collapse: collapse;
       font-size: 14px;
+      table-layout: fixed;
     }
+    #tblInventarios col.col-id,
+    #tblInventarios th.col-id,
+    #tblInventarios td.col-id { width: 64px; }
+    #tblInventarios col.col-dono,
+    #tblInventarios th.col-dono,
+    #tblInventarios td.col-dono { width: auto; }
+    #tblInventarios col.col-tipo,
+    #tblInventarios th.col-tipo,
+    #tblInventarios td.col-tipo { width: 120px; }
+    #tblInventarios col.col-status,
+    #tblInventarios th.col-status,
+    #tblInventarios td.col-status { width: 150px; text-align: center; }
+    #tblInventarios col.col-corte,
+    #tblInventarios th.col-corte,
+    #tblInventarios td.col-corte { width: 188px; white-space: nowrap; }
+    #tblInventarios col.col-linhas,
+    #tblInventarios th.col-linhas,
+    #tblInventarios td.col-linhas {
+      width: 80px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    #tblInventarios col.col-acoes,
+    #tblInventarios th.col-acoes,
+    #tblInventarios td.col-acoes { width: 112px; text-align: right; white-space: nowrap; }
+    #tblInventarios .btn-filtro {
+      height: 36px;
+      padding: 0 14px;
+      font-size: 13px;
+      line-height: 1;
+      border-radius: 8px;
+      gap: 6px;
+    }
+    #tblInventarios td { vertical-align: middle; }
     .wms-inv-table th,
     .wms-inv-table td {
       padding: 12px 14px;
@@ -1773,16 +1821,7 @@
           </form>
         </div>
 
-        <div class="wms-inv-table-wrap">
-          <table class="wms-inv-table" id="tblInventarios">
-            <thead>
-              <tr>
-                <th>#</th><th>Dono</th><th>Tipo</th><th>Status</th><th>Corte</th><th>Linhas</th><th></th>
-              </tr>
-            </thead>
-            <tbody id="tblInventariosBody"></tbody>
-          </table>
-        </div>
+        <div id="invGrid" class="wms-grid-padrao"></div>
       </div>
 
       <div id="viewDetalhe" hidden>
@@ -1874,12 +1913,12 @@
             <button type="button" id="btnSnapshot" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-camera"></i> Gerar snapshot</button>
             <button type="button" id="btnImportarCsv" class="btn-filtro btn-filtro-novo"><i class="bx bx-upload"></i> Importar CSV</button>
             <button type="button" id="btnAddLinhaManual" class="btn-filtro btn-filtro-novo" title="Adicionar um SKU à contagem (digitação manual)"><i class="bx bx-plus-circle"></i> Adicionar SKU</button>
-            <button type="button" id="btnEncerrar" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-check-circle"></i> Encerrar</button>
+            <button type="button" id="btnEncerrar" class="btn-filtro btn-filtro-novo"><i class="bx bx-check-circle"></i> Encerrar</button>
             <button type="button" id="btnCancelarInv" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Cancelar doc.</button>
             <button type="button" id="btnReativarInv" class="btn-filtro btn-filtro-novo" hidden title="Reabre inventário CANCELADO ou ENCERRADO (com estorno dos ajustes)"><i class="bx bx-revision"></i> Reabrir</button>
             <button type="button" id="btnAtaPrevia" class="btn-filtro btn-filtro-aplicar" title="Conferência antes do encerramento"><i class="bx bx-file-find"></i> Ata prévia</button>
-            <button type="button" id="btnAtaImprimir" class="btn-filtro btn-filtro-novo" title="Assinaturas após encerrar"><i class="bx bx-printer"></i> Ata / PDF</button>
-            <button type="button" id="btnAtaCsv" class="btn-filtro btn-filtro-limpar" title="Exportar ata em CSV"><i class="bx bx-download"></i> Ata CSV</button>
+            <button type="button" id="btnAtaImprimir" class="btn-filtro btn-filtro-aplicar" title="Assinaturas após encerrar"><i class="bx bx-printer"></i> Ata / PDF</button>
+            <button type="button" id="btnAtaCsv" class="btn-filtro btn-filtro-aplicar" title="Exportar ata em CSV"><i class="bx bx-spreadsheet"></i> Exportar CSV (ata)</button>
           </div>
         </div>
 
@@ -1900,7 +1939,7 @@
             </table>
           </div>
           <div class="filtros-actions filtros-actions--start" style="margin-top: 0;">
-            <button type="button" id="btnReimportarCsvPainel" class="btn-filtro btn-filtro-aplicar">
+            <button type="button" id="btnReimportarCsvPainel" class="btn-filtro btn-filtro-novo">
               <i class="bx bx-upload"></i> Reimportar CSV
             </button>
             <button type="button" id="btnFecharPainelErros" class="btn-filtro btn-filtro-limpar">
@@ -2040,7 +2079,7 @@
           <div class="filtros-actions">
             <button type="button" id="btnLimparConsulta" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Limpar</button>
             <button type="submit" id="btnFiltrarConsulta" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Filtrar</button>
-            <button type="button" id="btnExportConsultaCsv" class="btn-filtro btn-filtro-novo" disabled title="Exporta o resultado da última busca"><i class="bx bx-download"></i> Exportar CSV</button>
+            <button type="button" id="btnExportConsultaCsv" class="btn-filtro btn-filtro-aplicar" disabled title="Exporta o resultado da última busca"><i class="bx bx-spreadsheet"></i> Exportar CSV</button>
           </div>
         </form>
         <p id="consultaResumo" class="hint" style="margin: 12px 0 0;"></p>
@@ -2093,7 +2132,7 @@
         <h3><i class="bx bx-spreadsheet"></i> Planilha canônica</h3>
         <p class="hint">Separador <code>;</code>, UTF-8. Colunas: <code>CODIGO_PRODUTO</code>, <code>QTD_CONTADA</code>, <code>LOTE</code>, <code>VALIDADE</code>, etc. Veja o <strong>Manual operador</strong> para o passo a passo.</p>
         <div class="filtros-actions filtros-actions--start" style="margin-top: 0;">
-          <button type="button" id="btnDownloadPlanilha" class="btn-filtro btn-filtro-novo"><i class="bx bx-download"></i> Baixar CSV modelo</button>
+          <button type="button" id="btnDownloadPlanilha" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-spreadsheet"></i> Exportar CSV (modelo)</button>
         </div>
       </div>
     </div>
@@ -2386,6 +2425,7 @@
     </div>
 
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="js/script.js?v=20261203-inv-sem-transf"></script>
+  <script src="/js/grid-editor.js?v=20261206-padrao"></script>
+  <script src="js/script.js?v=20261206-grid"></script>
 </body>
 </html>

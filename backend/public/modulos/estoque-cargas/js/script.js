@@ -1618,80 +1618,65 @@
       return;
     }
     rows = filtradas;
-    var html =
-      '<table class="wms-sep-table"><colgroup><col style="width:11%"><col style="width:9%"><col style="width:6%"><col style="width:10%"><col style="width:28%"><col style="width:10%"><col style="width:10%"><col style="width:4%"><col style="width:12%"></colgroup><thead><tr><th>Chave</th><th>Nº / Série</th><th>Rota</th><th>Carga(s)</th><th>Destino</th><th>Emissão</th><th>Saída</th><th>Itens</th><th>Importação</th></tr></thead><tbody>';
-    rows.forEach(function (row) {
-      var ch = String(row.CHAVE_NFE || '');
-      var cargasTxt = row.CARGAS_TXT ? String(row.CARGAS_TXT) : row.EM_CARGA ? 'Sim' : '—';
-      var rotaTxt = fmtRotaNfLista(row);
-      html +=
-        '<tr><td class="col-chave">' +
-        htmlCelulaChaveNfe(ch, 'lista') +
-        '</td><td><span class="nota-with-dot">' +
-        statusDotHtml(row.EM_CARGA) +
-        '<button type="button" class="btn-link-nf btn-abrir-nf" data-id="' +
-        escapeHtml(row.CD_NFE_SAIDA) +
-        '">' +
-        escapeHtml(fmtNfNumeroSerie(row)) +
-        '</button>' +
-        (!row.EM_CARGA
-          ? '<button type="button" class="btn-nf-excluir btn-excluir-nf-lista" data-id="' +
-            escapeHtml(row.CD_NFE_SAIDA) +
-            '" data-label="' +
-            escapeHtml(fmtNfNumeroSerie(row)) +
-            '" title="Excluir importação"><i class="bx bx-trash"></i></button>'
-          : '') +
-        '</span></td><td class="col-rota" title="' +
-        escapeHtml(rotaTxt === '—' ? 'Rota do cadastro de entrega' : 'Rota ' + rotaTxt) +
-        '">' +
-        escapeHtml(rotaTxt) +
-        '</td><td class="col-cargas" title="' +
-        escapeHtml(cargasTxt) +
-        '">' +
-        escapeHtml(cargasTxt.length > 48 ? cargasTxt.slice(0, 45) + '…' : cargasTxt) +
-        '</td><td class="col-destino">' +
-        escapeHtml(buildDestinoLinha(row)) +
-        badgeCadastroEnderecoNf(row) +
-        (function () {
-          var lk = linkCompletarEnderecoEntrega(row);
-          return enderecoEntregaPrecisaCompletar(row) && lk ? htmlLinkCompletarCadastroNf(lk, 'Completar') : '';
-        })() +
-        '</td><td class="col-emissao">' +
-        escapeHtml(formatDh(row.DH_EMISSAO)) +
-        '</td><td class="col-saida">' +
-        escapeHtml(row.DH_SAIDA ? formatDh(row.DH_SAIDA) : '—') +
-        '</td><td>' +
-        escapeHtml(row.Q_ITENS) +
-        '</td><td>' +
-        escapeHtml(formatDh(row.DH_IMPORTACAO)) +
-        '</td></tr>';
-    });
-    html += '</tbody></table>';
-    host.innerHTML = html;
-    bindCopiarChaveButtons(host);
-    host.querySelectorAll('.btn-abrir-nf').forEach(function (b) {
-      b.addEventListener('click', function () {
-        abrirDetalheNf(parseInt(b.getAttribute('data-id'), 10));
+    if (typeof window.GridEditor === 'undefined') {
+      host.innerHTML = '<p class="empty" style="padding:16px;">Não foi possível carregar o grid.</p>';
+      return;
+    }
+    if (!gridNf) {
+      gridNf = new window.GridEditor({
+        container: '#listaNfSaida',
+        actionsWidth: '12%',
+        autoSave: false,
+        editTitle: 'Abrir',
+        deleteTitle: 'Excluir importação',
+        canDeleteRow: function (row) { return !row.EM_CARGA; },
+        onBeforeEdit: function (id) {
+          abrirDetalheNf(parseInt(id, 10));
+          return false;
+        },
+        onDelete: function (id) {
+          var row = null;
+          var lista = window.__ultimaListaNfSaida || [];
+          for (var i = 0; i < lista.length; i++) {
+            if (String(lista[i].CD_NFE_SAIDA) === String(id)) { row = lista[i]; break; }
+          }
+          abrirModalExcluirNf(parseInt(id, 10), row ? fmtNfNumeroSerie(row) : '');
+        },
+        onAfterRender: function () {
+          bindCopiarChaveButtons(host);
+          host.querySelectorAll('.btn-nf-completar-cad').forEach(function (b) {
+            b.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              abrirCadastroEnderecoEntrega({
+                cdCadastro: b.getAttribute('data-cd-cadastro'),
+                cdEndereco: b.getAttribute('data-cd-endereco') || null,
+              });
+            });
+          });
+        },
+        columns: [
+          { field: 'CD_NFE_SAIDA', header: 'Id', editable: false, isId: true, hidden: true },
+          { field: 'CHAVE_NFE', header: 'Chave', editable: false, width: '16%', format: function (v) { return htmlCelulaChaveNfe(String(v || ''), 'lista'); } },
+          { field: 'NUMERO_NF', header: 'Nº / Série', editable: false, width: '10%', format: function (_v, row) {
+            return '<span class="nota-with-dot">' + statusDotHtml(row.EM_CARGA) + escapeHtml(fmtNfNumeroSerie(row)) + '</span>';
+          } },
+          { field: 'EE_NR_ROTA', header: 'Rota', editable: false, width: '6%', align: 'right', format: function (_v, row) {
+            var rotaTxt = fmtRotaNfLista(row);
+            return '<span title="' + escapeHtml(rotaTxt === '—' ? 'Rota do cadastro de entrega' : 'Rota ' + rotaTxt) + '">' + escapeHtml(rotaTxt) + '</span>';
+          } },
+          { field: 'XMUN_DEST', header: 'Destino', editable: false, width: '20%', format: function (_v, row) {
+            var lk = linkCompletarEnderecoEntrega(row);
+            var completar = enderecoEntregaPrecisaCompletar(row) && lk ? htmlLinkCompletarCadastroNf(lk, 'Completar') : '';
+            return escapeHtml(buildDestinoLinha(row)) + badgeCadastroEnderecoNf(row) + completar;
+          } },
+          { field: 'DH_EMISSAO', header: 'Emissão', editable: false, width: '12%', format: function (v) { return escapeHtml(formatDh(v)); } },
+          { field: 'DH_SAIDA', header: 'Saída', editable: false, width: '10%', format: function (v) { return escapeHtml(v ? formatDh(v) : '—'); } },
+          { field: 'Q_ITENS', header: 'Itens', editable: false, width: '6%', align: 'right' },
+          { field: 'DH_IMPORTACAO', header: 'Importação', editable: false, width: '8%', format: function (v) { return escapeHtml(formatDh(v)); } }
+        ]
       });
-    });
-    host.querySelectorAll('.btn-excluir-nf-lista').forEach(function (b) {
-      b.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        abrirModalExcluirNf(
-          parseInt(b.getAttribute('data-id'), 10),
-          b.getAttribute('data-label') || ''
-        );
-      });
-    });
-    host.querySelectorAll('.btn-nf-completar-cad').forEach(function (b) {
-      b.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        abrirCadastroEnderecoEntrega({
-          cdCadastro: b.getAttribute('data-cd-cadastro'),
-          cdEndereco: b.getAttribute('data-cd-endereco') || null,
-        });
-      });
-    });
+    }
+    gridNf.render(rows);
   }
 
   function buildNfQueryString() {
@@ -2591,6 +2576,8 @@
   }
 
   var cargaListMeta = { total: 0, page: 1, pageSize: 50 };
+  var gridCargas = null;
+  var gridNf = null;
 
   function renderListaCargas(payload) {
     var host = document.getElementById('listaCargas');
@@ -2614,102 +2601,65 @@
         if (!Number.isFinite(n) || n <= 0) return '—';
         return n.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 1 });
       }
-      var html =
-        '<table class="wms-sep-table"><thead><tr>' +
-        '<th>ID</th><th>Descrição</th><th>Montagem</th><th>Expedição</th><th class="num">NF-e</th>' +
-        '<th class="num" title="Peso seco / ambiente (kg)">Seco</th>' +
-        '<th class="num" title="Peso refrigerado / congelado (kg)">Frio</th>' +
-        '<th class="num" title="Peso total estimado (kg)">Peso</th>' +
-        '<th>Viagem</th><th>Criada</th><th>Início exp.</th><th></th></tr></thead><tbody>';
-      rows.forEach(function (row) {
-        var id = row.CD_CARGA;
-        var desc = String(row.NM_DESCRICAO || '').trim();
-        var stExRaw = row.ST_EXPEDICAO != null && row.ST_EXPEDICAO !== '' ? String(row.ST_EXPEDICAO) : '';
-        var stMont =
-          row.ST_CARGA_PROGRAMADA != null && row.ST_CARGA_PROGRAMADA !== ''
-            ? row.ST_CARGA_PROGRAMADA
-            : row.ST_CARGA;
-        var stEx = rotuloExpedicaoLista(stExRaw || 'PRONTA_EXPEDICAO');
-        var progBloqLista = isExpedicaoBloqueiaProgramacaoSt(stExRaw || 'PRONTA_EXPEDICAO');
-        var idV =
-          row.WMS_IDVIAGEM_ROTA != null && String(row.WMS_IDVIAGEM_ROTA).trim() !== ''
-            ? String(row.WMS_IDVIAGEM_ROTA)
-            : row.wms_idviagem_rota != null && String(row.wms_idviagem_rota).trim() !== ''
-              ? String(row.wms_idviagem_rota)
-              : '';
-        var cellViagem =
-          idV && Number(idV) > 0
-            ? '#' + escapeHtml(idV)
-            : '<span class="hint" title="Última rota operacional calculada sem viagem gerada ainda">—</span>';
-        var acoes =
-          '<div class="carga-acoes">' +
-          '<button type="button" class="btn-carga-acao btn-abrir-carga" data-id="' +
-          escapeHtml(id) +
-          '" title="Abrir carga"><i class="bx bx-show"></i></button>' +
-          (progBloqLista
-            ? '<span class="hint" title="Descrição não editável com expedição em andamento ou expedida." style="width:30px;text-align:center;">—</span>'
-            : '<button type="button" class="btn-carga-acao btn-editar-carga" data-id="' +
-              escapeHtml(id) +
-              '" data-desc="' +
-              escapeHtml(desc) +
-              '" title="Editar descrição"><i class="bx bx-pencil"></i></button>') +
-          (isCargaExclusivelLista(row)
-            ? '<button type="button" class="btn-carga-acao btn-excluir-carga" data-id="' +
-              escapeHtml(id) +
-              '" title="Excluir carga"><i class="bx bx-trash"></i></button>'
-            : '<span class="hint" title="' +
-              escapeHtml(motivoCargaNaoExclusivel(row)) +
-              '" style="width:30px;text-align:center;">—</span>') +
-          '</div>';
-        html +=
-          '<tr><td>' +
-          escapeHtml(id) +
-          '</td><td>' +
-          escapeHtml(desc || '—') +
-          '</td><td>' +
-          escapeHtml(rotuloSituacaoCarga(stMont)) +
-          '</td><td>' +
-          escapeHtml(stEx) +
-          '</td><td class="num">' +
-          escapeHtml(row.Q_NFES != null ? row.Q_NFES : '0') +
-          '</td><td class="num peso-seco" title="Seco (kg)">' +
-          escapeHtml(fmtPesoLista(row.PESO_KG_SECO)) +
-          '</td><td class="num peso-frio" title="Frio (kg)">' +
-          escapeHtml(fmtPesoLista(row.PESO_KG_FRIO)) +
-          '</td><td class="num" title="Peso total (kg)">' +
-          escapeHtml(fmtPesoLista(row.PESO_KG)) +
-          '</td><td>' +
-          cellViagem +
-          '</td><td>' +
-          escapeHtml(formatDh(row.DH_CRIACAO)) +
-          '</td><td>' +
-          escapeHtml(row.DH_INICIO_EXPEDICAO ? formatDh(row.DH_INICIO_EXPEDICAO) : '—') +
-          '</td><td>' +
-          acoes +
-          '</td></tr>';
-      });
-      html += '</tbody></table>';
-      host.innerHTML = html;
-      host.querySelectorAll('.btn-abrir-carga').forEach(function (b) {
-        b.addEventListener('click', function () {
-          abrirDetalheCarga(parseInt(b.getAttribute('data-id'), 10));
-        });
-      });
-      host.querySelectorAll('.btn-editar-carga').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var id = parseInt(b.getAttribute('data-id'), 10);
-          var atual = String(b.getAttribute('data-desc') || '').trim();
-          if (!Number.isFinite(id)) return;
-          abrirModalEditarCarga(id, atual);
-        });
-      });
-      host.querySelectorAll('.btn-excluir-carga').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var id = parseInt(b.getAttribute('data-id'), 10);
-          if (!Number.isFinite(id)) return;
-          abrirModalExcluirCarga(id);
-        });
-      });
+      if (typeof window.GridEditor !== 'undefined') {
+        if (!gridCargas) {
+          gridCargas = new window.GridEditor({
+            container: '#listaCargas',
+            actionsWidth: '12%',
+            autoSave: false,
+            editTitle: 'Abrir carga',
+            deleteTitle: 'Excluir carga',
+            canDeleteRow: function (row) { return isCargaExclusivelLista(row); },
+            onBeforeEdit: function (id) { abrirDetalheCarga(parseInt(id, 10)); return false; },
+            onDelete: function (id) { abrirModalExcluirCarga(parseInt(id, 10)); },
+            customActions: function (row) {
+              var stExRaw = row.ST_EXPEDICAO != null && row.ST_EXPEDICAO !== '' ? String(row.ST_EXPEDICAO) : '';
+              if (isExpedicaoBloqueiaProgramacaoSt(stExRaw || 'PRONTA_EXPEDICAO')) return '';
+              var desc = String(row.NM_DESCRICAO || '').trim();
+              return '<button type="button" class="btn-carga-acao btn-editar-carga" data-id="' +
+                escapeHtml(row.CD_CARGA) + '" data-desc="' + escapeHtml(desc) +
+                '" title="Editar descrição"><i class="bx bx-pencil"></i></button>';
+            },
+            onAfterRender: function () {
+              host.querySelectorAll('.btn-editar-carga').forEach(function (b) {
+                b.addEventListener('click', function () {
+                  var id = parseInt(b.getAttribute('data-id'), 10);
+                  var atual = String(b.getAttribute('data-desc') || '').trim();
+                  if (!Number.isFinite(id)) return;
+                  abrirModalEditarCarga(id, atual);
+                });
+              });
+            },
+            columns: [
+              { field: 'CD_CARGA', header: 'ID', editable: false, isId: true, width: '6%', align: 'right' },
+              { field: 'NM_DESCRICAO', header: 'Descrição', editable: false, width: '16%', format: function (v) {
+                var t = String(v || '').trim() || '—';
+                return '<span title="' + escapeHtml(t) + '">' + escapeHtml(t) + '</span>';
+              } },
+              { field: 'ST_CARGA', header: 'Montagem', editable: false, width: '10%', format: function (_v, row) {
+                var stMont = row.ST_CARGA_PROGRAMADA != null && row.ST_CARGA_PROGRAMADA !== '' ? row.ST_CARGA_PROGRAMADA : row.ST_CARGA;
+                return escapeHtml(rotuloSituacaoCarga(stMont));
+              } },
+              { field: 'ST_EXPEDICAO', header: 'Expedição', editable: false, width: '12%', format: function (v) {
+                return escapeHtml(rotuloExpedicaoLista(v || 'PRONTA_EXPEDICAO'));
+              } },
+              { field: 'Q_NFES', header: 'NF-e', editable: false, width: '6%', align: 'right', format: function (v) { return escapeHtml(v != null ? v : '0'); } },
+              { field: 'PESO_KG_SECO', header: 'Seco', editable: false, width: '7%', align: 'right', format: function (v) { return escapeHtml(fmtPesoLista(v)); } },
+              { field: 'PESO_KG_FRIO', header: 'Frio', editable: false, width: '7%', align: 'right', format: function (v) { return escapeHtml(fmtPesoLista(v)); } },
+              { field: 'PESO_KG', header: 'Peso', editable: false, width: '7%', align: 'right', format: function (v) { return escapeHtml(fmtPesoLista(v)); } },
+              { field: 'WMS_IDVIAGEM_ROTA', header: 'Viagem', editable: false, width: '8%', format: function (_v, row) {
+                var idV = row.WMS_IDVIAGEM_ROTA != null && String(row.WMS_IDVIAGEM_ROTA).trim() !== ''
+                  ? String(row.WMS_IDVIAGEM_ROTA)
+                  : row.wms_idviagem_rota != null ? String(row.wms_idviagem_rota) : '';
+                return idV && Number(idV) > 0 ? '#' + escapeHtml(idV) : '—';
+              } },
+              { field: 'DH_CRIACAO', header: 'Criada', editable: false, width: '11%', format: function (v) { return escapeHtml(formatDh(v)); } },
+              { field: 'DH_INICIO_EXPEDICAO', header: 'Início exp.', editable: false, width: '10%', format: function (v) { return escapeHtml(v ? formatDh(v) : '—'); } }
+            ]
+          });
+        }
+        gridCargas.render(rows);
+      }
     }
     if (pagHost) {
       if (total <= 0) {

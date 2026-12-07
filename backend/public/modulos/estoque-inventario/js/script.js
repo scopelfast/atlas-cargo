@@ -7,6 +7,7 @@
   var cadastroErroIndice = null;
   var donosCache = [];
   var listaCarregando = false;
+  var gridInventarios = null;
   var detalheLinhasCache = [];
   var detalheRenderCtx = null;
   var detalheFiltrosLinhasOk = false;
@@ -241,6 +242,29 @@
     return '—';
   }
 
+  function rotuloStatus(st) {
+    var chave = String(st || '').toUpperCase().trim();
+    var mapa = {
+      EM_CONTAGEM: 'Em contagem',
+      CONFERIDO: 'Conferido',
+      ENCERRADO: 'Encerrado',
+      CANCELADO: 'Cancelado',
+      PENDENTE: 'Pendente',
+      CONTADO: 'Contado',
+      DIVERGENTE: 'Divergente',
+      RECONTAR: 'Recontar',
+      APROVADO: 'Aprovado'
+    };
+    return mapa[chave] || st || '—';
+  }
+
+  function rotuloTipoInventario(tp) {
+    var chave = String(tp || '').toUpperCase().trim();
+    if (chave === 'GERAL') return 'Geral';
+    if (chave === 'CICLICO') return 'Cíclico';
+    return tp || '—';
+  }
+
   function fmtDh(v) {
     if (!v) return '—';
     try {
@@ -446,7 +470,7 @@
           '<td><span class="st-badge st-' +
           esc(stInv) +
           '">' +
-          esc(stInv) +
+          esc(rotuloStatus(stInv)) +
           '</span></td>' +
           '<td>' +
           esc(fmtDataCurta(r.DH_ENCERRAMENTO || r.DH_ABERTURA)) +
@@ -475,7 +499,7 @@
           '<td><span class="ciclo-badge ciclo-badge-' +
           esc(stLin) +
           '">' +
-          esc(stLin) +
+          esc(rotuloStatus(stLin)) +
           '</span></td>' +
           '<td><button type="button" class="btn-filtro btn-filtro-aplicar btn-consulta-ver" data-cd="' +
           esc(r.CD_INVENTARIO) +
@@ -549,49 +573,38 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       var rows = await res.json();
       hideLoadingOverlay();
-      var tb = document.getElementById('tblInventariosBody');
-      if (!tb) return;
+      var host = document.getElementById('invGrid');
+      if (!host) return;
       if (!rows.length) {
-        tb.innerHTML = '<tr><td colspan="7">Nenhum inventário.</td></tr>';
+        host.innerHTML = '<p class="empty">Nenhum inventário.</p>';
         return;
       }
-      tb.innerHTML = rows
-        .map(function (r) {
-          var st = String(r.ST_INVENTARIO || '');
-          return (
-            '<tr>' +
-            '<td>' +
-            esc(r.CD_INVENTARIO) +
-            '</td>' +
-            '<td>' +
-            esc(r.NM_DONO || r.CD_DONO) +
-            '</td>' +
-            '<td>' +
-            esc(r.TP_INVENTARIO) +
-            '</td>' +
-            '<td><span class="st-badge st-' +
-            esc(st) +
-            '">' +
-            esc(st) +
-            '</span></td>' +
-            '<td>' +
-            esc(fmtDh(r.DH_CORTE)) +
-            '</td>' +
-            '<td>' +
-            esc(r.Q_LINHAS) +
-            '</td>' +
-            '<td><button type="button" class="btn-filtro btn-filtro-aplicar btn-ver" data-cd="' +
-            esc(r.CD_INVENTARIO) +
-            '"><i class="bx bx-show"></i> Ver</button></td>' +
-            '</tr>'
-          );
-        })
-        .join('');
-      tb.querySelectorAll('.btn-ver').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          abrirDetalhe(parseInt(btn.getAttribute('data-cd'), 10));
+      if (typeof window.GridEditor === 'undefined') {
+        showMessage('Não foi possível carregar o grid.', 'error');
+        return;
+      }
+      if (!gridInventarios) {
+        gridInventarios = new window.GridEditor({
+          container: '#invGrid',
+          actionsWidth: '10%',
+          autoSave: false,
+          editTitle: 'Ver',
+          canDeleteRow: function () { return false; },
+          onBeforeEdit: function (id) { abrirDetalhe(parseInt(id, 10)); return false; },
+          columns: [
+            { field: 'CD_INVENTARIO', header: '#', editable: false, isId: true, width: '8%', align: 'right' },
+            { field: 'NM_DONO', header: 'Dono', editable: false, width: '28%', format: function (v, row) { return esc(v || row.CD_DONO || ''); } },
+            { field: 'TP_INVENTARIO', header: 'Tipo', editable: false, width: '14%', format: function (v) { return esc(rotuloTipoInventario(v)); } },
+            { field: 'ST_INVENTARIO', header: 'Status', editable: false, width: '16%', format: function (v) {
+              var st = String(v || '');
+              return '<span class="st-badge st-' + esc(st) + '">' + esc(rotuloStatus(st)) + '</span>';
+            } },
+            { field: 'DH_CORTE', header: 'Corte', editable: false, width: '18%', format: function (v) { return esc(fmtDh(v)); } },
+            { field: 'Q_LINHAS', header: 'Linhas', editable: false, width: '8%', align: 'right' }
+          ]
         });
-      });
+      }
+      gridInventarios.render(rows);
     } catch (e) {
       hideLoadingOverlay();
       showMessage(e.message || 'Erro ao listar inventários.', 'error');

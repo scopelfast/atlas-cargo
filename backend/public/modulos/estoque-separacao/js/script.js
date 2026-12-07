@@ -3,6 +3,7 @@
   var lastDetalhe = null;
   var oplPendingExcluirId = null;
   var oplSimCheckboxBound = false;
+  var gridOpl = null;
 
   function getAuthHeaders() {
     var headers = {};
@@ -1700,7 +1701,7 @@
     html += '<button type="button" class="btn-filtro btn-filtro-limpar btn-prog-pend-toggle" data-panel="' +
       escapeHtml(painelId) + '"><i class="bx bx-chevron-down"></i> Ver lista</button>';
     html += '<button type="button" class="btn-filtro btn-filtro-aplicar btn-prog-pend-export" data-panel="' +
-      escapeHtml(painelId) + '"><i class="bx bx-download"></i> Exportar CSV</button>';
+      escapeHtml(painelId) + '"><i class="bx bx-spreadsheet"></i> Exportar CSV</button>';
     html += '</div></div>';
     html += '<div class="opl-prog-pendencias-body" hidden>' + htmlProgTabelaPendencias(rows, false) + '</div>';
     html += '</div>';
@@ -2224,107 +2225,86 @@
             '</p>';
           return;
         }
-        var html =
-          '<table class="wms-sep-table"><thead><tr><th title="Selecionar para validação"><input type="checkbox" id="oplChkTodosArquivos" title="Marcar/desmarcar todos" /></th><th>ID</th><th>Arquivo</th><th>Cliente (arq.)</th><th>Pedidos</th><th>Itens</th><th title="Situação do picking na importação (gravado no banco). Excluir só é permitido enquanto estiver Pendente (0 coletados).">Picking</th><th>Importação</th><th class="opl-list-actions-header">Ações</th></tr></thead><tbody>';
-        rows.forEach(function (row) {
-          var id = row.CD_OPL_ARQUIVO;
-          var totIt = parseInt(row.Q_ITENS, 10);
-          var com = parseInt(row.Q_ITENS_COM_PICKING, 10);
-          var divC = parseInt(row.Q_ITENS_DIVERGENTES, 10);
-          if (!Number.isFinite(totIt)) totIt = 0;
-          if (!Number.isFinite(com)) com = 0;
-          if (!Number.isFinite(divC)) divC = 0;
-          var pickCell = htmlCelulaPickingImportacaoLista(totIt, com, divC);
-          var qMont = parseInt(row.Q_CARGAS_MONTAGEM, 10);
-          if (Number.isFinite(qMont) && qMont > 0) {
-            pickCell +=
-              ' <span class="opl-badge opl-badge-sit-parc" title="Pedidos deste espelho estão em cargas em montagem (mesmo critério do painel Estoque / WMS)">Montagem · ' +
-              escapeHtml(String(qMont)) +
-              ' rota(s)</span>';
-          }
-          var podeExcluir = oplImportacaoExclusivelPelaLista(row);
-          var btnExcluir = podeExcluir
-            ? '<button type="button" class="btn-filtro btn-filtro-limpar btn-sm-opl opl-btn-excluir" data-excluir="' +
-              id +
-              '" data-nm-arquivo="' +
-              escapeHtml(row.NM_ARQUIVO || '') +
-              '" title="Excluir importação (somente sem picking gravado)"><i class="bx bx-trash"></i> Excluir</button>'
-            : '<span class="hint" title="Não é possível excluir: já há picking gravado nesta importação.">—</span>';
-          var temReservaLista =
-            row.TEM_RESERVA === true ||
-            row.TEM_RESERVA === 't' ||
-            row.TEM_RESERVA === 1 ||
-            row.TEM_RESERVA === '1';
-          var btnReabrirLista =
-            totIt > 0 && com >= totIt && temReservaLista
-              ? '<button type="button" class="btn-filtro btn-filtro-aplicar btn-sm-opl" data-abrir-reabrir="' +
-                id +
-                '" title="Abrir detalhe e reabrir picking (supervisor — remove reserva e libera edição)"><i class="bx bx-undo"></i> Reabrir</button> '
-              : '';
-          html +=
-            '<tr><td><input type="checkbox" class="opl-chk-arquivo" value="' +
-            escapeHtml(String(id)) +
-            '" data-cd-opl="' +
-            escapeHtml(String(id)) +
-            '" /></td><td>' +
-            escapeHtml(id) +
-            '</td><td>' +
-            escapeHtml(row.NM_ARQUIVO) +
-            '</td><td>' +
-            escapeHtml(row.CLI_NOME || '—') +
-            '</td><td>' +
-            escapeHtml(row.Q_PEDIDOS) +
-            '</td><td>' +
-            escapeHtml(row.Q_ITENS) +
-            '</td><td>' +
-            pickCell +
-            '</td><td>' +
-            escapeHtml(formatDh(row.DH_IMPORT)) +
-            '</td><td class="opl-list-actions-cell"><div class="opl-list-actions">' +
-            '<button type="button" class="btn-filtro btn-filtro-aplicar btn-sm-opl" data-abrir="' +
-            id +
-            '" title="Abrir detalhe e picking"><i class="bx bx-show"></i> Abrir</button> ' +
-            btnReabrirLista +
-            btnExcluir +
-            '</div></td></tr>';
-        });
-        html += '</tbody></table>';
-        host.innerHTML = html;
-        var chkTodos = document.getElementById('oplChkTodosArquivos');
-        if (chkTodos) {
-          chkTodos.addEventListener('change', function () {
-            host.querySelectorAll('.opl-chk-arquivo').forEach(function (c) {
-              c.checked = !!chkTodos.checked;
-            });
+        if (typeof window.GridEditor === 'undefined') {
+          host.innerHTML = '<p class="empty" style="padding:16px;">Não foi possível carregar o grid.</p>';
+          return;
+        }
+        if (!gridOpl) {
+          gridOpl = new window.GridEditor({
+            container: '#listaImportacoes',
+            actionsWidth: '12%',
+            autoSave: false,
+            editTitle: 'Abrir',
+            deleteTitle: 'Excluir importação',
+            canDeleteRow: function (row) { return oplImportacaoExclusivelPelaLista(row); },
+            onBeforeEdit: function (id) { abrirDetalhe(parseInt(id, 10)); return false; },
+            onDelete: function (id) {
+              var row = null;
+              var lista = gridOpl && gridOpl.data ? gridOpl.data : [];
+              for (var i = 0; i < lista.length; i++) {
+                if (String(lista[i].CD_OPL_ARQUIVO) === String(id)) { row = lista[i]; break; }
+              }
+              abrirModalExcluirImportacao(parseInt(id, 10), row ? (row.NM_ARQUIVO || '') : '');
+            },
+            customActions: function (row) {
+              var id = row.CD_OPL_ARQUIVO;
+              var totIt = parseInt(row.Q_ITENS, 10);
+              var com = parseInt(row.Q_ITENS_COM_PICKING, 10);
+              if (!Number.isFinite(totIt)) totIt = 0;
+              if (!Number.isFinite(com)) com = 0;
+              var temReservaLista = row.TEM_RESERVA === true || row.TEM_RESERVA === 't' || row.TEM_RESERVA === 1 || row.TEM_RESERVA === '1';
+              if (!(totIt > 0 && com >= totIt && temReservaLista)) return '';
+              return '<button type="button" class="grid-btn-reabrir" data-abrir-reabrir="' + id + '" title="Reabrir picking"><i class="bx bx-undo"></i></button>';
+            },
+            onAfterRender: function () {
+              var chkTodos = document.getElementById('oplChkTodosArquivos');
+              if (chkTodos) {
+                chkTodos.addEventListener('change', function () {
+                  host.querySelectorAll('.opl-chk-arquivo').forEach(function (c) { c.checked = !!chkTodos.checked; });
+                });
+              }
+              host.querySelectorAll('[data-abrir-reabrir]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                  abrirDetalhe(parseInt(b.getAttribute('data-abrir-reabrir'), 10)).then(function () {
+                    var wrap = document.getElementById('oplReabrirPickingWrap');
+                    if (wrap && !wrap.hidden) {
+                      try { wrap.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+                      var ta = document.getElementById('oplJustificativaReabrir');
+                      if (ta) ta.focus();
+                    }
+                  });
+                });
+              });
+            },
+            columns: [
+              { field: 'CD_OPL_ARQUIVO', header: 'Id', editable: false, isId: true, hidden: true },
+              { field: 'CHK', header: '<input type="checkbox" id="oplChkTodosArquivos" title="Marcar todos">', editable: false, sortable: false, width: '5%', format: function (_v, row) {
+                return '<input type="checkbox" class="opl-chk-arquivo" value="' + escapeHtml(String(row.CD_OPL_ARQUIVO)) + '" data-cd-opl="' + escapeHtml(String(row.CD_OPL_ARQUIVO)) + '">';
+              } },
+              { field: 'CD_OPL_VIS', header: 'ID', editable: false, width: '7%', align: 'right', format: function (_v, row) { return escapeHtml(row.CD_OPL_ARQUIVO); } },
+              { field: 'NM_ARQUIVO', header: 'Arquivo', editable: false, width: '22%', format: function (v) { return '<span title="' + escapeHtml(v || '') + '">' + escapeHtml(v || '') + '</span>'; } },
+              { field: 'CLI_NOME', header: 'Cliente (arq.)', editable: false, width: '18%', format: function (v) { return escapeHtml(v || '—'); } },
+              { field: 'Q_PEDIDOS', header: 'Pedidos', editable: false, width: '8%', align: 'right' },
+              { field: 'Q_ITENS', header: 'Itens', editable: false, width: '8%', align: 'right' },
+              { field: 'PICK', header: 'Picking', editable: false, width: '18%', format: function (_v, row) {
+                var totIt = parseInt(row.Q_ITENS, 10);
+                var com = parseInt(row.Q_ITENS_COM_PICKING, 10);
+                var divC = parseInt(row.Q_ITENS_DIVERGENTES, 10);
+                if (!Number.isFinite(totIt)) totIt = 0;
+                if (!Number.isFinite(com)) com = 0;
+                if (!Number.isFinite(divC)) divC = 0;
+                var pickCell = htmlCelulaPickingImportacaoLista(totIt, com, divC);
+                var qMont = parseInt(row.Q_CARGAS_MONTAGEM, 10);
+                if (Number.isFinite(qMont) && qMont > 0) {
+                  pickCell += ' <span class="opl-badge opl-badge-sit-parc" title="Pedidos deste espelho estão em cargas em montagem">Montagem · ' + escapeHtml(String(qMont)) + '</span>';
+                }
+                return pickCell;
+              } },
+              { field: 'DH_IMPORT', header: 'Importação', editable: false, width: '14%', format: function (v) { return escapeHtml(formatDh(v)); } }
+            ]
           });
         }
-        host.querySelectorAll('[data-abrir]').forEach(function (b) {
-          b.addEventListener('click', function () {
-            abrirDetalhe(parseInt(b.getAttribute('data-abrir'), 10));
-          });
-        });
-        host.querySelectorAll('[data-abrir-reabrir]').forEach(function (b) {
-          b.addEventListener('click', function () {
-            abrirDetalhe(parseInt(b.getAttribute('data-abrir-reabrir'), 10)).then(function () {
-              var wrap = document.getElementById('oplReabrirPickingWrap');
-              if (wrap && !wrap.hidden) {
-                try {
-                  wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                } catch (_) {}
-                var ta = document.getElementById('oplJustificativaReabrir');
-                if (ta) ta.focus();
-              }
-            });
-          });
-        });
-        host.querySelectorAll('[data-excluir]').forEach(function (b) {
-          b.addEventListener('click', function () {
-            var idDel = parseInt(b.getAttribute('data-excluir'), 10);
-            var nm = b.getAttribute('data-nm-arquivo') || '';
-            if (!Number.isFinite(idDel)) return;
-            abrirModalExcluirImportacao(idDel, nm);
-          });
-        });
+        gridOpl.render(rows);
       })
       .catch(function (e) {
         var host = document.getElementById('listaImportacoes');

@@ -31,6 +31,12 @@
     .cdk-container .filtros-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px; margin-bottom: 15px; }
     .cdk-container .filtros-grid > div { display: flex; flex-direction: column; }
     .cdk-container label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--dark, #1e293b); font-size: 14px; }
+    .cdk-container .wms-file-linha label.btn-filtro {
+      display: inline-flex !important; align-items: center; gap: 8px; margin: 0 !important; width: auto !important;
+      height: 42px; padding: 0 14px; border-radius: 8px; font-size: 14px; font-weight: 600;
+      background: #475569 !important; color: #fff !important; border: 1px solid #334155 !important;
+    }
+    .cdk-container .wms-file-linha label.btn-filtro:hover { background: #334155 !important; color: #fff !important; }
     .cdk-container .form-control { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--border, #e2e8f0); border-radius: 8px; font-size: 16px; font-family: inherit; background: #fff; color: #0f172a; }
     .cdk-container .filtros-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px; flex-wrap: wrap; align-items: center; }
     .cdk-container .btn-filtro { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; font-size: 15px; font-family: inherit; }
@@ -40,13 +46,104 @@
     .cdk-container .btn-filtro:disabled { opacity: 0.55; cursor: not-allowed; }
     .cdk-container .hint { margin: 8px 0 0; font-size: 13px; color: #64748b; line-height: 1.45; }
     .cdk-container table { width: 100%; border-collapse: collapse; font-size: 14px; background: transparent; }
-    .cdk-container th, .cdk-container td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #e2e8f0; background: transparent; color: #0f172a; }
-    .cdk-container th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; color: #64748b; }
+    .cdk-container th, .cdk-container td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--dc-border, #e7e3da); vertical-align: middle; }
+    .wms-grid-padrao { overflow-x: auto; min-height: 80px; }
+    .wms-grid-padrao .grid-table { table-layout: fixed; width: 100%; }
+    .wms-grid-padrao .grid-table thead th,
+    .wms-grid-padrao .grid-cell { padding: 10px 8px; overflow: hidden; }
+    .wms-grid-padrao .grid-cell .cell-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wms-grid-padrao .grid-actions,
+    .wms-grid-padrao .grid-actions-header {
+      display: table-cell !important;
+      width: 10% !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      padding: 8px 6px !important;
+      text-align: right !important;
+      vertical-align: middle !important;
+    }
+    .wms-grid-padrao .grid-cell[data-field="qtdConferida"] .cell-value,
+    .wms-grid-padrao .grid-cell[data-field="PICK"] .cell-value { overflow: visible; white-space: normal; }
+    #lotesGrid.grid-container {
+      min-height: 80px;
+      overflow-x: auto;
+      border-radius: 8px;
+      border: 1px solid var(--border, #e2e8f0);
+    }
+    #lotesGrid .grid-table { width: 100%; table-layout: fixed; }
+    #lotesGrid .grid-table thead th,
+    #lotesGrid .grid-cell { padding: 8px 6px; }
+    #lotesGrid .grid-cell .cell-value { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+    #lotesGrid .grid-actions-header,
+    #lotesGrid .grid-actions {
+      display: table-cell !important;
+      width: 10% !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      padding: 8px 6px !important;
+      text-align: right !important;
+      vertical-align: middle !important;
+    }
+    .cdk-container table .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap;
+    }
+    .cdk-container table .badge-info { background: #e0f2fe; color: #075985; }
+    .cdk-container table .badge-ok { background: #d1fae5; color: #065f46; }
+    .cdk-container table .badge-alerta { background: #fef3c7; color: #92400e; }
+    .cdk-container table .badge-mute { background: #f1f5f9; color: #475569; }
+    .cdk-container table .btn-filtro {
+      height: 36px; padding: 0 14px; font-size: 13px; line-height: 1; border-radius: 8px; gap: 6px;
+    }
+    .cdk-grade { overflow-x: auto; }
+    .cdk-container table.cdk-nfes,
+    .cdk-container table.cdk-notas,
+    .cdk-container table.cdk-skus,
+    .cdk-container table.cdk-rom { table-layout: fixed; width: 100%; }
+    .cdk-container table.cdk-nfes th,
+    .cdk-container table.cdk-nfes td,
+    .cdk-container table.cdk-notas th,
+    .cdk-container table.cdk-notas td,
+    .cdk-container table.cdk-skus th,
+    .cdk-container table.cdk-skus td,
+    .cdk-container table.cdk-rom th,
+    .cdk-container table.cdk-rom td { padding: 12px 14px; }
+    .cdk-container table.cdk-nfes .col-nf { width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
+    .cdk-container table.cdk-nfes .col-chave { width: auto; text-align: left; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cdk-container table.cdk-nfes .col-status { width: 140px; text-align: center; }
+    .cdk-container table.cdk-nfes .col-acoes { width: 168px; text-align: right; white-space: nowrap; }
+    .cdk-container table.cdk-notas .col-doca { width: 84px; text-align: center; }
+    .cdk-container table.cdk-notas .col-cod,
+    .cdk-container table.cdk-notas .col-nf,
+    .cdk-container table.cdk-notas .col-valor,
+    .cdk-container table.cdk-notas .col-rom { text-align: right; font-variant-numeric: tabular-nums; }
+    .cdk-container table.cdk-notas .col-cod { width: 88px; }
+    .cdk-container table.cdk-notas .col-nf { width: 100px; }
+    .cdk-container table.cdk-notas .col-serie { width: 72px; text-align: center; }
+    .cdk-container table.cdk-notas .col-chave { width: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cdk-container table.cdk-notas .col-dest { width: 18%; }
+    .cdk-container table.cdk-notas .col-valor { width: 100px; }
+    .cdk-container table.cdk-notas .col-sit { width: 120px; text-align: center; }
+    .cdk-container table.cdk-notas .col-rom { width: 100px; }
+    .cdk-container table.cdk-skus .col-prod { width: 120px; }
+    .cdk-container table.cdk-skus .col-desc { width: auto; }
+    .cdk-container table.cdk-skus .col-un { width: 64px; text-align: center; }
+    .cdk-container table.cdk-skus .col-num { width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
+    .cdk-container table.cdk-skus input.form-control { text-align: right; min-height: 36px; font-variant-numeric: tabular-nums; }
+    .cdk-container table.cdk-rom .col-marca { width: 52px; text-align: center; }
+    .cdk-container table.cdk-rom .col-rom,
+    .cdk-container table.cdk-rom .col-notas { text-align: right; font-variant-numeric: tabular-nums; }
+    .cdk-container table.cdk-rom .col-rom { width: 110px; }
+    .cdk-container table.cdk-rom .col-dest { width: auto; }
+    .cdk-container table.cdk-rom .col-notas { width: 88px; }
+    .cdk-container table.cdk-rom .col-origem { width: 140px; text-align: center; }
+    .cdk-container table.cdk-rom .col-acoes { width: 140px; text-align: right; white-space: nowrap; }
+    .cdk-container thead th { background: var(--dc-elevated, #f5f3ee) !important; color: var(--dc-muted, #5d594f) !important; font-size: 12px !important; font-weight: 600 !important; text-transform: uppercase !important; letter-spacing: 0.03em !important; }
+    .cdk-container tbody td { background: var(--dc-surface, #fff) !important; color: var(--dc-text, #1c1a16) !important; }
     .cdk-container tr.sel td { background: #f0fdf4; }
-    .cdk-container .message { display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 14px; }
-    .cdk-container .message.success { display: block; background: #dcfce7; color: #166534; }
-    .cdk-container .message.error { display: block; background: #fee2e2; color: #991b1b; }
-    .cdk-container .message.info { display: block; background: #e0f2fe; color: #075985; }
+    .cdk-container .message,
+    .cdk-container .message.success,
+    .cdk-container .message.error,
+    .cdk-container .message.info { display: none !important; }
     .cdk-memorial h3 { margin: 18px 0 8px; font-size: 16px; color: #0d2137; }
     .cdk-memorial h3:first-child { margin-top: 0; }
     .cdk-memorial p, .cdk-memorial li { font-size: 14px; line-height: 1.5; color: #334155; }
@@ -93,6 +190,10 @@
     body[data-theme='dark'] .cdk-container .cdk-memorial {
       background: #0f172a !important; color: #e2e8f0 !important; border-color: #334155 !important;
     }
+    html[data-theme='dark'] .cdk-container .wms-file-linha label.btn-filtro,
+    body[data-theme='dark'] .cdk-container .wms-file-linha label.btn-filtro {
+      background: #475569 !important; color: #fff !important; border-color: #334155 !important;
+    }
     html[data-theme='dark'] .cdk-container label,
     html[data-theme='dark'] .cdk-container .hint,
     html[data-theme='dark'] .cdk-container .cdk-check,
@@ -117,16 +218,20 @@
     body[data-theme='dark'] .cdk-container th { color: #94a3b8 !important; }
     html[data-theme='dark'] .cdk-container tr.sel td,
     body[data-theme='dark'] .cdk-container tr.sel td { background: #1e293b !important; }
+    html[data-theme='dark'] .cdk-container table .badge-info,
+    body[data-theme='dark'] .cdk-container table .badge-info { background: #0c4a6e; color: #e0f2fe; }
+    html[data-theme='dark'] .cdk-container table .badge-ok,
+    body[data-theme='dark'] .cdk-container table .badge-ok { background: #064e3b; color: #d1fae5; }
+    html[data-theme='dark'] .cdk-container table .badge-alerta,
+    body[data-theme='dark'] .cdk-container table .badge-alerta { background: #78350f; color: #fef3c7; }
+    html[data-theme='dark'] .cdk-container table .badge-mute,
+    body[data-theme='dark'] .cdk-container table .badge-mute { background: #334155; color: #e2e8f0; }
     html[data-theme='dark'] .cdk-container .btn-filtro-limpar,
     body[data-theme='dark'] .cdk-container .btn-filtro-limpar { background: #334155 !important; color: #e2e8f0 !important; border-color: #475569 !important; }
     html[data-theme='dark'] .cdk-memorial code,
     body[data-theme='dark'] .cdk-memorial code { background: #1e293b; color: #e2e8f0; }
-    html[data-theme='dark'] .cdk-container .message.success,
-    body[data-theme='dark'] .cdk-container .message.success { background: #14532d; color: #bbf7d0; }
-    html[data-theme='dark'] .cdk-container .message.error,
-    body[data-theme='dark'] .cdk-container .message.error { background: #7f1d1d; color: #fecaca; }
-    html[data-theme='dark'] .cdk-container .message.info,
-    body[data-theme='dark'] .cdk-container .message.info { background: #1e3a5f; color: #e0f2fe; }
+    html[data-theme='dark'] .cdk-container .message,
+    body[data-theme='dark'] .cdk-container .message { display: none !important; }
     html[data-theme='dark'] .cdk-container .calculando-content,
     body[data-theme='dark'] .cdk-container .calculando-content { background: #1e293b !important; color: #e2e8f0 !important; }
     html[data-theme='dark'] .cdk-container .calculando-detalhe,
@@ -170,11 +275,11 @@
               <label for="filtroFase">Fase</label>
               <select id="filtroFase" class="form-control">
                 <option value="">Todas</option>
-                <option value="RECEBIMENTO">RECEBIMENTO</option>
-                <option value="SEPARACAO">SEPARACAO</option>
-                <option value="PRE_EMBARQUE">PRE_EMBARQUE</option>
-                <option value="EMBARCADO">EMBARCADO</option>
-                <option value="ENCERRADO">ENCERRADO</option>
+                <option value="RECEBIMENTO">Recebimento</option>
+                <option value="SEPARACAO">Separação</option>
+                <option value="PRE_EMBARQUE">Pré-embarque</option>
+                <option value="EMBARCADO">Embarcado</option>
+                <option value="ENCERRADO">Encerrado</option>
               </select>
             </div>
           </div>
@@ -192,21 +297,7 @@
       <div class="filtros-box lista-box">
         <h3><i class="bx bx-grid-alt"></i> Lotes</h3>
         <p class="hint" id="lotesMeta">Nenhum lote carregado.</p>
-        <div style="overflow-x: auto;">
-          <table>
-            <thead>
-              <tr>
-                <th>Código</th>
-                <th>Fase</th>
-                <th>NF</th>
-                <th>Carga</th>
-                <th>Sequência</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody id="lotesBody"></tbody>
-          </table>
-        </div>
+        <div id="lotesGrid" class="grid-container wms-grid-padrao"></div>
       </div>
     </div>
 
@@ -250,17 +341,17 @@
           <div>
             <label for="faseSelect">Fase</label>
             <select id="faseSelect" class="form-control">
-              <option value="RECEBIMENTO">RECEBIMENTO</option>
-              <option value="SEPARACAO">SEPARACAO</option>
-              <option value="PRE_EMBARQUE">PRE_EMBARQUE</option>
-              <option value="EMBARCADO">EMBARCADO</option>
-              <option value="ENCERRADO">ENCERRADO</option>
+              <option value="RECEBIMENTO">Recebimento</option>
+              <option value="SEPARACAO">Separação</option>
+              <option value="PRE_EMBARQUE">Pré-embarque</option>
+              <option value="EMBARCADO">Embarcado</option>
+              <option value="ENCERRADO">Encerrado</option>
             </select>
           </div>
         </div>
         <label class="cdk-check" for="exigirSeq">
           <input type="checkbox" id="exigirSeq" />
-          <span>Exigir a sequência RECEBIMENTO → SEPARACAO → PRE_EMBARQUE → EMBARCADO → ENCERRADO.</span>
+          <span>Exigir a sequência Recebimento → Separação → Pré-embarque → Embarcado → Encerrado.</span>
         </label>
         <p class="hint" id="cargaInfo">Lote sem carga programada.</p>
         <div class="filtros-grid">
@@ -279,7 +370,7 @@
           <button type="button" id="btnCarga" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-link"></i> Associar carga</button>
           <button type="button" id="btnLimparCarga" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Remover carga</button>
         </div>
-        <div id="nfesLista" style="margin-top: 14px;"></div>
+        <div id="nfesLista" class="wms-grid-padrao" style="margin-top: 14px;"></div>
       </div>
     </div>
 
@@ -362,8 +453,8 @@
           </div>
         </div>
         <div class="filtros-actions">
-          <button type="button" id="btnSalvarCarga" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-save"></i> Gravar carga</button>
-          <button type="button" id="btnBuscarEmbarcador" class="btn-filtro btn-filtro-limpar"><i class="bx bx-search"></i> Buscar embarcador</button>
+          <button type="button" id="btnSalvarCarga" class="btn-filtro btn-filtro-novo"><i class="bx bx-save"></i> Gravar carga</button>
+          <button type="button" id="btnBuscarEmbarcador" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Buscar embarcador</button>
         </div>
       </div>
 
@@ -373,7 +464,11 @@
         <div class="filtros-grid">
           <div>
             <label for="cargaXml">XMLs</label>
-            <input type="file" id="cargaXml" class="form-control" accept=".xml,application/xml,text/xml" multiple />
+            <div class="wms-file-linha">
+              <input type="file" id="cargaXml" class="wms-file-nativo" accept=".xml,application/xml,text/xml" multiple />
+              <label class="btn-filtro btn-filtro-limpar" for="cargaXml"><i class="bx bx-folder-open"></i> Escolher arquivos</label>
+              <span class="wms-file-nome" data-wms-file-nome="cargaXml">Nenhum arquivo escolhido</span>
+            </div>
           </div>
           <div>
             <label for="cargaDono">Dono do estoque</label>
@@ -384,7 +479,7 @@
           <button type="button" id="btnImportarCarga" class="btn-filtro btn-filtro-novo"><i class="bx bx-upload"></i> Importar e vincular</button>
         </div>
         <p id="cargaPainel" class="hint"></p>
-        <div id="cargaNotas"></div>
+        <div id="cargaNotas" class="wms-grid-padrao"></div>
         <div class="filtros-actions">
           <button type="button" id="btnNotasAnterior" class="btn-filtro btn-filtro-limpar">Anterior</button>
           <button type="button" id="btnNotasProxima" class="btn-filtro btn-filtro-aplicar">Próxima</button>
@@ -394,9 +489,9 @@
       <div class="filtros-box">
         <h3><i class="bx bx-list-ul"></i> Listagem geral</h3>
         <p class="hint">Só aparece quando a carreta veio blocada por SKU. A separação libera quando a diferença de todos os produtos for zero.</p>
-        <div id="cargaSkus"></div>
+        <div id="cargaSkus" class="wms-grid-padrao"></div>
         <div class="filtros-actions">
-          <button type="button" id="btnGravarSku" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-check"></i> Gravar conferência</button>
+          <button type="button" id="btnGravarSku" class="btn-filtro btn-filtro-novo"><i class="bx bx-check"></i> Gravar conferência</button>
           <button type="button" id="btnLiberar" class="btn-filtro btn-filtro-novo"><i class="bx bx-lock-open"></i> Liberar separação</button>
         </div>
       </div>
@@ -431,15 +526,25 @@
           <button type="button" id="btnRomManual" class="btn-filtro btn-filtro-limpar"><i class="bx bx-plus"></i> Romaneio manual</button>
           <button type="button" id="btnLigarNota" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-link"></i> Ligar nota</button>
           <button type="button" id="btnLigarSaida" class="btn-filtro btn-filtro-novo"><i class="bx bx-link"></i> Levar marcados para a saída</button>
-          <button type="button" id="btnEtiquetasCarga" class="btn-filtro btn-filtro-limpar"><i class="bx bx-purchase-tag"></i> Etiquetas da carga</button>
+          <button type="button" id="btnEtiquetasCarga" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-purchase-tag"></i> Etiquetas da carga</button>
         </div>
-        <div id="cargaRomaneios"></div>
+        <div id="cargaRomaneios" class="wms-grid-padrao"></div>
+        <div id="romSep" hidden>
+          <div class="filtros-grid">
+            <div><label for="sepProd">Produto na separação</label><input id="sepProd" class="form-control"></div>
+            <div><label for="sepQtd">Quantidade</label><input id="sepQtd" class="form-control"></div>
+            <div><label for="sepRom">Romaneio</label><input id="sepRom" class="form-control"></div>
+          </div>
+          <button type="button" id="btnSeparar" class="btn-filtro btn-filtro-aplicar">Lançar na separação</button>
+        </div>
       </div>
     </div>
 
     <div id="message" class="message" role="status"></div>
   </div>
 
-  <script src="js/script.js?v=20261204-carga-saida"></script>
+  <script src="/js/grid-editor.js?v=20261206-padrao"></script>
+  <script src="/js/wms-file-escolher.js?v=20261206"></script>
+  <script src="js/script.js?v=20261206-grid4"></script>
 </body>
 </html>

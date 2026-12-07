@@ -199,6 +199,19 @@
     }
   }
 
+  var gridTransf = null;
+
+  function carregarGridEditor() {
+    if (typeof window.GridEditor !== 'undefined') return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = '/js/grid-editor.js';
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('Não foi possível carregar o grid.')); };
+      document.head.appendChild(s);
+    });
+  }
+
   function renderLista() {
     var wrapper = document.getElementById('listaWrapper');
     var statusFiltro = document.getElementById('filtroStatus').value;
@@ -220,53 +233,43 @@
       return;
     }
 
-    var rows = filtradas.map(function (t) {
-      var cancelada = String(t.ST_TRANSFERENCIA).toUpperCase() === 'CANCELADA';
-      var badge = cancelada
-        ? '<span class="badge badge-cancel">CANCELADA</span>'
-        : '<span class="badge badge-ok">EFETIVADA</span>';
-      var origemTxt = esc(t.CD_DONO_ORIGEM + ' — ' + (t.NM_DONO_ORIGEM || '?'));
-      var destinoTxt = esc(t.CD_DONO_DESTINO + ' — ' + (t.NM_DONO_DESTINO || '?'));
-      var skuTxt = esc(t.CODIGO_PRODUTO) +
-        (t.NM_PRODUTO_SNAPSHOT ? '<br/><small class="linha-sub">' + esc(t.NM_PRODUTO_SNAPSHOT) + '</small>' : '');
-      var loteVal = (t.LOTE || t.VALIDADE)
-        ? '<br/><small class="linha-sub">Lote: ' + esc(t.LOTE || '—') + ' · Val.: ' + esc(fmtData(t.VALIDADE)) + '</small>'
-        : '';
-      var motivo = t.MOTIVO ? '<br/><small class="linha-sub" title="' + esc(t.MOTIVO) + '">' +
-                              esc(t.MOTIVO.length > 60 ? t.MOTIVO.slice(0, 57) + '…' : t.MOTIVO) +
-                              '</small>' : '';
-
-      var btnCancel = cancelada
-        ? '<button type="button" class="btn-acao" disabled title="Já cancelada"><i class="bx bx-undo"></i></button>'
-        : '<button type="button" class="btn-acao btn-acao-cancel" data-acao="cancelar" data-cd="' + esc(t.CD_TRANSFERENCIA) +
-          '" title="Cancelar com estorno"><i class="bx bx-undo"></i></button>';
-
-      return '<tr>' +
-        '<td><strong>#' + esc(t.CD_TRANSFERENCIA) + '</strong><br/><small class="linha-sub">' + esc(fmtDh(t.DH_REGISTRO)) + '</small></td>' +
-        '<td>' + origemTxt + '<br/><small class="linha-sub">→ ' + destinoTxt + '</small>' + motivo + '</td>' +
-        '<td>' + skuTxt + loteVal + '</td>' +
-        '<td class="num"><strong>' + fmtQtd(t.QTD) + '</strong></td>' +
-        '<td>' + badge + (cancelada && t.DH_CANCELAMENTO ? '<br/><small class="linha-sub">' + esc(fmtDh(t.DH_CANCELAMENTO)) + '</small>' : '') + '</td>' +
-        '<td><div class="acoes-celula">' +
-          '<button type="button" class="btn-acao" data-acao="comprovante" data-cd="' + esc(t.CD_TRANSFERENCIA) +
-          '" title="Comprovante imprimível"><i class="bx bx-printer"></i> Imprimir</button>' +
-          btnCancel +
-        '</div></td>' +
-        '</tr>';
-    }).join('');
-
-    wrapper.innerHTML =
-      '<table class="wms-transf-tabela">' +
-      '<thead><tr>' +
-        '<th>#</th>' +
-        '<th>Origem → Destino</th>' +
-        '<th>Produto</th>' +
-        '<th class="num">Qtd</th>' +
-        '<th>Status</th>' +
-        '<th>Ações</th>' +
-      '</tr></thead>' +
-      '<tbody>' + rows + '</tbody>' +
-      '</table>';
+    carregarGridEditor().then(function () {
+      if (!gridTransf) {
+        gridTransf = new window.GridEditor({
+          container: '#listaWrapper',
+          actionsWidth: '10%',
+          autoSave: false,
+          editTitle: 'Imprimir',
+          deleteTitle: 'Cancelar com estorno',
+          canDeleteRow: function (row) { return String(row.ST_TRANSFERENCIA || '').toUpperCase() !== 'CANCELADA'; },
+          onBeforeEdit: function (id) { abrirComprovante(parseInt(id, 10)); return false; },
+          onDelete: function (id) { abrirModalCancelar(parseInt(id, 10)); },
+          columns: [
+            { field: 'CD_TRANSFERENCIA', header: '#', editable: false, isId: true, width: '8%', align: 'right' },
+            { field: 'DH_REGISTRO', header: 'Data', editable: false, width: '16%', format: function (v) { return esc(fmtDh(v)); } },
+            { field: 'ROTA', header: 'Origem → Destino', editable: false, width: '24%', format: function (_v, row) {
+              var o = (row.CD_DONO_ORIGEM || '') + ' — ' + (row.NM_DONO_ORIGEM || '');
+              var d = (row.CD_DONO_DESTINO || '') + ' — ' + (row.NM_DONO_DESTINO || '');
+              var t = o + ' → ' + d + (row.MOTIVO ? ' · ' + row.MOTIVO : '');
+              return '<span title="' + esc(t) + '">' + esc(o + ' → ' + d) + '</span>';
+            } },
+            { field: 'CODIGO_PRODUTO', header: 'Produto', editable: false, width: '24%', format: function (v, row) {
+              var t = (v || '') + (row.NM_PRODUTO_SNAPSHOT ? ' · ' + row.NM_PRODUTO_SNAPSHOT : '');
+              if (row.LOTE || row.VALIDADE) t += ' · Lote ' + (row.LOTE || '—') + ' · Val. ' + fmtData(row.VALIDADE);
+              return '<span title="' + esc(t) + '">' + esc(v || '') + '</span>';
+            } },
+            { field: 'QTD', header: 'Qtd', editable: false, width: '8%', align: 'right', format: function (v) { return esc(fmtQtd(v)); } },
+            { field: 'ST_TRANSFERENCIA', header: 'Status', editable: false, width: '12%', format: function (v) {
+              var cancelada = String(v || '').toUpperCase() === 'CANCELADA';
+              return cancelada
+                ? '<span class="badge badge-cancel">Cancelada</span>'
+                : '<span class="badge badge-ok">Efetivada</span>';
+            } }
+          ]
+        });
+      }
+      gridTransf.render(filtradas);
+    }).catch(function (e) { showMessage(e.message || 'Erro ao montar o grid.', 'error'); });
   }
 
   /** ---------- ações na linha ---------- */
