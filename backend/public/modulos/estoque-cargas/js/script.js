@@ -1973,6 +1973,10 @@
     dis('detalheCargaDono', cargaDetalheProgramacaoBloqueada);
     dis('btnSalvarDonoCargaDetalhe', cargaDetalheProgramacaoBloqueada);
     dis('btnAlinharDonoCargaNf', cargaDetalheProgramacaoBloqueada);
+    dis('btnConferirPaleteCarga', cargaDetalheProgramacaoBloqueada);
+    dis('cargaPaleteCodigo', cargaDetalheProgramacaoBloqueada);
+    var btnAtrelar = document.getElementById('btnAtrelarPaleteCarga');
+    if (btnAtrelar) btnAtrelar.disabled = cargaDetalheProgramacaoBloqueada || !conferenciaPalete;
     document.querySelectorAll('.btn-rem-nfe').forEach(function (b) {
       b.disabled = cargaDetalheProgramacaoBloqueada;
       if (cargaDetalheProgramacaoBloqueada) b.setAttribute('title', 'Bloqueado após início da expedição.');
@@ -3244,6 +3248,193 @@
       .catch(function (e) { pintarRomaneiosCrossdock(host, [], e.message || 'Romaneios indisponíveis.'); });
   }
 
+  function pintarPaletesCarga(rows) {
+    var host = document.getElementById('listaCargaPaletes');
+    if (!host) return;
+    var lista = Array.isArray(rows) ? rows : [];
+    if (!lista.length) {
+      host.innerHTML = '<p class="empty" style="padding: 16px;">Nenhum palete atrelado.</p>';
+      return;
+    }
+    host.innerHTML = '<table class="wms-sep-table"><thead><tr><th>Palete</th><th>Produto</th><th>Qtd</th><th>Situação</th></tr></thead><tbody>' +
+      lista.map(function (p) {
+        return '<tr><td>' + escapeHtml(p.CODIGO) + '</td><td>' + escapeHtml(p.codigoProduto || '') + '</td><td>' +
+          escapeHtml(p.QTD) + '</td><td>' + escapeHtml(p.ST_UNIDADE) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  }
+
+  function carregarPaletesDaCarga(cd) {
+    var host = document.getElementById('listaCargaPaletes');
+    if (!cd || !host) return Promise.resolve();
+    return fetch('/api/wms/paletes?cdCarga=' + encodeURIComponent(String(cd)), { headers: getAuthHeaders() })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) throw new Error((j && j.error) || r.statusText);
+          return j;
+        });
+      })
+      .then(function (rows) { pintarPaletesCarga(rows); })
+      .catch(function () { pintarPaletesCarga([]); });
+  }
+
+  function htmlEtiquetaCarga(p) {
+    var nf = p.NUMERO_NF || '';
+    var val = p.VALIDADE ? String(p.VALIDADE).slice(0, 10) : '';
+    var m = val.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) val = m[3] + '/' + m[2] + '/' + m[1];
+    var qtd = Number(p.QTD);
+    var qtdTxt = Number.isFinite(qtd) ? qtd.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) : '—';
+    return '<article class="label">' +
+      '<div class="kicker">Palete · sobra</div>' +
+      '<div class="codigo">' + escapeHtml(p.CODIGO) + '</div>' +
+      '<svg class="bc-svg" data-bc="' + escapeHtml(p.CODIGO) + '"></svg>' +
+      '<div class="sku">' + escapeHtml(p.codigoProduto || '') + '</div>' +
+      '<div class="desc">' + escapeHtml(p.descricao || '') + '</div>' +
+      '<div class="grade">' +
+      '<div><span>Qtd</span><strong>' + escapeHtml(qtdTxt) + '</strong></div>' +
+      '<div><span>Lote</span><strong>' + escapeHtml(p.LOTE || '—') + '</strong></div>' +
+      '<div><span>Validade</span><strong>' + escapeHtml(val || '—') + '</strong></div>' +
+      '<div><span>Posição</span><strong>Sem posição</strong></div>' +
+      '</div>' +
+      '<div class="rodape">NF ' + escapeHtml(nf || '—') +
+      (p.nItem == null ? '' : ' · item ' + escapeHtml(p.nItem)) +
+      (p.DONO ? ' · ' + escapeHtml(p.DONO) : '') +
+      '<br>Guarde esta sobra de volta na estrutura.</div></article>';
+  }
+
+  function abrirEtiquetaSobra(janela, p) {
+    if (!janela) {
+      showMessage('O navegador bloqueou a etiqueta da sobra ' + (p.CODIGO || '') + '.', 'error');
+      return;
+    }
+    var css = '@page{size:A4 portrait;margin:8mm}body{margin:0;font-family:system-ui,Segoe UI,sans-serif;color:#111}' +
+      '.toolbar{position:fixed;bottom:0;left:0;right:0;padding:10px;background:#f1f5f9;border-top:1px solid #cbd5e1;text-align:center}' +
+      '.toolbar button{font:600 15px system-ui;padding:10px 18px;border:0;border-radius:8px;background:#059669;color:#fff;cursor:pointer}' +
+      '.label{border:1px solid #111;border-radius:4px;padding:6mm;min-height:88mm;max-width:120mm;box-sizing:border-box}' +
+      '.kicker{font-size:11pt;letter-spacing:.12em;text-transform:uppercase;color:#333}' +
+      '.codigo{font-size:28pt;font-weight:800;letter-spacing:.04em;margin:1mm 0 2mm}' +
+      '.sku{font-size:16pt;font-weight:700;margin-top:3mm}.desc{font-size:12pt;margin-top:1mm}' +
+      '.grade{display:grid;grid-template-columns:1fr 1fr;gap:3mm;margin-top:4mm}' +
+      '.grade span{display:block;font-size:9pt;color:#444}.grade strong{font-size:14pt}' +
+      '.rodape{margin-top:4mm;font-size:10pt}' +
+      '@media print{.toolbar{display:none!important}}';
+    try {
+    janela.document.open();
+    janela.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Sobra ' + escapeHtml(p.CODIGO) +
+      '</title><style>' + css + '</style></head><body>' + htmlEtiquetaCarga(p) +
+      '<div class="toolbar"><button type="button" onclick="window.print()">Imprimir</button></div>' +
+      '<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"><\/script>' +
+      '<script>setTimeout(function(){if(typeof JsBarcode!=="function")return;document.querySelectorAll("svg.bc-svg").forEach(function(el){try{JsBarcode(el,el.getAttribute("data-bc"),{format:"CODE128",displayValue:false,height:56,margin:0,width:1.8});}catch(e){}});},40);<\/script>' +
+      '</body></html>');
+    janela.document.close();
+    } catch (e) {
+      showMessage('A etiqueta da sobra ' + (p.CODIGO || '') + ' foi gerada, mas a janela de impressão fechou.', 'error');
+    }
+  }
+
+  var conferenciaPalete = null;
+
+  function limparConferenciaPalete() {
+    conferenciaPalete = null;
+    var painel = document.getElementById('cargaPaleteConferencia');
+    if (painel) {
+      painel.style.display = 'none';
+      painel.textContent = '';
+    }
+    var btn = document.getElementById('btnAtrelarPaleteCarga');
+    if (btn) btn.disabled = true;
+  }
+
+  function conferirPaleteCarga() {
+    if (!cdCargaDetalhe) return;
+    if (cargaDetalheProgramacaoBloqueada) {
+      showMessage('A expedição desta carga já começou. Não dá para ler palete.', 'error');
+      return;
+    }
+    var codigo = String((document.getElementById('cargaPaleteCodigo') || {}).value || '').trim();
+    if (!codigo) {
+      showMessage('Leia a etiqueta do palete.', 'error');
+      return;
+    }
+    limparConferenciaPalete();
+    showLoading('Conferindo etiqueta', codigo, '');
+    fetch('/api/wms/cargas/programadas/' + encodeURIComponent(String(cdCargaDetalhe)) +
+      '/paletes/conferencia?codigo=' + encodeURIComponent(codigo), { headers: getAuthHeaders() })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) throw new Error((j && j.error) || r.statusText);
+          return j;
+        });
+      })
+      .then(function (j) {
+        conferenciaPalete = j;
+        var painel = document.getElementById('cargaPaleteConferencia');
+        if (painel) {
+          painel.style.display = 'block';
+          painel.textContent = j.mensagem || '';
+        }
+        var btn = document.getElementById('btnAtrelarPaleteCarga');
+        if (btn) btn.disabled = cargaDetalheProgramacaoBloqueada || !(Number(j.qtdSai) > 0);
+      })
+      .catch(function (e) {
+        limparConferenciaPalete();
+        showMessage(e.message || 'A etiqueta não confere com a nota.', 'error');
+      })
+      .finally(hideLoading);
+  }
+
+  function atrelarPaleteCarga() {
+    if (!cdCargaDetalhe) return;
+    if (cargaDetalheProgramacaoBloqueada) {
+      showMessage('A expedição desta carga já começou. Não dá para atrelar palete.', 'error');
+      return;
+    }
+    if (!conferenciaPalete || !(Number(conferenciaPalete.qtdSai) > 0)) {
+      showMessage('Leia a etiqueta e confira com a nota antes de atrelar.', 'error');
+      return;
+    }
+    var codigo = String((conferenciaPalete.palete && conferenciaPalete.palete.CODIGO) || '').trim();
+    var janelaSobra = Number(conferenciaPalete.sobraQtd) > 0 ? window.open('', 'etiquetaSobraPalete') : null;
+    var corpo = {
+      codigo: codigo,
+      IDEMPOTENCY_KEY: 'CARGA|' + cdCargaDetalhe + '|' + codigo + '|' + Date.now(),
+    };
+    showLoading('Atrelando palete', codigo, '');
+    fetch('/api/wms/cargas/programadas/' + encodeURIComponent(String(cdCargaDetalhe)) + '/paletes', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, getAuthHeaders()),
+      body: JSON.stringify(corpo),
+    })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) throw new Error((j && j.error) || r.statusText);
+          return j;
+        });
+      })
+      .then(function (j) {
+        var aviso = document.getElementById('cargaPaleteSobra');
+        if (j.sobra && j.sobra.CODIGO) {
+          aviso.style.display = 'block';
+          aviso.textContent = 'Sobra ' + j.sobra.CODIGO + ' com ' + j.sobra.QTD +
+            '. A etiqueta nova está aberta. Guarde esse palete em Acondicionamento, aba Guardar sobra.';
+          abrirEtiquetaSobra(janelaSobra, j.sobra);
+        } else if (aviso) {
+          if (janelaSobra) janelaSobra.close();
+          aviso.style.display = 'block';
+          aviso.textContent = 'Palete ' + ((j.palete && j.palete.CODIGO) || codigo) + ' foi inteiro para a carga e saiu da posição.';
+        }
+        var inp = document.getElementById('cargaPaleteCodigo');
+        if (inp) inp.value = '';
+        limparConferenciaPalete();
+        return carregarPaletesDaCarga(cdCargaDetalhe);
+      })
+      .catch(function (e) {
+        if (janelaSobra) janelaSobra.close();
+        showMessage(e.message || 'Não foi possível atrelar o palete.', 'error');
+      })
+      .finally(hideLoading);
+  }
+
   function abrirDetalheCarga(cd) {
     cdCargaDetalhe = cd;
     cargaResumoDestinosExpandidos = {};
@@ -3294,6 +3485,7 @@
         if (filtroSel) filtroSel.value = '';
         preencherSelectFiltroDestino();
         renderListaCargaNfes();
+        carregarPaletesDaCarga(cd);
         document.getElementById('tabBtnDetalheCarga').style.display = '';
         showTab('detalhe');
         atualizarResumoRotaOperacional();
@@ -3839,6 +4031,19 @@
       carregarCargas();
     });
 
+  document.getElementById('btnAtrelarPaleteCarga') &&
+    document.getElementById('btnConferirPaleteCarga').addEventListener('click', conferirPaleteCarga);
+    document.getElementById('btnAtrelarPaleteCarga').addEventListener('click', atrelarPaleteCarga);
+    var campoPalete = document.getElementById('cargaPaleteCodigo');
+    if (campoPalete) {
+      campoPalete.addEventListener('input', limparConferenciaPalete);
+      campoPalete.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          conferirPaleteCarga();
+        }
+      });
+    }
   document.getElementById('btnAdicionarNfCarga') &&
     document.getElementById('btnAdicionarNfCarga').addEventListener('click', function () {
       if (!cdCargaDetalhe) return;

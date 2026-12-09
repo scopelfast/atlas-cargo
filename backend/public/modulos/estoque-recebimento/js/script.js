@@ -1290,7 +1290,7 @@
                   ' e o dono da NF.',
                 'info'
               );
-            } else {
+            } else if (Number.isFinite(cdDonoDoc)) {
               showMessage(
                 'Sem de-para para este dono. Cadastre em Cadastros WMS → De-para ou marque Salvar de-para ao conferir.',
                 'info'
@@ -1455,12 +1455,15 @@
       return;
     }
     var bloqueado = faseBloqueiaDesvinculo(lote.FASE);
-    var html = '<table id="crossdockNfesTabela"><thead><tr><th>NF</th><th>Chave</th><th>Status</th><th></th></tr></thead><tbody>';
+    var html = '<table id="crossdockNfesTabela"><thead><tr><th>NF</th><th>Chave</th><th>Onde está</th><th></th></tr></thead><tbody>';
     lista.forEach(function (n) {
       var cd = n.CD_NFE != null ? String(n.CD_NFE) : '';
-      html += '<tr><td>' + escapeHtml(n.NUMERO_NF || cd) + '</td><td>' + escapeHtml(n.CHAVE_NFE || '') + '</td><td>' + escapeHtml(n.ST_RECEBIMENTO || '') + '</td><td>';
-      if (bloqueado) {
-        html += '<button type="button" class="btn-filtro btn-filtro-limpar" disabled title="Lote embarcado ou encerrado não permite desvincular."><i class="bx bx-unlink"></i> Desvincular</button>';
+      var sit = String(n.SITUACAO || '').toUpperCase();
+      var onde = sit === 'SAIU' ? 'Saiu' : sit === 'NA_VAN' ? 'Na van' : sit === 'PRONTA' ? 'Pronta para separar' : 'No veículo';
+      var presa = bloqueado || sit === 'SAIU' || sit === 'NA_VAN';
+      html += '<tr><td>' + escapeHtml(n.NUMERO_NF || cd) + '</td><td>' + escapeHtml(n.CHAVE_NFE || '') + '</td><td>' + escapeHtml(onde) + '</td><td>';
+      if (presa) {
+        html += '<button type="button" class="btn-filtro btn-filtro-limpar" disabled title="Nota na van ou que já saiu permanece na carreta."><i class="bx bx-unlink"></i> Desvincular</button>';
       } else {
         html += '<button type="button" class="btn-filtro btn-filtro-limpar btn-crossdock-desvincular" data-cd-nfe="' + escapeHtml(cd) + '"><i class="bx bx-unlink"></i> Desvincular</button>';
       }
@@ -1494,23 +1497,20 @@
   function sincronizarLoteCrossdock() {
     var lote = loteCrossdockSelecionado();
     var chk = document.getElementById('crossdock_exigir_seq');
-    var cargaEl = document.getElementById('crossdock_cd_carga');
     var info = document.getElementById('crossdock_carga_atual');
     var faseSel = document.getElementById('crossdock_fase');
     if (!lote) {
       if (chk) chk.checked = false;
-      if (cargaEl) cargaEl.value = '';
-      if (info) info.textContent = 'Lote sem carga programada.';
+      if (info) info.textContent = 'A saída para o veículo 5.4 fica no Crossdocking, aba Carga.';
       renderNfesCrossdock([]);
       return Promise.resolve();
     }
     if (chk) chk.checked = String(lote.FG_EXIGIR_SEQUENCIA || '').trim().toUpperCase() === 'S';
     if (faseSel && lote.FASE) faseSel.value = String(lote.FASE);
-    if (cargaEl) cargaEl.value = lote.CD_CARGA != null && lote.CD_CARGA !== '' ? String(lote.CD_CARGA) : '';
     if (info) {
       info.textContent = lote.CD_CARGA != null && lote.CD_CARGA !== ''
-        ? 'Carga ' + String(lote.CD_CARGA) + (lote.CARGA_DESCRICAO ? ' — ' + String(lote.CARGA_DESCRICAO) : '') + (lote.ST_CARGA ? ' (' + String(lote.ST_CARGA) + ')' : '') + '. Associar não confirma a expedição.'
-        : 'Lote sem carga programada.';
+        ? 'Este lote ainda guarda o código antigo ' + String(lote.CD_CARGA) + '. Ele não marca SAIU. A saída é o romaneio no Crossdocking, aba Carga.'
+        : 'A saída para o veículo 5.4 fica no Crossdocking, aba Carga.';
     }
     return carregarNfesCrossdock(parseInt(lote.CD_LOTE, 10)).catch(function (e) {
       showMessage((e && e.message) || 'Erro ao consultar NF do lote.', 'error');
@@ -1522,7 +1522,7 @@
     var faseEl = document.getElementById('crossdock_filtro_fase');
     var qs = [];
     if (codigoEl && String(codigoEl.value || '').trim()) qs.push('codigo=' + encodeURIComponent(String(codigoEl.value).trim()));
-    if (faseEl && faseEl.value) qs.push('fase=' + encodeURIComponent(faseEl.value));
+    if (faseEl && faseEl.value) qs.push('pasta=' + encodeURIComponent(faseEl.value));
     var url = '/api/wms/recebimento/crossdock/lotes' + (qs.length ? '?' + qs.join('&') : '');
     return fetch(url, { headers: getAuthHeaders() })
       .then(function (r) {
@@ -1541,7 +1541,7 @@
           var o = document.createElement('option');
           o.value = String(l.CD_LOTE);
           var carga = l.CD_CARGA != null && l.CD_CARGA !== '' ? ' · carga ' + String(l.CD_CARGA) : '';
-          o.textContent = String(l.CODIGO || '') + ' — ' + String(l.FASE || '') + ' (' + String(l.Q_NFES || 0) + ' NF)' + carga;
+          o.textContent = String(l.CODIGO || '') + ' (' + String(l.Q_NFES || 0) + ' NF)' + carga;
           sel.appendChild(o);
         });
         if (atual && Array.prototype.some.call(sel.options, function (x) { return x.value === atual; })) sel.value = atual;
@@ -3497,48 +3497,11 @@
     );
   }
 
-  function imprimirEtiquetaCross(etq) {
-    var w = window.open('', '_blank');
-    if (!w) {
-      showMessage('O navegador bloqueou a impressão.', 'error');
-      return;
-    }
-    var nf = '<div style="border:1px solid #000;padding:8px;margin:8px;width:80mm"><strong>NF ' +
-      escapeHtml(etq.NUMERO_NF || '') + '</strong><br>' + escapeHtml(etq.XNOME_DEST || etq.NOME_DEST || '') +
-      '<br>Carga ' + escapeHtml(etq.CODIGO || '') + '<br>Romaneio ' + escapeHtml(etq.CD_ROMANEIO || '—') + '</div>';
-    var carga = '<div style="border:2px solid #000;padding:8px;margin:8px;width:80mm"><strong>CARGA ' +
-      escapeHtml(etq.CODIGO || '') + '</strong><br>Placa ' + escapeHtml(etq.PLACA || '') + '<br>' +
-      escapeHtml(etq.qtd_notas || '') + ' nota(s)</div>';
-    w.document.write('<html><body>' + nf + carga + '</body></html>');
-    w.document.close();
-    w.focus();
-    w.print();
-  }
-
   function abrirImpressaoEtiquetas() {
     if (!detalheDocAtual || !detalheDocAtual.CD_NFE) {
       showMessage('Abra o detalhe de uma NF-e primeiro.', 'error');
       return;
     }
-    if (!abrirImpressaoEtiquetas.seguirVolume) {
-      fetch('/api/wms/recebimento/crossdock/etiqueta-da-nf/' + detalheDocAtual.CD_NFE, { headers: getAuthHeaders() })
-        .then(function (r) { return r.json(); })
-        .then(function (j) {
-          if (j && j.crossdock && j.etiqueta) {
-            imprimirEtiquetaCross(j.etiqueta);
-            showMessage('Nota de crossdock: uma etiqueta da NF e uma da carga. Etiqueta por volume fica no estoque normal.', 'info');
-            return;
-          }
-          abrirImpressaoEtiquetas.seguirVolume = true;
-          abrirImpressaoEtiquetas();
-        })
-        .catch(function () {
-          abrirImpressaoEtiquetas.seguirVolume = true;
-          abrirImpressaoEtiquetas();
-        });
-      return;
-    }
-    abrirImpressaoEtiquetas.seguirVolume = false;
     var rows = readConferenciaLinhasCompletasFromDom().filter(function (r) {
       var hasCod = String(r.codigoProduto || '').trim() !== '';
       var qr = String(r.qtdRecebida || '').trim();
@@ -4137,13 +4100,6 @@
         var nomeEl = document.getElementById('crossdock_nome');
         var janelaEl = document.getElementById('crossdock_janela');
         var obsEl = document.getElementById('crossdock_obs');
-        var seqEl = document.getElementById('crossdock_exigir_seq_novo');
-        var codigo = String(codigoEl && codigoEl.value ? codigoEl.value : '').trim();
-        if (!codigo) {
-          showMessage('Informe o código do lote crossdock.', 'error');
-          if (codigoEl) codigoEl.focus();
-          return;
-        }
         if (!ocuparCrossdock()) return;
         showLoadingOverlay('Crossdock', 'Criando lote...', 'Aguarde.');
         yieldPaint().then(function () {
@@ -4151,16 +4107,15 @@
             method: 'POST',
             headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
             body: JSON.stringify({
-              codigo: codigo,
               nome: nomeEl ? String(nomeEl.value || '').trim() : '',
               dhJanelaExpedicao: janelaEl && janelaEl.value ? janelaEl.value : null,
               observacao: obsEl ? String(obsEl.value || '').trim() : '',
-              exigirSequencia: !!(seqEl && seqEl.checked),
             }),
           });
         })
           .then(function (j) {
-            showMessage('Lote crossdock criado com sucesso.', 'success');
+            var codigoCriado = j && j.lote && j.lote.CODIGO ? String(j.lote.CODIGO) : '';
+            showMessage(codigoCriado ? ('Lote ' + codigoCriado + ' criado com sucesso.') : 'Lote crossdock criado com sucesso.', 'success');
             if (codigoEl) codigoEl.value = '';
             if (nomeEl) nomeEl.value = '';
             if (janelaEl) janelaEl.value = '';
@@ -4218,94 +4173,6 @@
           })
           .catch(function (e) {
             showMessage((e && e.message) || 'Erro ao anexar NF-e no lote.', 'error');
-          })
-          .finally(liberarCrossdock);
-      });
-    document.getElementById('btnMudarFaseLote') &&
-      document.getElementById('btnMudarFaseLote').addEventListener('click', function () {
-        var faseSel = document.getElementById('crossdock_fase');
-        var seqEl = document.getElementById('crossdock_exigir_seq');
-        var cdLote = cdLoteCrossdockSelecionado();
-        var fase = faseSel ? String(faseSel.value || '').trim() : '';
-        if (cdLote == null) {
-          showMessage('Selecione o lote crossdock.', 'error');
-          return;
-        }
-        if (!fase) {
-          showMessage('Informe a fase do lote.', 'error');
-          return;
-        }
-        if (!ocuparCrossdock()) return;
-        showLoadingOverlay('Crossdock', 'Atualizando fase do lote...', 'Aguarde.');
-        yieldPaint().then(function () {
-          return fetchCrossdockJson('/api/wms/recebimento/crossdock/lotes/' + encodeURIComponent(cdLote) + '/fase', {
-            method: 'PUT',
-            headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ fase: fase, exigirSequencia: !!(seqEl && seqEl.checked) }),
-          });
-        })
-          .then(function () {
-            showMessage('Fase do lote atualizada para ' + fase + '. O saldo não foi alterado.', 'success');
-            return carregarLotesCrossdock();
-          })
-          .catch(function (e) {
-            showMessage((e && e.message) || 'Erro ao atualizar fase do lote.', 'error');
-          })
-          .finally(liberarCrossdock);
-      });
-    document.getElementById('btnAssociarCargaCrossdock') &&
-      document.getElementById('btnAssociarCargaCrossdock').addEventListener('click', function () {
-        var cargaEl = document.getElementById('crossdock_cd_carga');
-        var cdLote = cdLoteCrossdockSelecionado();
-        var cdCarga = cargaEl ? parseInt(cargaEl.value, 10) : NaN;
-        if (cdLote == null) {
-          showMessage('Selecione o lote crossdock.', 'error');
-          return;
-        }
-        if (!Number.isFinite(cdCarga) || cdCarga <= 0) {
-          showMessage('Informe o código de uma carga programada já existente.', 'error');
-          return;
-        }
-        if (!ocuparCrossdock()) return;
-        showLoadingOverlay('Crossdock', 'Associando carga ao lote...', 'A expedição não será confirmada.');
-        yieldPaint().then(function () {
-          return fetchCrossdockJson('/api/wms/recebimento/crossdock/lotes/' + encodeURIComponent(cdLote) + '/carga', {
-            method: 'PUT',
-            headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ cdCarga: cdCarga }),
-          });
-        })
-          .then(function () {
-            showMessage('Carga ' + String(cdCarga) + ' associada ao lote. A expedição não foi confirmada.', 'success');
-            return carregarLotesCrossdock();
-          })
-          .catch(function (e) {
-            showMessage((e && e.message) || 'Erro ao associar carga.', 'error');
-          })
-          .finally(liberarCrossdock);
-      });
-    document.getElementById('btnLimparCargaCrossdock') &&
-      document.getElementById('btnLimparCargaCrossdock').addEventListener('click', function () {
-        var cdLote = cdLoteCrossdockSelecionado();
-        if (cdLote == null) {
-          showMessage('Selecione o lote crossdock.', 'error');
-          return;
-        }
-        if (!ocuparCrossdock()) return;
-        showLoadingOverlay('Crossdock', 'Removendo a carga do lote...', 'A carga em si não será alterada.');
-        yieldPaint().then(function () {
-          return fetchCrossdockJson('/api/wms/recebimento/crossdock/lotes/' + encodeURIComponent(cdLote) + '/carga', {
-            method: 'PUT',
-            headers: Object.assign(getAuthHeaders(), { 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ cdCarga: null }),
-          });
-        })
-          .then(function () {
-            showMessage('Lote sem carga programada. A carga não foi excluída nem expedida.', 'success');
-            return carregarLotesCrossdock();
-          })
-          .catch(function (e) {
-            showMessage((e && e.message) || 'Erro ao remover a carga do lote.', 'error');
           })
           .finally(liberarCrossdock);
       });
@@ -4839,6 +4706,11 @@
       lerColetorRecebimento(inp.value);
     });
   }
+
+  window.abrirDetalheWmsRecebimento = function (id) {
+    showTab('dados');
+    return abrirDetalhe(id);
+  };
 
   ligarColetorRecebimento();
 

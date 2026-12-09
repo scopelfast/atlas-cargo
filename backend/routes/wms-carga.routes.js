@@ -32,6 +32,8 @@ router.get('/wms/cargas/programadas/:cdCarga/validacao', carga.validarCargaProgr
 router.post('/wms/cargas/programadas/:cdCarga/validar', carga.validarCargaProgramadaController);
 router.post('/wms/cargas/programadas/:cdCarga/revalidar', carga.revalidarCargaProgramadaController);
 router.post('/wms/cargas/programadas/:cdCarga/nfes', carga.adicionarNfeCarga);
+router.get('/wms/cargas/programadas/:cdCarga/paletes/conferencia', require('../controllers/wms-palete.controller').conferir);
+router.post('/wms/cargas/programadas/:cdCarga/paletes', require('../controllers/wms-palete.controller').carregar);
 router.post('/wms/cargas/programadas/:cdCarga/transferir-destino', carga.transferirDestinoParaCarga);
 router.delete('/wms/cargas/programadas/:cdCarga/nfes/:cdNfeSaida', carga.removerNfeCarga);
 router.get('/wms/cargas/programadas/:cdCarga/rota-operacional', carga.obterUltimaRotaOperacionalCarga);

@@ -350,8 +350,7 @@ test('crossdock fase 1 no banco descartável', async (t) => {
     assert.strictEqual(porChave.vinculados, 1);
     const porId = await svc.vincularNfes(tenant, op, lote.CD_LOTE, [String(cdId)]);
     assert.strictEqual(porId.vinculados, 1);
-    const deNovo = await svc.vincularNfes(tenant, op, lote.CD_LOTE, [cdChave]);
-    assert.strictEqual(deNovo.vinculados, 0);
+    await rejeita(svc.vincularNfes(tenant, op, lote.CD_LOTE, [cdChave]), 409);
 
     const nfs = await svc.listarNfesLote(tenant, lote.CD_LOTE);
     assert.strictEqual(nfs.length, 2);
@@ -541,5 +540,33 @@ test('crossdock fase 1 no banco descartável', async (t) => {
     assert.strictEqual(antes.carga.ST_CARGA, 'RASCUNHO');
     await svc.mudarFase(tenant, op, lote.CD_LOTE, { fase: 'PRE_EMBARQUE' });
     assert.deepStrictEqual(await fotoCarga(cdLivre), antes);
+  });
+
+  await t.test('cem lotes no mesmo dia seguem 0001 até 0100 sem repetir', async () => {
+    const dia = svc.dataCodigoCrossdock(new Date());
+    const prefixo = `CDK-${dia}-`;
+    await pool.query(
+      `INSERT INTO "WMS_CROSSDOCK_LOTE" ("TENANT_ID", "CODIGO", "FGACTIVE", "SG_USER") VALUES ($1, $2, 'S', $3)`,
+      [tenant, prefixo + 'A', op]
+    );
+    const codigos = [];
+    for (let i = 0; i < 100; i += 1) {
+      const lote = await svc.criarLote(tenant, op, i === 0 ? { nome: 'Auto' } : {});
+      codigos.push(lote.CODIGO);
+      if (i === 0) assert.strictEqual(lote.NOME, 'Auto');
+    }
+    assert.strictEqual(codigos[0], prefixo + '0001');
+    assert.strictEqual(codigos[99], prefixo + '0100');
+    assert.strictEqual(new Set(codigos).size, 100);
+    assert.deepStrictEqual(codigos.slice().sort(), codigos);
+    const seguinte = await svc.criarLote(tenant, op, {});
+    assert.strictEqual(seguinte.CODIGO, prefixo + '0101');
+    await rejeita(svc.criarLote(tenant, op, { codigo: prefixo + '0001' }), 409);
+    await pool.query(
+      `INSERT INTO "WMS_CROSSDOCK_LOTE" ("TENANT_ID", "CODIGO", "FGACTIVE", "SG_USER") VALUES ($1, $2, 'N', $3)`,
+      [tenant, prefixo + '0200', op]
+    );
+    const depoisInativo = await svc.criarLote(tenant, op, {});
+    assert.strictEqual(depoisInativo.CODIGO, prefixo + '0201');
   });
 });

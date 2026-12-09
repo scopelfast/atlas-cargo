@@ -55,6 +55,12 @@ $limpar_venc_log$;
 -- Um TRUNCATE unico: todas as FKs entre estas tabelas (OPL ja limpo acima).
 -- Inclui filhas de WMS_CARGA_PROGRAMADA (expedicao, validacao, separacao, rota, NFe x carga) — nao usar DO/to_regclass aqui (search_path).
 TRUNCATE TABLE
+  "WMS_CROSSDOCK_SEPARACAO",
+  "WMS_CROSSDOCK_ROMANEIO_NFE",
+  "WMS_CARGA_PROGRAMADA_ROMANEIO",
+  "WMS_CROSSDOCK_ROMANEIO",
+  "WMS_CROSSDOCK_CONF_SKU",
+  "WMS_CROSSDOCK_LOTE_EQUIPE",
   "WMS_CROSSDOCK_LOTE_NFE",
   "WMS_CROSSDOCK_LOTE",
   "WMS_CARGA_VALIDACAO_ITEM",

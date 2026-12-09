@@ -188,6 +188,7 @@
       <a href="#conceitos">Conceitos (dono, AF, OPL…)</a>
       <div class="grp">Ciclo diário</div>
       <a href="#recebimento">1. Recebimento</a>
+      <a href="#acondicionamento">1.7 Acondicionamento</a>
       <a href="#separacao">2. Separação (OPL)</a>
       <a href="#cargas">3. Cargas programadas</a>
       <a href="#expedicao">4. Expedição</a>
@@ -209,7 +210,7 @@
         <strong>Gestão Estoque</strong>.
       </p>
       <div class="meta">
-        <span class="pill">Versão 1.1 · Set/2026</span>
+        <span class="pill">Versão 1.2 · Dez/2026</span>
         <span class="pill">Ambiente: dashboard Atlas Cargo</span>
         <span class="pill">Público: operação de armazém</span>
       </div>
@@ -231,6 +232,7 @@
       </p>
       <div class="flow">
         <span>Recebimento</span><i>→</i>
+        <span>Acondicionamento</span><i>→</i>
         <span>Separação OPL</span><i>→</i>
         <span>Cargas</span><i>→</i>
         <span>Expedição</span>
@@ -250,6 +252,11 @@
             <td>NF conferida e <strong>encerrada</strong> (estoque disponível) + etiquetas</td>
           </tr>
           <tr>
+            <td>Acondicionamento</td>
+            <td>NF encerrada que ainda não tem posição</td>
+            <td>Palete PLT na posição. O saldo oficial não muda</td>
+          </tr>
+          <tr>
             <td>Separação</td>
             <td>Arquivo .txt do espelho (Cliente 01/Cliente 02)</td>
             <td>Picking gravado + reservas de estoque; romaneio (em geral só seco)</td>
@@ -257,7 +264,7 @@
           <tr>
             <td>Cargas</td>
             <td>XML NF-e de saída (pedidos faturados)</td>
-            <td>Cargas montadas por rota/destino/data + romaneios ¹ e ²</td>
+            <td>Cargas montadas por rota/destino/data, paletes atrelados + romaneios ¹ e ²</td>
           </tr>
           <tr>
             <td>Expedição</td>
@@ -476,6 +483,38 @@
         </ul>
       </div>
 
+      <h2 id="acondicionamento">1.7 Acondicionamento (posição e palete)</h2>
+      <p>
+        <strong>Menu:</strong> Gestão Estoque → <em>5.3.Acondicionamento</em> ·
+        Abas <em>Filtros</em> · <em>Grid</em> · <em>Acondicionar</em> · <em>Etiquetas</em> · <em>Mover palete</em> · <em>Guardar sobra</em> · <em>Como usar</em>
+      </p>
+      <div class="card ok">
+        <div class="t">O que esta tela muda</div>
+        <p style="margin:0">
+          A posição da mercadoria. O saldo oficial nasce no <span class="btn">Encerrar NF</span> e só baixa na Expedição.
+          Mover o palete, atrelar na carga e guardar a sobra não gravam movimento de saldo.
+        </p>
+      </div>
+      <h3>Guardar o que entrou</h3>
+      <ol class="steps">
+        <li>Filtre a nota encerrada, abra o item e escolha depósito, área e posição.</li>
+        <li><span class="btn">Confirmar</span> grava a ocupação. Se ainda não houver etiqueta, nasce o código PLT daquele palete.</li>
+        <li>Na aba <em>Etiquetas</em>, a chave de 44 dígitos separa notas com o mesmo número. Gerar de novo imprime o mesmo PLT.</li>
+      </ol>
+      <h3>Mover de endereço</h3>
+      <ol class="steps">
+        <li>Aba <em>Mover palete</em>: informe o PLT e <span class="btn">Localizar</span>.</li>
+        <li>Informe a nova posição e <span class="btn">Mover</span>. O código continua o mesmo. A quantidade sai da posição atual e entra na nova. As duas posições mudam de cor.</li>
+      </ol>
+      <h3>Sobra que volta à estrutura</h3>
+      <p>
+        Quando a carga leva só parte do palete, a sobra nasce com outro PLT e fica sem posição.
+        A saída não é nesta tela. Em Cargas, a leitura da etiqueta é confrontada com a nota.
+        A sobra nasce lá. Nesta tela, aba <em>Guardar sobra</em>, <span class="btn">Listar sobras</span>, escolha a sobra, informe a posição e
+        <span class="btn">Guardar na estrutura</span>. <span class="btn">Etiqueta</span> reimprime o código.
+        A sobra só entra se couber no saldo que ainda está sem endereço.
+      </p>
+
       <!-- ========== SEPARAÇÃO ========== -->
       <h2 id="separacao">2. Separação (OPL / espelho)</h2>
       <p>
@@ -627,7 +666,29 @@
         <span class="btn">Gerar impressão</span>.
       </p>
 
-      <h3>3.5 Transferir NF, mesclar cargas e outras funções</h3>
+      <h3>3.5 Paletes que estão saindo</h3>
+      <p>
+        No detalhe da carga, leia a etiqueta do palete que está subindo.
+        O sistema compara o código e a quantidade com as NF-e já incluídas nesta carga.
+        A quantidade não é digitada. Só vale enquanto a expedição não começou.
+        Mudar o palete de endereço continua em <em>5.3.Acondicionamento</em>, aba <em>Mover palete</em>. Não é aqui.
+      </p>
+      <ol class="steps">
+        <li>Leia a etiqueta e <span class="btn">Conferir etiqueta</span>.</li>
+        <li>Se a quantidade da etiqueta for a que a nota ainda pede, o palete sai inteiro.</li>
+        <li>
+          Se a etiqueta tiver mais, a mensagem diz quanto sai e que a sobra precisa de outra etiqueta.
+          <span class="btn">Atrelar o que a nota pede</span> usa o número da nota.
+          A sobra volta em <em>5.3.Acondicionamento</em>, aba <em>Guardar sobra</em>.
+        </li>
+        <li>Etiqueta de outro código, ou carga sem NF, não sai.</li>
+      </ol>
+      <div class="card warn">
+        <div class="t">Saldo</div>
+        <p style="margin:0">Atrelar o palete tira a quantidade da posição. A baixa do saldo oficial continua na confirmação da Expedição.</p>
+      </div>
+
+      <h3>3.6 Transferir NF, mesclar cargas e outras funções</h3>
       <ul>
         <li>
           <span class="btn">Transferir destino para outra carga</span> —
@@ -849,7 +910,7 @@
           <li>□ Etiquetas geradas quando a operação exige.</li>
           <li>□ Espelhos OPL Cliente 01/Cliente 02 importados; picking do seco salvo; reservas aplicadas.</li>
           <li>□ XMLs de saída importados; cadastros de entrega ok.</li>
-          <li>□ Cargas criadas / distribuídas por rota; descrição clara (rota + data + motorista).</li>
+          <li>□ Cargas criadas / distribuídas por rota; descrição clara (rota + data + motorista). Palete completo atrelado na carga; sobra com etiqueta nova e de volta à posição.</li>
           <li>□ Romaneios ¹/² impressos conforme necessidade (seco na separação; frio na expedição).</li>
           <li>□ Na Expedição: estoque/OPL ok, divergências tratadas ou liberadas.</li>
           <li>□ Conferente, motorista e placa preenchidos; saída confirmada.</li>
@@ -873,6 +934,8 @@
           <tr><td>Shelf-life</td><td>Controle de datas críticas / vencimento</td></tr>
           <tr><td>Romaneio ¹</td><td>Resumo de picking (visão consolidada)</td></tr>
           <tr><td>Romaneio ²</td><td>Modelo 2 (por NF / entrega)</td></tr>
+          <tr><td>PLT</td><td>Código estável do palete. Nasce no acondicionamento e não muda quando o palete troca de posição</td></tr>
+          <tr><td>Sobra</td><td>O que restou de um palete carregado em parte. Outra etiqueta, sem posição, até voltar à estrutura</td></tr>
         </tbody>
       </table>
 
@@ -907,6 +970,11 @@
             <td>Confirmar cadastro do produto; se ainda bloquear, atualizar a tela (Ctrl+F5)</td>
           </tr>
           <tr>
+            <td>Sobra de palete sem posição</td>
+            <td>A carga levou só parte do PLT</td>
+            <td>Imprimir a etiqueta nova e, em 5.3.Acondicionamento → Mover palete, Listar sobras e Guardar na estrutura</td>
+          </tr>
+          <tr>
             <td>Precisa mudar NF depois de iniciar expedição</td>
             <td>Carga já em expedição</td>
             <td>Voltar à montagem (sem saída confirmada) ou fluxo de reabrir se já expedida</td>
@@ -915,7 +983,7 @@
       </table>
 
       <footer>
-        Atlas Cargo — Manual Operacional WMS v1.1 · Gerado para onboarding de colaboradores ·
+        Atlas Cargo — Manual Operacional WMS v1.2 · Gerado para onboarding de colaboradores ·
         Documento vivo: atualize quando a operação ou as telas mudarem ·
         Arquivo: <code>docs/MANUAL_OPERACIONAL_WMS_ATLAS_CARGO.html</code>
       </footer>

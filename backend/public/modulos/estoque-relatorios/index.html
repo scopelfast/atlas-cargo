@@ -436,6 +436,7 @@
       <button type="button" class="tab-btn" data-tab="mov"><i class="bx bx-transfer"></i> Movimentação</button>
       <button type="button" class="tab-btn" data-tab="separacao"><i class="bx bx-list-check"></i> Separação OPL</button>
       <button type="button" class="tab-btn" data-tab="dre"><i class="bx bx-line-chart"></i> Demonstrativo (DRE)</button>
+      <button type="button" class="tab-btn" data-tab="notasCross"><i class="bx bx-package"></i> Notas de cross</button>
       <button type="button" class="tab-btn" data-tab="shelf"><i class="bx bx-calendar-exclamation"></i> Datas críticas</button>
       <button type="button" class="tab-btn" data-tab="conversao"><i class="bx bx-layer"></i> Conversão emb.</button>
       <button type="button" class="tab-btn" data-tab="nfOpl"><i class="bx bx-git-compare"></i> NF × Separação</button>
@@ -681,6 +682,27 @@
         <div class="filtros-actions">
           <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="demonstrativo-movimentacao" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Exportar CSV</button>
           <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="demonstrativo-movimentacao" data-fmt="html"><i class="bx bx-printer"></i> Imprimir</button>
+        </div>
+      </div>
+    </div>
+    <div class="tab-panel" id="panel-notasCross">
+      <div class="filtros-box">
+        <h3 class="wms-rel-panel-title"><i class="bx bx-package"></i> Notas de cross</h3>
+        <p class="hint">Uma linha por nota. Pendente de entrega: a entrada encerrou e nenhuma saída baixou. Entregue: a saída baixou. Sem encerrar: o saldo ainda não entrou. O dono e o embarcador separam os grupos. O saldo do dono continua único: terceiro, OL e cross do mesmo dono não têm saldo separado.</p>
+        <div class="filtros-grid">
+          <div>
+            <label for="filtro_notas_cross_sit"><i class="bx bx-filter"></i> Situação</label>
+            <select id="filtro_notas_cross_sit" class="form-control">
+              <option value="pendente">Pendente de entrega</option>
+              <option value="saiu">Entregue</option>
+              <option value="sem_encerrar">Sem encerrar</option>
+              <option value="todas">Todas</option>
+            </select>
+          </div>
+        </div>
+        <div class="filtros-actions">
+          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="notas-cross" data-fmt="html"><i class="bx bx-printer"></i> Imprimir</button>
+          <button type="button" class="btn-filtro btn-filtro-aplicar" data-rel="notas-cross" data-fmt="csv"><i class="bx bx-spreadsheet"></i> Exportar CSV</button>
         </div>
       </div>
     </div>

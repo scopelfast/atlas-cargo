@@ -412,7 +412,8 @@ test('o menu do coletor libera só o admin e a tela segue o padrão dos módulos
   const menu = ler('scripts/completar_menu_faltante_postgres.sql');
   assert.ok(menu.includes("'estoque-coletor'"));
   const html = ler('public/modulos/estoque-coletor/index.html');
-  assert.ok(html.includes('id="tab-memorial"'));
+  assert.ok(html.includes('id="tab-comousar"'));
+  assert.ok(html.includes('Como usar'));
   assert.ok(html.includes('id="filtroForm"'));
   assert.ok(html.includes('onsubmit="return false;"'));
   assert.ok(html.includes('btn-filtro-limpar'));

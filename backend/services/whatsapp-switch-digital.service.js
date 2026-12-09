@@ -9,6 +9,13 @@ const { getSgUser } = require('../utils/audit');
 const { tenantIdForRequest } = require('../utils/tenant-context');
 const ritmoWa = require('./whatsapp-ritmo.service');
 
+function limparTextoSwitch(txt) {
+  return String(txt || '')
+    .replace(/Atendente:\s*(undefined|null)\b/gi, 'Atendente: não informado')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function parseSwitchSendSignatureFromDb(val) {
   if (val == null || String(val).trim() === '') return true;
   const u = String(val).trim().toUpperCase();
@@ -271,6 +278,8 @@ async function enviarUmaMensagemSwitchDigital(pool, req, { idConvocacao, numeroC
     logMensagemErro = (errApi.message || '').substring(0, 500);
     logDetalhesJson = JSON.stringify({ error: errApi.message });
   }
+
+  if (logMensagemErro) logMensagemErro = limparTextoSwitch(logMensagemErro).substring(0, 500);
 
   const sgUserLog = getSgUser(req) || 'SYSTEM';
   const detalhesStr = (logDetalhesJson || '').substring(0, 4000);

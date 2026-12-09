@@ -61,8 +61,14 @@ test('reabertura continua existindo e não apaga movimento', () => {
   assert.ok(fn.includes('"SG_USER_REABERTURA"'));
   assert.ok(fn.includes('"DS_MOTIVO_REABERTURA"'));
   assert.ok(!/DELETE\s+FROM\s+"WMS_MOVIMENTO_ESTOQUE"/i.test(fn));
+  const persist = src.slice(
+    src.indexOf('async function persistirEncerramentoDocumento('),
+    src.indexOf('async function encerrarRecebimento(')
+  );
   const enc = src.slice(src.indexOf('async function encerrarRecebimento('), ini);
-  assert.ok(enc.includes("<> 'ENCERRADA'"));
+  assert.ok(persist.includes("<> 'ENCERRADA'"));
+  assert.ok(enc.includes('persistirEncerramentoDocumento('));
+  assert.ok(!enc.includes('WMS_CROSSDOCK'));
 });
 
 test('teto da baixa: saldo zero ou negativo não libera quantidade; saldo positivo mantém o mínimo', () => {

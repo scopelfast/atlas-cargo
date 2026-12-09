@@ -735,6 +735,11 @@
           extra += '&apontado=' + encodeURIComponent(apVal);
         }
       }
+      if (relKey === 'notas-cross') {
+        var sitCross = document.getElementById('filtro_notas_cross_sit');
+        var sitVal = sitCross && sitCross.value ? String(sitCross.value).trim() : 'pendente';
+        extra += '&situacao=' + encodeURIComponent(sitVal || 'pendente');
+      }
       if (relKey === 'conversao-embalagem') {
         var origEl = document.getElementById('filtro_conv_origem');
         var origVal = origEl && origEl.value ? String(origEl.value).trim() : 'todos';

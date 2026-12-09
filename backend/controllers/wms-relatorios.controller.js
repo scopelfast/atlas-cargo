@@ -30,6 +30,11 @@ const {
 } = require('../services/wms-relatorio-demonstrativo-movimentacao.service');
 const { buildDemonstrativoMovimentacaoHtml } = require('../services/wms-relatorio-demonstrativo-movimentacao-html.service');
 const {
+  listarNotasCross,
+  linhasParaCsv: linhasNotasCrossParaCsv,
+} = require('../services/wms-relatorio-notas-cross.service');
+const { buildNotasCrossHtml } = require('../services/wms-relatorio-notas-cross-html.service');
+const {
   listarRelatorioVencimentoPorRecebimentoEncerrado,
   linhasParaCsv: linhasVencimentoParaCsv,
 } = require('../services/wms-relatorio-vencimento.service');
@@ -373,6 +378,47 @@ function mapLinhasShelfLife(rows) {
       CODIGO_PRODUTO: codigoExib,
     };
   });
+}
+
+async function listarNotasCrossRelatorio(req, res) {
+  try {
+    const tid = tenantIdForRequest(req);
+    const sg = getSgUser(req);
+    if (!sg) return res.status(401).json({ error: 'Não autorizado.' });
+    const f = pickFiltros(req);
+    const situacao = req.query.situacao;
+    const { grupos, totalLinhas, situacaoLabel } = await listarNotasCross(tid, {
+      cdDono: f.cdDono,
+      situacao,
+    });
+    const filtroDonoLabel = montarRotuloFiltroDono(
+      f.cdDono,
+      (grupos || []).map((g) => ({ CD_DONO: g.CD_DONO, NM_DONO: g.NM_DONO }))
+    );
+    const geradoEm = new Date().toISOString();
+    return respondRelatorio(req, res, {
+      grupos,
+      totalLinhas,
+      avisos: [],
+      filtroDonoLabel,
+      geradoEm,
+      csvName: 'wms-notas-cross.csv',
+      linhasCsv: () => linhasNotasCrossParaCsv(grupos),
+      buildHtml: () => buildNotasCrossHtml({
+        grupos,
+        totalLinhas,
+        situacaoLabel,
+        filtroDonoLabel,
+        geradoEm,
+      }),
+    });
+  } catch (e) {
+    if (e && (e.code === '42P01' || e.code === '42703')) {
+      return res.status(503).json({ error: 'Estrutura de crossdock indisponível neste banco.' });
+    }
+    console.error('[WMS relatorios] listarNotasCrossRelatorio:', e);
+    return res.status(500).json({ error: 'Erro ao gerar o relatório de notas de cross.' });
+  }
 }
 
 async function listarDemonstrativoMovimentacaoRelatorio(req, res) {
@@ -1016,6 +1062,7 @@ module.exports = {
   listarPosicaoEstoqueRelatorio,
   listarMovimentacaoRelatorio,
   listarDemonstrativoMovimentacaoRelatorio,
+  listarNotasCrossRelatorio,
   listarSeparacaoOplRelatorio,
   listarComparativoNfOplRelatorio,
   listarShelfLifeRelatorio,

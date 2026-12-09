@@ -28,8 +28,195 @@
       border: 1px solid var(--border, #e2e8f0); box-shadow: var(--shadow, 0 4px 6px -1px rgba(0,0,0,0.08));
     }
     .cdk-container .filtros-box h3, .cdk-container .lista-box h3 { margin: 0 0 20px; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: var(--ac-primary, #0d2137); }
+    .cdk-container details summary { cursor: pointer; font-weight: 600; margin: 0 0 12px; color: var(--ac-primary, #0d2137); }
+    #cargaEquipe { margin-top: 12px; }
+    #cdkNfModal.wms-modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); z-index: 2000; display: none; align-items: center; justify-content: center; padding: 18px; }
+    #cdkNfModal .wms-modal { width: min(980px, 96vw); max-height: 90vh; overflow: hidden; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; box-shadow: 0 12px 32px rgba(0,0,0,0.28); display: flex; flex-direction: column; color: #1e293b; }
+    #cdkNfModal .wms-modal-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin: 0 0 16px; padding: 14px 0 22px; border-bottom: 1px solid #e2e8f0; flex-wrap: nowrap;
+    }
+    #cdkNfModal .wms-modal-header h3 { margin: 0; flex: 1; min-width: 0; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    #cdkNfModal .rom-modal-close {
+      flex-shrink: 0; width: 44px; height: 44px; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 10px; border: 1px solid #cbd5e1; background: #f1f5f9; color: #0f172a;
+      cursor: pointer; font-size: 26px; line-height: 1;
+    }
+    #cdkNfModal .rom-modal-close:hover { background: #e2e8f0; }
+    html[data-theme='dark'] #cdkNfModal .rom-modal-close,
+    body[data-theme='dark'] #cdkNfModal .rom-modal-close {
+      background: #1e293b; border-color: #475569; color: #f8fafc;
+    }
+    #cdkNfConteudo { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+    #cdkNfModal .nf-head-compact { border: 1px solid #33415555; border-radius: 8px; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr 1fr; }
+    #cdkNfModal .nf-col { border-right: 1px solid #33415555; padding: 8px 10px; background: rgba(15, 23, 42, 0.02); }
+    #cdkNfModal .nf-col:last-child { border-right: none; }
+    #cdkNfModal .nf-col h4 { margin: 0 0 6px; font-size: 16px; font-weight: 700; border-bottom: 1px solid #33415555; padding-bottom: 4px; }
+    #cdkNfModal .nf-line { margin: 2px 0; font-size: 14px; line-height: 1.3; }
+    #cdkNfModal .nf-itens-scroll { min-height: 160px; max-height: calc(90vh - 280px); overflow: auto; border: 1px solid #33415533; border-radius: 10px; }
+    #cdkNfModal .wms-sep-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    #cdkNfModal .wms-sep-table th, #cdkNfModal .wms-sep-table td { border-bottom: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; }
+    #cdkNfModal .wms-sep-table th { background: #f8fafc; position: sticky; top: 0; }
+    #cdkNfModal .wms-sep-table th.td-right,
+    #cdkNfModal .wms-sep-table td.td-right { text-align: right; font-variant-numeric: tabular-nums; }
+    html[data-theme='dark'] #cdkNfModal .wms-modal, body[data-theme='dark'] #cdkNfModal .wms-modal { background: #0f172a !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    html[data-theme='dark'] #cdkNfModal .wms-modal-header, body[data-theme='dark'] #cdkNfModal .wms-modal-header { border-bottom-color: #334155; }
+    html[data-theme='dark'] #cdkNfModal .nf-head-compact, body[data-theme='dark'] #cdkNfModal .nf-head-compact,
+    html[data-theme='dark'] #cdkNfModal .nf-col, body[data-theme='dark'] #cdkNfModal .nf-col { border-color: #334155; background: #1e293b; }
+    html[data-theme='dark'] #cdkNfModal .nf-col h4, body[data-theme='dark'] #cdkNfModal .nf-col h4 { color: #e2e8f0; border-bottom-color: #334155; }
+    html[data-theme='dark'] #cdkNfModal .wms-sep-table th, body[data-theme='dark'] #cdkNfModal .wms-sep-table th { background: #1e293b; color: #e2e8f0; }
+    html[data-theme='dark'] #cdkNfModal .wms-sep-table td, body[data-theme='dark'] #cdkNfModal .wms-sep-table td { color: #e2e8f0; border-bottom-color: #334155; }
+    #cdkDonoModal.wms-modal-backdrop { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); z-index: 2100; display: none; align-items: center; justify-content: center; padding: 18px; }
+    #cdkDonoModal .wms-modal { width: min(560px, 96vw); max-height: 90vh; overflow: auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; box-shadow: 0 12px 32px rgba(0,0,0,0.28); color: #1e293b; }
+    #cdkDonoModal .wms-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; padding: 0 0 14px; border-bottom: 1px solid #e2e8f0; }
+    #cdkDonoModal .wms-modal-header h3 { margin: 0; font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    #cdkDonoModal .rom-modal-close { flex-shrink: 0; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid #cbd5e1; background: #f1f5f9; color: #0f172a; cursor: pointer; font-size: 26px; line-height: 1; }
+    #cdkDonoModal .cdk-dono-opcoes { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 16px; }
+    #cdkDonoModal .cdk-dono-opcoes label { display: flex; gap: 8px; align-items: flex-start; }
+    #cdkDonoModal .cdk-dono-erro { color: #b91c1c; margin: 0 0 12px; }
+    #cdkDonoModal .filtros-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px; flex-wrap: wrap; align-items: center; }
+    #cdkDonoModal .btn-filtro { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; font-size: 15px; font-family: inherit; }
+    #cdkDonoModal .btn-filtro-limpar { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    #cdkDonoModal .btn-filtro-novo { background: #059669; color: #fff; }
+    #cdkDonoModal .btn-filtro:disabled { opacity: 0.55; cursor: not-allowed; }
+    #cdkDonoModal .form-control { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 16px; font-family: inherit; background: #fff; color: #0f172a; }
+    #cdkDonoModal .filtros-grid { display: grid; gap: 12px; margin: 0 0 8px; }
+    #cdkDonoModal label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+    html[data-theme='dark'] #cdkDonoModal .wms-modal, body[data-theme='dark'] #cdkDonoModal .wms-modal { background: #0f172a !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    html[data-theme='dark'] #cdkDonoModal .wms-modal-header, body[data-theme='dark'] #cdkDonoModal .wms-modal-header { border-bottom-color: #334155; }
+    html[data-theme='dark'] #cdkDonoModal .rom-modal-close, body[data-theme='dark'] #cdkDonoModal .rom-modal-close { background: #1e293b; border-color: #475569; color: #f8fafc; }
+    html[data-theme='dark'] #cdkDonoModal .hint, body[data-theme='dark'] #cdkDonoModal .hint { color: #94a3b8 !important; }
+    html[data-theme='dark'] #cdkDonoModal .form-control, body[data-theme='dark'] #cdkDonoModal .form-control { background: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    html[data-theme='dark'] #cdkDonoModal .btn-filtro-limpar,
+    body[data-theme='dark'] #cdkDonoModal .btn-filtro-limpar { background: #334155 !important; color: #e2e8f0 !important; border-color: #475569 !important; }
+    html[data-theme='dark'] #cdkDonoModal .btn-filtro-novo,
+    body[data-theme='dark'] #cdkDonoModal .btn-filtro-novo { background: #059669 !important; color: #fff !important; }
     .cdk-container .filtros-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 15px; margin-bottom: 15px; }
-    .cdk-container .filtros-grid > div { display: flex; flex-direction: column; }
+    .cdk-container .filtros-grid.cdk-vincular { grid-template-columns: minmax(240px, 360px) minmax(0, 1fr); }
+    .cdk-container .filtros-grid.cdk-vincular .cdk-chave { grid-column: 1 / -1; }
+    .cdk-container #nfesInput {
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      font-size: 15px;
+    }
+    .cdk-container .cdk-grupo { margin: 4px 0 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: #64748b; }
+    .cdk-container .cdk-linha-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; margin-bottom: 16px; }
+    .cdk-container .cdk-linha-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; margin-bottom: 8px; }
+    .cdk-container .cdk-equipe-linha { display: grid; grid-template-columns: minmax(0, 360px) auto; gap: 12px; align-items: end; margin-bottom: 8px; }
+    .cdk-container .cdk-equipe-linha .filtros-actions { margin-top: 0; }
+    @media (max-width: 980px) {
+      .cdk-container .cdk-linha-4, .cdk-container .cdk-linha-3 { grid-template-columns: 1fr 1fr; }
+      .cdk-container .cdk-equipe-linha { grid-template-columns: 1fr; }
+    }
+    .cdk-container .filtros-grid > div { display: flex; flex-direction: column; min-width: 0; }
+    .cdk-container .cdk-importa { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 8px; }
+    .cdk-container .cdk-importa > div { min-width: 0; display: flex; flex-direction: column; }
+    .cdk-container .wms-file-linha { max-width: 100%; min-width: 0; }
+    .cdk-container .wms-file-nome {
+      flex: 1 1 100%; min-width: 0; max-width: 100%;
+      white-space: normal; overflow-wrap: anywhere;
+    }
+    .cdk-container .cdk-contadores {
+      display: grid; gap: 10px; margin: 12px 0 4px; width: 100%;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .cdk-container [hidden] { display: none !important; }
+    .cdk-container .cdk-contadores-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .cdk-container .cdk-contadores-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .cdk-container .cdk-contadores-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cdk-container .cdk-contador {
+      display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+      min-width: 0; min-height: 64px; margin: 0; padding: 10px 12px;
+      border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc;
+      text-align: left; font-family: inherit;
+    }
+    .cdk-container .cdk-contador strong {
+      font-size: 22px; font-weight: 700; line-height: 1.1; color: #0f172a;
+      font-variant-numeric: tabular-nums;
+    }
+    .cdk-container .cdk-contador span {
+      font-size: 12px; font-weight: 600; line-height: 1.25; color: #64748b;
+    }
+    .cdk-container button.cdk-contador { cursor: pointer; width: 100%; }
+    .cdk-container button.cdk-contador:hover { border-color: #94a3b8; background: #f1f5f9; }
+    .cdk-container button.cdk-contador.ativo {
+      border-color: #059669; background: #ecfdf5;
+    }
+    .cdk-container button.cdk-contador.ativo strong { color: #047857; }
+    html[data-theme='dark'] .cdk-container .cdk-contador,
+    body[data-theme='dark'] .cdk-container .cdk-contador {
+      background: #1e293b; border-color: #334155; color: #e2e8f0;
+    }
+    html[data-theme='dark'] .cdk-container .cdk-contador strong,
+    body[data-theme='dark'] .cdk-container .cdk-contador strong { color: #e2e8f0; }
+    html[data-theme='dark'] .cdk-container .cdk-contador span,
+    body[data-theme='dark'] .cdk-container .cdk-contador span { color: #94a3b8; }
+    html[data-theme='dark'] .cdk-container button.cdk-contador:hover,
+    body[data-theme='dark'] .cdk-container button.cdk-contador:hover {
+      background: #0f172a; border-color: #475569;
+    }
+    html[data-theme='dark'] .cdk-container button.cdk-contador.ativo,
+    body[data-theme='dark'] .cdk-container button.cdk-contador.ativo {
+      background: #064e3b; border-color: #059669;
+    }
+    html[data-theme='dark'] .cdk-container button.cdk-contador.ativo strong,
+    body[data-theme='dark'] .cdk-container button.cdk-contador.ativo strong { color: #6ee7b7; }
+    @media (max-width: 1100px) {
+      .cdk-container .cdk-contadores,
+      .cdk-container .cdk-contadores-6,
+      .cdk-container .cdk-contadores-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .cdk-container .cdk-contadores-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .cdk-container .cdk-contadores,
+      .cdk-container .cdk-contadores-6,
+      .cdk-container .cdk-contadores-4,
+      .cdk-container .cdk-contadores-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    .cdk-container .cdk-obs { display: flex; flex-direction: column; margin-bottom: 8px; }
+    .cdk-lote {
+      margin: 0 0 22px; padding: 18px 18px 14px; border: 1px solid #e2e8f0; border-radius: 14px;
+      background: linear-gradient(180deg, #f8fafc 0%, #ffffff 42%);
+    }
+    .cdk-lote-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .cdk-lote-codigo { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.03em; color: #0d2137; line-height: 1.15; }
+    .cdk-lote-nome { margin: 4px 0 0; font-size: 14px; color: #64748b; }
+    .cdk-lote-chip {
+      flex-shrink: 0; margin-top: 2px; padding: 6px 12px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+      background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;
+    }
+    .cdk-lote-chip.saida { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .cdk-lote-grade {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 20px;
+      margin-top: 14px; padding-top: 14px; border-top: 1px solid #e2e8f0;
+    }
+    .cdk-lote-grade span {
+      display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.07em; text-transform: uppercase; color: #94a3b8;
+    }
+    .cdk-lote-grade strong { display: block; font-size: 15px; font-weight: 600; color: #0f172a; }
+    .cdk-lote-grade strong.vazio { color: #94a3b8; font-weight: 500; }
+    .cdk-lote-obs { margin: 14px 0 0; padding-top: 12px; border-top: 1px dashed #e2e8f0; }
+    .cdk-lote-obs span {
+      display: block; margin-bottom: 4px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.07em; text-transform: uppercase; color: #94a3b8;
+    }
+    .cdk-lote-obs p { margin: 0; font-size: 14px; line-height: 1.5; color: #334155; white-space: pre-wrap; }
+    .cdk-lote-obs p.vazio { color: #94a3b8; }
+    html[data-theme='dark'] .cdk-lote, body[data-theme='dark'] .cdk-lote {
+      background: #1e293b; border-color: #334155;
+    }
+    html[data-theme='dark'] .cdk-lote-codigo, body[data-theme='dark'] .cdk-lote-codigo,
+    html[data-theme='dark'] .cdk-lote-grade strong, body[data-theme='dark'] .cdk-lote-grade strong { color: #e2e8f0; }
+    html[data-theme='dark'] .cdk-lote-grade, body[data-theme='dark'] .cdk-lote-grade,
+    html[data-theme='dark'] .cdk-lote-obs, body[data-theme='dark'] .cdk-lote-obs { border-color: #334155; }
+    html[data-theme='dark'] .cdk-lote-obs p, body[data-theme='dark'] .cdk-lote-obs p { color: #cbd5e1; }
+    @media (max-width: 980px) {
+      .cdk-lote-grade { grid-template-columns: 1fr; }
+    }
+    .cdk-container .cdk-obs textarea.form-control { min-height: 120px; resize: vertical; line-height: 1.45; }
     .cdk-container label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--dark, #1e293b); font-size: 14px; }
     .cdk-container .wms-file-linha label.btn-filtro {
       display: inline-flex !important; align-items: center; gap: 8px; margin: 0 !important; width: auto !important;
@@ -64,6 +251,29 @@
     }
     .wms-grid-padrao .grid-cell[data-field="qtdConferida"] .cell-value,
     .wms-grid-padrao .grid-cell[data-field="PICK"] .cell-value { overflow: visible; white-space: normal; }
+    #cargaNotas .grid-table { width: 100% !important; table-layout: fixed !important; }
+    #cargaNotas .grid-table thead th,
+    #cargaNotas .grid-cell { max-width: none !important; padding: 8px 8px !important; }
+    #cargaNotas .grid-cell .cell-value,
+    #cargaNotas .grid-cell .cell-value > span {
+      display: block; width: 100%; max-width: 100%;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    #cargaNotas .grid-cell[data-field="FG_FISICA"] .cell-value,
+    #cargaNotas .grid-cell[data-field="VER"] .cell-value,
+    #cargaNotas .grid-cell[data-field="SITUACAO"] .cell-value,
+    #cargaNotas .btn-ver-nota { overflow: visible; white-space: nowrap; width: auto; max-width: none; }
+    #cargaNotas th[data-field="FG_FISICA"],
+    #cargaNotas td[data-field="FG_FISICA"] { text-align: center; }
+    #cargaNotas .grid-cell[data-field="XNOME_DEST"] .cell-value,
+    #cargaNotas .grid-cell[data-field="XNOME_DEST"] .cell-value > span.dest-celula {
+      white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35;
+    }
+    #cargaNotas .dest-cidade { color: #64748b; }
+    html[data-theme='dark'] #cargaNotas .grid-cell[data-field="XNOME_DEST"] .dest-cidade,
+    body[data-theme='dark'] #cargaNotas .grid-cell[data-field="XNOME_DEST"] .dest-cidade {
+      color: #94a3b8 !important;
+    }
     #lotesGrid.grid-container {
       min-height: 80px;
       overflow-x: auto;
@@ -165,13 +375,17 @@
     body[data-theme='dark'] .cdk-container .cdk-header p { color: #94a3b8; }
     html[data-theme='dark'] .cdk-container .cdk-header h2,
     html[data-theme='dark'] .cdk-container .tab-btn.active,
+    html[data-theme='dark'] .cdk-container .cdk-grupo,
+    body[data-theme='dark'] .cdk-container .cdk-grupo { color: #94a3b8 !important; }
     html[data-theme='dark'] .cdk-container .filtros-box h3,
     html[data-theme='dark'] .cdk-container .lista-box h3,
+    html[data-theme='dark'] .cdk-container details summary,
     html[data-theme='dark'] .cdk-memorial h3,
     body[data-theme='dark'] .cdk-container .cdk-header h2,
     body[data-theme='dark'] .cdk-container .tab-btn.active,
     body[data-theme='dark'] .cdk-container .filtros-box h3,
     body[data-theme='dark'] .cdk-container .lista-box h3,
+    body[data-theme='dark'] .cdk-container details summary,
     body[data-theme='dark'] .cdk-memorial h3 { color: #e2e8f0 !important; }
     html[data-theme='dark'] .cdk-container .tabs.tabs-com-icones { border-bottom-color: #334155; }
     html[data-theme='dark'] .cdk-container .tab-btn,
@@ -205,7 +419,9 @@
     body[data-theme='dark'] .cdk-memorial p,
     body[data-theme='dark'] .cdk-memorial li { color: #94a3b8 !important; }
     html[data-theme='dark'] .cdk-container .form-control,
-    body[data-theme='dark'] .cdk-container .form-control {
+    body[data-theme='dark'] .cdk-container .form-control,
+    html[data-theme='dark'] .cdk-container .form-control[readonly],
+    body[data-theme='dark'] .cdk-container .form-control[readonly] {
       background: #1e293b !important; color: #e2e8f0 !important; border-color: #334155 !important;
     }
     html[data-theme='dark'] .cdk-container th,
@@ -259,7 +475,8 @@
       <button type="button" class="tab-btn" data-tab="grid"><i class="bx bx-grid-alt"></i> Grid</button>
       <button type="button" class="tab-btn" data-tab="dados"><i class="bx bx-edit"></i> Dados</button>
       <button type="button" class="tab-btn" data-tab="carga"><i class="bx bx-truck"></i> Carga</button>
-      <button type="button" class="tab-btn" data-tab="memorial"><i class="bx bx-book-open"></i> Memorial</button>
+      <button type="button" class="tab-btn" data-tab="equipe"><i class="bx bx-group"></i> Equipe</button>
+      <button type="button" class="tab-btn" data-tab="comousar"><i class="bx bx-book-open"></i> Como usar</button>
     </div>
 
     <div class="tab-content active" id="tab-filtros">
@@ -268,19 +485,71 @@
         <form id="filtroForm" onsubmit="return false;">
           <div class="filtros-grid">
             <div>
-              <label for="filtroCodigo">Código do lote</label>
+              <label for="filtroCodigo">Código</label>
               <input type="text" id="filtroCodigo" class="form-control" maxlength="40" placeholder="Contém…" />
             </div>
             <div>
-              <label for="filtroFase">Fase</label>
+              <label for="filtroNome">Nome</label>
+              <input type="text" id="filtroNome" class="form-control" maxlength="120" placeholder="Contém…" />
+            </div>
+            <div>
+              <label for="filtroNf">Nota</label>
+              <input type="text" id="filtroNf" class="form-control" maxlength="44" placeholder="Número ou chave" />
+            </div>
+            <div>
+              <label for="filtroPlaca">Placa</label>
+              <input type="text" id="filtroPlaca" class="form-control" maxlength="10" placeholder="Contém…" />
+            </div>
+            <div>
+              <label for="filtroFluxo">Movimento</label>
+              <select id="filtroFluxo" class="form-control">
+                <option value="">Todos</option>
+                <option value="ENTRADA">Entrada</option>
+                <option value="SAIDA">Saída</option>
+              </select>
+            </div>
+            <div>
+              <label for="filtroStatus">Status da carga</label>
+              <select id="filtroStatus" class="form-control">
+                <option value="">Todos</option>
+                <option value="RECEBIDA">Recebida</option>
+                <option value="EM_CONFERENCIA">Em conferência</option>
+                <option value="CONFERIDA">Conferida</option>
+                <option value="EM_SEPARACAO">Em separação</option>
+                <option value="PARCIAL">Parcial</option>
+                <option value="EXPEDIDA">Expedida</option>
+              </select>
+            </div>
+            <div>
+              <label for="filtroFase">Pasta</label>
               <select id="filtroFase" class="form-control">
                 <option value="">Todas</option>
-                <option value="RECEBIMENTO">Recebimento</option>
-                <option value="SEPARACAO">Separação</option>
-                <option value="PRE_EMBARQUE">Pré-embarque</option>
-                <option value="EMBARCADO">Embarcado</option>
-                <option value="ENCERRADO">Encerrado</option>
+                <option value="A">Aberta</option>
+                <option value="F">Fechada</option>
+                <option value="E">Encerrada</option>
               </select>
+            </div>
+            <div>
+              <label for="filtroModo">Modo</label>
+              <select id="filtroModo" class="form-control">
+                <option value="">Todos</option>
+                <option value="POR_NF">Separada por NF</option>
+                <option value="BLOCADO_SKU">Blocada por SKU</option>
+              </select>
+            </div>
+            <div>
+              <label for="filtroEmbarcador">Embarcador</label>
+              <select id="filtroEmbarcador" class="form-control">
+                <option value="">Todos</option>
+              </select>
+            </div>
+            <div>
+              <label for="filtroChegadaDe">Chegada de</label>
+              <input type="date" id="filtroChegadaDe" class="form-control" />
+            </div>
+            <div>
+              <label for="filtroChegadaAte">Chegada até</label>
+              <input type="date" id="filtroChegadaAte" class="form-control" />
             </div>
           </div>
           <div class="filtros-actions">
@@ -288,7 +557,7 @@
             <button type="submit" id="btnFiltrar" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Filtrar</button>
             <button type="button" id="btnNovo" class="btn-filtro btn-filtro-novo"><i class="bx bx-plus"></i> Novo</button>
           </div>
-          <p class="hint">O lote organiza NF de entrada. Vincular, desvincular ou trocar a fase não altera saldo, conferência nem status da nota.</p>
+          <p class="hint">O lote é a pasta da carreta. Vincular ou desvincular não altera saldo, conferência nem status da nota.</p>
         </form>
       </div>
     </div>
@@ -302,12 +571,19 @@
     </div>
 
     <div class="tab-content" id="tab-dados">
-      <div class="filtros-box">
+      <div class="filtros-box" id="boxNovoLote">
         <h3><i class="bx bx-plus"></i> Novo lote</h3>
         <div class="filtros-grid">
           <div>
-            <label for="novoCodigo">Código *</label>
-            <input type="text" id="novoCodigo" class="form-control" maxlength="40" placeholder="Ex.: CDK-2026-12-03-A" />
+            <label for="novoCodigo">Código</label>
+            <input type="text" id="novoCodigo" class="form-control" maxlength="40" readonly tabindex="-1" placeholder="CDK-AAAA-MM-DD-0001" title="Gerado automaticamente" />
+          </div>
+          <div>
+            <label for="novoFluxo">Movimento *</label>
+            <select id="novoFluxo" class="form-control">
+              <option value="ENTRADA">Entrada</option>
+              <option value="SAIDA">Saída</option>
+            </select>
           </div>
           <div>
             <label for="novoNome">Nome</label>
@@ -318,113 +594,127 @@
             <input type="datetime-local" id="novoJanela" class="form-control" />
           </div>
           <div>
-            <label for="novoObs">Observação</label>
-            <input type="text" id="novoObs" class="form-control" maxlength="255" />
+            <label for="novoModo">Modo *</label>
+            <select id="novoModo" class="form-control">
+              <option value="POR_NF">Separada por NF</option>
+              <option value="BLOCADO_SKU">Blocada por SKU</option>
+            </select>
+          </div>
+          <div>
+            <label for="novoTipo" id="lblNovoTipo">Como veio a carga</label>
+            <select id="novoTipo" class="form-control">
+              <option value="">Selecione...</option>
+              <option value="BATIDA">Batida / estivada</option>
+              <option value="PALETIZADA">Paletizada</option>
+            </select>
           </div>
         </div>
-        <label class="cdk-check" for="novoSeq">
-          <input type="checkbox" id="novoSeq" />
-          <span>Exigir sequência neste lote. Desmarcado, a troca de fase continua livre.</span>
-        </label>
+        <div class="cdk-obs">
+          <label for="novoObs">Observação</label>
+          <textarea id="novoObs" class="form-control" maxlength="255" rows="4"></textarea>
+        </div>
         <div class="filtros-actions" style="margin-top: 10px;">
           <button type="button" id="btnCriar" class="btn-filtro btn-filtro-novo"><i class="bx bx-plus"></i> Criar lote</button>
         </div>
       </div>
 
-      <div class="filtros-box">
-        <h3><i class="bx bx-edit"></i> Lote em operação</h3>
-        <div class="filtros-grid">
+      <div class="filtros-box" id="boxNotasLote">
+        <h3 id="notasTitulo"><i class="bx bx-list-ul"></i> Notas desta carreta</h3>
+        <p class="hint">A lista é só deste lote. Ver nota abre o espelho aqui mesmo: emitente, destinatário e os itens. A nota que o encerramento da carreta não fechar continua no 5.2.Recebimento.</p>
+        <div class="filtros-grid cdk-vincular">
           <div>
             <label for="loteSelect">Lote</label>
             <select id="loteSelect" class="form-control"><option value="">Selecione...</option></select>
           </div>
-          <div>
-            <label for="faseSelect">Fase</label>
-            <select id="faseSelect" class="form-control">
-              <option value="RECEBIMENTO">Recebimento</option>
-              <option value="SEPARACAO">Separação</option>
-              <option value="PRE_EMBARQUE">Pré-embarque</option>
-              <option value="EMBARCADO">Embarcado</option>
-              <option value="ENCERRADO">Encerrado</option>
-            </select>
-          </div>
-        </div>
-        <label class="cdk-check" for="exigirSeq">
-          <input type="checkbox" id="exigirSeq" />
-          <span>Exigir a sequência Recebimento → Separação → Pré-embarque → Embarcado → Encerrado.</span>
-        </label>
-        <p class="hint" id="cargaInfo">Lote sem carga programada.</p>
-        <div class="filtros-grid">
-          <div>
-            <label for="nfesInput">NF-e (CD_NFE ou chave de 44 dígitos, separadas por vírgula)</label>
-            <input type="text" id="nfesInput" class="form-control" placeholder="1201 ou NFe seguido da chave" />
-          </div>
-          <div>
-            <label for="cargaInput">Carga programada já existente (opcional)</label>
-            <input type="number" id="cargaInput" class="form-control" min="1" step="1" placeholder="Código da carga deste tenant" />
+          <div class="cdk-chave">
+            <label for="nfesInput">NF já importada (código interno ou chave de 44 dígitos)</label>
+            <input type="text" id="nfesInput" class="form-control" placeholder="1201 ou a chave de 44 dígitos, separadas por vírgula" spellcheck="false" autocomplete="off" />
           </div>
         </div>
         <div class="filtros-actions">
           <button type="button" id="btnVincular" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-link"></i> Vincular NF</button>
-          <button type="button" id="btnFase" class="btn-filtro btn-filtro-novo"><i class="bx bx-transfer"></i> Atualizar fase</button>
-          <button type="button" id="btnCarga" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-link"></i> Associar carga</button>
-          <button type="button" id="btnLimparCarga" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Remover carga</button>
+        </div>
+        <div id="notasResumo"></div>
+        <div class="filtros-actions">
+          <button type="button" id="btnPasta" class="btn-filtro btn-filtro-limpar"><i class="bx bx-lock-alt"></i> Fechar pasta</button>
         </div>
         <div id="nfesLista" class="wms-grid-padrao" style="margin-top: 14px;"></div>
       </div>
     </div>
 
-    <div class="tab-content" id="tab-memorial">
+    <div class="tab-content" id="tab-comousar">
       <article class="cdk-memorial">
         <h3>Para que serve</h3>
         <p>Uma carga é um caminhão: várias notas que entram juntas e saem juntas, sem endereçar no estoque normal. O lote antigo continua sendo a pasta dessa carreta. A operação da carreta fica na aba Carga.</p>
         <h3>O que o operador faz</h3>
         <ol>
-          <li>Cria o lote na aba Dados, com um código único. Placa, motorista, embarcador, chegada e modo se gravam na aba Carga.</li>
-          <li>O embarcador é um cadastro geral com a marca Embarcador. A mesma pessoa pode ser cliente e embarcador.</li>
-          <li>O modo é um só por carreta. Blocada por SKU soma todos os produtos antes de separar. Separada por NF identifica nota a nota e não abre a listagem geral.</li>
-          <li>Importa os XML na aba Carga, já ligados a esta carreta, ou importa no Recebimento e vincula depois. O campo de carga no Recebimento é opcional: vazio, a nota entra como sempre.</li>
-          <li>Confere na doca o que chegou de verdade. O painel conta importadas, conferidas, quem entrou, quem saiu e quem falta sair.</li>
-          <li>Na carga blocada, digita a quantidade conferida de cada produto. Liberar separação só segue quando toda diferença for zero. Aí a quantidade sai do total da carga e entra no romaneio.</li>
-          <li>Gera um romaneio por destinatário, ou cria um manual e liga as notas pelo código interno. Imprimir usa o mesmo papel na entrada e na saída: itens somados, notas e o campo de conferência.</li>
-          <li>Marca os romaneios e informa a carga programada de saída (5.4). Clientes e embarcadores diferentes podem ir no mesmo caminhão. Cargas programadas e Expedição só listam esses romaneios. A nota só fica SAIU quando a Expedição confirmar. Reabrir a expedição devolve a nota para a carga.</li>
-          <li>Etiquetas da carga: uma por nota e uma da carreta. Não é a etiqueta por volume do estoque normal.</li>
-          <li>A fase antiga do lote (recebimento, separação, pré-embarque, embarcado, encerrado) continua na aba Dados e não substitui o status da carga.</li>
+          <li>O botão Novo, na aba Filtros, abre só o formulário de criar. Ali se informa Entrada ou Saída, o modo e como a carga veio. Entrada recebe do embarcador para entregar. Saída programa a entrega. Blocada por SKU soma todos os produtos antes de separar. Separada por NF identifica nota a nota. Depois de criar, a aba Dados mostra as notas dessa carreta. O lápis do grid abre a mesma tela, sem o formulário. Na entrada a nota fica Sem conferir até a doca, Conferida depois da marcação e Encerrada quando o saldo entra. Na saída fica Na carga até baixar.</li>
+          <li>Na aba Carga, a ficha é a mesma para entrada e para saída: placa, motorista, chegada, início, fim, saída e embarcador. Código, movimento, nome, modo, como a carga veio, previsão e observação ficam em Dados do lote, só para leitura. Numa entrada, início e fim são a descarga. Numa saída, início e fim são o carregamento. A equipe fica na aba Equipe, da carga selecionada no grid. Quando o fim está apontado, cada pessoa mostra o tempo naquela carreta: do início do trabalho até o fim, ou de quando entrou na equipe, se foi depois. Embarcador e operador são cadastros. Na entrada, informe o embarcador nesta ficha antes de importar. A importação do XML marca o emitente como embarcador no cadastro e não troca o embarcador já informado na carga. O dono do estoque é a combo dos donos. Sem cadastro, a lista mostra Sem dados - Cadastre um cliente.</li>
+          <li>Na aba Carga, a entrada escolhe vários XMLs de uma vez (até 500 por envio, sem pasta) e importa todos já ligados a esta carreta. Um arquivo com erro não interrompe os outros. A importação só começa com o embarcador e o dono do estoque informados. O dono vale para todas as notas deste envio. Sem esses dois, a tela avisa e não envia os XML. Na saída não se informa embarcador nem dono: as notas entram por Vincular NF. Ver nota abre o espelho nesta tela.</li>
+          <li>Confere na doca o que chegou de verdade. Na entrada, Marcar todas na doca vale para a carreta. Na saída, o botão é Conferir carregamento. O painel é o mesmo cartão nas duas: Notas, Conferidas e o fechamento. Na entrada o fechamento é Encerradas. Na saída é Baixadas. Baixar saída só aparece na saída.</li>
+          <li>Na carga blocada, digita a quantidade conferida de cada produto. A diferença de todos os produtos precisa ser zero antes de encerrar as notas. Liberar separação só segue quando toda diferença for zero.</li>
+          <li>Encerrar notas grava o saldo de uma vez, na entrada. O conferente é um só para a carga. A data é a chegada, que precisa estar gravada. Marque as notas na doca antes. Se nenhuma estiver marcada, o encerramento para e avisa. A quantidade é a do XML. Se a nota já tem conferência salva, vale essa. Nota sem dono, sem produto no cadastro do dono, com lote ou validade obrigatórios, ou que não foi marcada na doca, fica aberta e segue no 5.2.Recebimento. Quando todas as notas da entrada fecham, a entrada encerra, o status vai para Conferida e as notas ficam livres para uma carga de saída. Na saída este botão não aparece: a nota já entrou no saldo na entrada.</li>
+          <li>Etiquetas da carga: uma ou mais vias de cada nota, e uma da carreta. O campo Etiquetas por nota define a quantidade. Não é a etiqueta por volume do estoque normal.</li>
+          <li>Fechar a pasta impede nota nova e não embarca o que ficou no galpão. A pasta encerra quando a última nota sai. Reabrir só vale se alguém fechou na mão e ainda há nota no galpão.</li>
         </ol>
-        <h3>Fases</h3>
-        <p>Sem a opção de sequência, a fase pode pular ou voltar. Isso preserva lotes que já foram gravados fora de ordem. Com a opção marcada, só vale o próximo passo, ou repetir a fase atual:</p>
-        <p><code>RECEBIMENTO → SEPARACAO → PRE_EMBARQUE → EMBARCADO → ENCERRADO</code></p>
+        <h3>Lista de notas</h3>
+        <p>A lista da aba Carga é da carreta aberta: notas daquele veículo, com o embarcador gravado nela. Não há uma folha que junte notas de várias carretas por embarcador ou por dono de estoque.</p>
+        <h3>Programas</h3>
+        <ul>
+          <li>A importação do XML marca o emitente como embarcador no Cadastro Geral. Na entrada, isso não dispensa informar o embarcador e o dono do estoque antes de importar.</li>
+          <li>6.3.Crossdocking opera a carreta: notas, doca, encerramento da entrada e etiquetas.</li>
+          <li>5.2.Recebimento importa um XML por vez, confere e encerra a NF que não veio pela carreta, e a nota que a carreta não conseguiu encerrar. Também reabre e imprime as vias da nota que já está no crossdock.</li>
+          <li>5.4.Cargas é o veículo de saída. Não monta o crossdock.</li>
+          <li>5.5.Expedição confirma a saída e marca SAIU. Reabrir a expedição desfaz essa marca.</li>
+          <li>5.9.Relatórios só mostra, na posição, a quantidade encerrada ainda classificada no lote.</li>
+        </ul>
+        <h3>Onde a nota está</h3>
+        <p>Entrada: a nota fica Sem conferir até a doca, Conferida depois da marcação e Encerrada quando o saldo entra. Saída: a nota fica Na carga até a baixa e depois Baixada. O painel das duas é o mesmo cartão: Notas, Conferidas e Encerradas ou Baixadas.</p>
+        <p>No grid: Código, Movimento, Status, Chegada, Início, Fim e Saída. Status é o da carga: recebida, em conferência, conferida, em separação, parcial ou expedida. O filtro tem código, nome, nota, placa, movimento, status da carga, pasta, modo, embarcador e o período da chegada. Chegada, início, fim e saída são data e hora. Numa carga de entrada, início e fim são a descarga. Numa carga de saída, início e fim são o carregamento. Chegada é quando o veículo chegou. Saída é quando ele saiu.</p>
         <h3>O que não muda</h3>
         <ul>
-          <li>Importar, conferir, encerrar ou reabrir a NF continua no Recebimento, do mesmo jeito.</li>
+          <li>Reabrir a NF continua no Recebimento. A nota encerrada pela carreta entra no saldo do mesmo jeito que o Encerrar NF.</li>
           <li>NF encerrada entra no saldo, esteja ou não num lote.</li>
-          <li>Vincular, desvincular e trocar fase não geram movimento e não alteram conferência nem status.</li>
-          <li>Desvincular não apaga a nota. Em lote embarcado ou encerrado, o desvínculo é recusado.</li>
+          <li>Vincular e desvincular não geram movimento e não alteram conferência nem status.</li>
+          <li>Desvincular não apaga a nota. Nota que já está na van ou que já saiu permanece na carreta.</li>
           <li>A mesma NF não fica em dois lotes ativos que ainda não encerraram. Depois do encerramento, ela pode entrar em outro lote e continua listada no lote encerrado.</li>
           <li>Carga de outra empresa não associa. Carga sem lote segue a expedição normal.</li>
         </ul>
         <h3>O que esta tela não faz</h3>
-        <p>Não cria a carga de saída e não confirma a expedição. A saída continua em Cargas programadas e Expedição. Marcar SAIU não baixa o saldo de novo: se a NF já foi encerrada no Recebimento, o saldo daquele encerramento permanece. A previsão de saída é só informativa e não trava agenda.</p>
-        <p>Na posição de estoque, a NF encerrada que continua no lote aparece como cross-dock, com o código do lote. Essa quantidade já está no saldo e não é somada de novo. Trocar a fase não muda o disponível para separação.</p>
+        <p>Não cria a carga de saída, não monta romaneio e não confirma a expedição. A saída continua em Cargas programadas e Expedição. Marcar SAIU não baixa o saldo de novo: se a NF já foi encerrada no Recebimento, o saldo daquele encerramento permanece. A previsão de saída é só informativa e não trava agenda, portaria nem doca.</p>
+        <p>A nota encerrada entra no saldo do dono mesmo dentro do lote. A carreta não divide a quantidade da mesma NF, não tem um segundo modo ao mesmo tempo e não faz inventário. Palete, endereço e sobra ficam no Acondicionamento. A conferência da doca e o encerramento das notas da entrada são nesta tela. A importação escolhe os arquivos, até 500 por envio, sem pasta e sem ZIP.</p>
+        <p>Na posição de estoque, a NF encerrada que continua no lote aparece como cross-dock, com o código do lote. Essa quantidade já está no saldo e não é somada de novo. Fechar a pasta não muda o disponível para separação.</p>
       </article>
     </div>
 
     <div class="tab-content" id="tab-carga">
       <div class="filtros-box">
-        <h3><i class="bx bx-truck"></i> Carga da carreta</h3>
-        <p class="hint">Uma carga é o caminhão. As notas continuam com a conferência e o Encerrar NF de sempre. A saída é confirmada na Expedição.</p>
-        <div class="filtros-grid">
+        <h3><i class="bx bx-truck"></i> <span id="cargaTitulo">Entrada</span></h3>
+        <p class="hint" id="cargaFichaHint">O veículo chega, descarrega e sai. Início e fim são a descarga. O produto de cada nota abre no 5.2.Recebimento.</p>
+        <p class="cdk-grupo">Dados do lote</p>
+        <div class="cdk-lote" id="cargaLoteFicha">
+          <div class="cdk-lote-topo">
+            <div>
+              <p class="cdk-lote-codigo" id="loteFichaCodigo">—</p>
+              <p class="cdk-lote-nome" id="loteFichaNome"></p>
+            </div>
+            <span class="cdk-lote-chip" id="loteFichaMov">Entrada</span>
+          </div>
+          <div class="cdk-lote-grade">
+            <div><span>Modo</span><strong id="loteFichaModo">—</strong></div>
+            <div><span id="loteFichaTipoRotulo">Como veio a carga</span><strong id="loteFichaTipo">—</strong></div>
+            <div><span>Previsão</span><strong id="loteFichaPrev">—</strong></div>
+          </div>
+          <div class="cdk-lote-obs">
+            <span>Observação</span>
+            <p id="loteFichaObs" class="vazio">—</p>
+          </div>
+        </div>
+        <p class="cdk-grupo">Caminhão</p>
+        <div class="cdk-linha-4">
           <div>
             <label for="cargaLote">Carga</label>
             <select id="cargaLote" class="form-control"></select>
-          </div>
-          <div>
-            <label for="cargaModo">Modo</label>
-            <select id="cargaModo" class="form-control">
-              <option value="POR_NF">Separada por NF</option>
-              <option value="BLOCADO_SKU">Blocada por SKU</option>
-            </select>
-            <p id="cargaModoAviso" class="hint">Uma carreta é um modo só. Com notas vinculadas, o modo não muda.</p>
           </div>
           <div>
             <label for="cargaPlaca">Placa</label>
@@ -435,58 +725,82 @@
             <input type="text" id="cargaMotorista" class="form-control" maxlength="120" />
           </div>
           <div>
+            <label for="cargaNotaTransporte">Nota de transporte</label>
+            <input type="text" id="cargaNotaTransporte" class="form-control" maxlength="44" />
+          </div>
+        </div>
+        <p class="cdk-grupo" id="cargaGrupoOperacao">Descarga</p>
+        <div class="cdk-linha-4">
+          <div>
             <label for="cargaChegada">Chegada</label>
             <input type="datetime-local" id="cargaChegada" class="form-control" />
           </div>
           <div>
-            <label for="cargaPrevisao">Previsão de saída (informativa)</label>
-            <input type="datetime-local" id="cargaPrevisao" class="form-control" />
+            <label for="cargaInicio" id="lblCargaInicio">Início da descarga</label>
+            <input type="datetime-local" id="cargaInicio" class="form-control" />
           </div>
           <div>
-            <label for="cargaNotaTransporte">Nota de transporte</label>
-            <input type="text" id="cargaNotaTransporte" class="form-control" maxlength="44" />
+            <label for="cargaFim" id="lblCargaFim">Fim da descarga</label>
+            <input type="datetime-local" id="cargaFim" class="form-control" />
           </div>
           <div>
-            <label for="cargaEmbarcador">Embarcador</label>
-            <input type="text" id="cargaEmbarcadorBusca" class="form-control" placeholder="Nome ou documento" />
-            <select id="cargaEmbarcador" class="form-control"></select>
+            <label for="cargaSaida">Saída</label>
+            <input type="datetime-local" id="cargaSaida" class="form-control" />
+          </div>
+        </div>
+        <div id="boxCargaEmbarcador">
+          <p class="cdk-grupo">Embarcador</p>
+          <div class="cdk-linha-3">
+            <div>
+              <label for="cargaEmbarcador">Embarcador</label>
+              <select id="cargaEmbarcador" class="form-control"></select>
+              <small class="hint" style="display:block; margin-top:6px;">Na entrada, informe o embarcador antes de importar. A importação marca o emitente no cadastro e não substitui o embarcador já informado nesta carga.</small>
+            </div>
           </div>
         </div>
         <div class="filtros-actions">
           <button type="button" id="btnSalvarCarga" class="btn-filtro btn-filtro-novo"><i class="bx bx-save"></i> Gravar carga</button>
-          <button type="button" id="btnBuscarEmbarcador" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Buscar embarcador</button>
         </div>
       </div>
 
       <div class="filtros-box">
-        <h3><i class="bx bx-import"></i> Notas da carga</h3>
-        <p class="hint">Pode importar os XML agora, já nesta carga, ou importar no Recebimento e vincular depois pela aba Dados.</p>
-        <div class="filtros-grid">
+        <div id="boxImportarNotas">
+        <h3><i class="bx bx-import"></i> Notas que chegaram</h3>
+        <p class="hint">Escolha os XMLs desta carreta e importe todos de uma vez, já ligados a ela. Ver nota abre o espelho nesta tela. No Recebimento a importação continua de um XML por vez.</p>
+        <div class="cdk-importa">
           <div>
-            <label for="cargaXml">XMLs</label>
+            <label for="cargaXml">Arquivo(s) XML</label>
             <div class="wms-file-linha">
               <input type="file" id="cargaXml" class="wms-file-nativo" accept=".xml,application/xml,text/xml" multiple />
               <label class="btn-filtro btn-filtro-limpar" for="cargaXml"><i class="bx bx-folder-open"></i> Escolher arquivos</label>
               <span class="wms-file-nome" data-wms-file-nome="cargaXml">Nenhum arquivo escolhido</span>
             </div>
+            <small class="hint" style="display:block; margin-top:6px;">Selecione vários XMLs de uma vez (sem upload de pasta). Até 500 arquivos por envio.</small>
           </div>
           <div>
             <label for="cargaDono">Dono do estoque</label>
-            <input type="text" id="cargaDono" class="form-control" placeholder="Código, se a nota não achar sozinha" />
+            <select id="cargaDono" class="form-control"></select>
+            <small class="hint" style="display:block; margin-top:6px;">Obrigatório na entrada. Vale para todas as notas deste envio. Sem embarcador e sem dono, a importação não começa.</small>
           </div>
         </div>
         <div class="filtros-actions">
           <button type="button" id="btnImportarCarga" class="btn-filtro btn-filtro-novo"><i class="bx bx-upload"></i> Importar e vincular</button>
         </div>
-        <p id="cargaPainel" class="hint"></p>
+        </div>
+        <div id="cargaPainel"></div>
         <div id="cargaNotas" class="wms-grid-padrao"></div>
         <div class="filtros-actions">
+          <button type="button" id="btnMarcarTodas" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-check-square"></i> Marcar todas na doca</button>
+          <button type="button" id="btnBaixarSaida" class="btn-filtro btn-filtro-novo" hidden><i class="bx bx-check"></i> Baixar saída</button>
+          <label for="etqVias" class="hint" style="align-self:center;">Etiquetas por nota</label>
+          <input type="number" id="etqVias" class="form-control" min="1" max="50" value="1" style="max-width:88px;" />
+          <button type="button" id="btnEtiquetasCarga" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-purchase-tag"></i> Etiquetas da carga</button>
           <button type="button" id="btnNotasAnterior" class="btn-filtro btn-filtro-limpar">Anterior</button>
           <button type="button" id="btnNotasProxima" class="btn-filtro btn-filtro-aplicar">Próxima</button>
         </div>
       </div>
 
-      <div class="filtros-box">
+      <div class="filtros-box" id="boxListagemSku" hidden>
         <h3><i class="bx bx-list-ul"></i> Listagem geral</h3>
         <p class="hint">Só aparece quando a carreta veio blocada por SKU. A separação libera quando a diferença de todos os produtos for zero.</p>
         <div id="cargaSkus" class="wms-grid-padrao"></div>
@@ -496,55 +810,63 @@
         </div>
       </div>
 
-      <div class="filtros-box">
-        <h3><i class="bx bx-file"></i> Romaneio</h3>
-        <p class="hint">Um destinatário, um romaneio. O mesmo papel serve na entrada e na saída.</p>
+      <div class="filtros-box" id="boxEncerrarCarreta">
+        <h3><i class="bx bx-lock-alt"></i> Encerrar notas</h3>
+        <p class="hint">Marque as notas na doca antes de encerrar. Se nenhuma estiver marcada, o sistema avisa e não encerra. A quantidade é a do XML, ou a conferência já salva na nota. A data é a chegada gravada. Nota sem dono, sem produto, lote ou validade fica aberta no Recebimento.</p>
         <div class="filtros-grid">
           <div>
-            <label for="romNome">Romaneio manual — destinatário</label>
-            <input type="text" id="romNome" class="form-control" maxlength="255" />
-          </div>
-          <div>
-            <label for="romCnpj">Documento</label>
-            <input type="text" id="romCnpj" class="form-control" maxlength="14" />
-          </div>
-          <div>
-            <label for="romLigar">Ligar nota no romaneio</label>
-            <input type="text" id="romLigar" class="form-control" placeholder="Romaneio" />
-          </div>
-          <div>
-            <label for="romLigarNfe">Código interno da nota</label>
-            <input type="text" id="romLigarNfe" class="form-control" placeholder="CD da NF" />
-          </div>
-          <div>
-            <label for="saidaCarga">Carga de saída (5.4)</label>
-            <input type="text" id="saidaCarga" class="form-control" placeholder="Código da carga programada" />
+            <label for="cargaConferente">Conferente</label>
+            <input type="text" id="cargaConferente" class="form-control" maxlength="120" placeholder="Nome de quem conferiu" />
           </div>
         </div>
         <div class="filtros-actions">
-          <button type="button" id="btnGerarRom" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-layer"></i> Gerar por destinatário</button>
-          <button type="button" id="btnRomManual" class="btn-filtro btn-filtro-limpar"><i class="bx bx-plus"></i> Romaneio manual</button>
-          <button type="button" id="btnLigarNota" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-link"></i> Ligar nota</button>
-          <button type="button" id="btnLigarSaida" class="btn-filtro btn-filtro-novo"><i class="bx bx-link"></i> Levar marcados para a saída</button>
-          <button type="button" id="btnEtiquetasCarga" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-purchase-tag"></i> Etiquetas da carga</button>
+          <button type="button" id="btnEncerrarCarreta" class="btn-filtro btn-filtro-novo"><i class="bx bx-lock-alt"></i> Encerrar notas</button>
         </div>
-        <div id="cargaRomaneios" class="wms-grid-padrao"></div>
-        <div id="romSep" hidden>
-          <div class="filtros-grid">
-            <div><label for="sepProd">Produto na separação</label><input id="sepProd" class="form-control"></div>
-            <div><label for="sepQtd">Quantidade</label><input id="sepQtd" class="form-control"></div>
-            <div><label for="sepRom">Romaneio</label><input id="sepRom" class="form-control"></div>
+        <p id="cargaEncerramento" class="hint"></p>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-equipe">
+      <div class="filtros-box">
+        <h3><i class="bx bx-group"></i> <span id="cargaGrupoEquipe">Equipe da descarga</span></h3>
+        <p class="hint" id="equipeLote">Selecione a carga no grid.</p>
+        <p class="hint">O tempo de cada pessoa aparece quando o fim está apontado. Conta do início do trabalho até o fim. Quem entrou depois conta de quando entrou.</p>
+        <div class="cdk-equipe-linha">
+          <div>
+            <label for="cargaOperador">Pessoa</label>
+            <select id="cargaOperador" class="form-control"></select>
           </div>
-          <button type="button" id="btnSeparar" class="btn-filtro btn-filtro-aplicar">Lançar na separação</button>
+          <div class="filtros-actions">
+            <button type="button" id="btnIncluirEquipe" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-user-plus"></i> Incluir na equipe</button>
+          </div>
         </div>
+        <div id="cargaEquipe" class="wms-grid-padrao"></div>
       </div>
     </div>
 
     <div id="message" class="message" role="status"></div>
+    <div id="cdkDonoModal" class="wms-modal-backdrop">
+      <div class="wms-modal" role="dialog" aria-modal="true" aria-labelledby="cdkDonoTitulo">
+        <div class="wms-modal-header">
+          <h3 id="cdkDonoTitulo"><i class="bx bx-buildings"></i> Dono do estoque</h3>
+          <button type="button" class="rom-modal-close" id="btnFecharDonoModal" aria-label="Fechar"><i class="bx bx-x" aria-hidden="true"></i></button>
+        </div>
+        <div id="cdkDonoConteudo"></div>
+      </div>
+    </div>
+    <div id="cdkNfModal" class="wms-modal-backdrop">
+      <div class="wms-modal" role="dialog" aria-labelledby="cdkNfTitulo">
+        <div class="wms-modal-header">
+          <h3 id="cdkNfTitulo"><i class="bx bx-receipt"></i> Espelho da NF-e</h3>
+          <button type="button" class="rom-modal-close" id="btnFecharNfEspelho" aria-label="Fechar"><i class="bx bx-x" aria-hidden="true"></i></button>
+        </div>
+        <div id="cdkNfConteudo"><p class="hint">Carregando…</p></div>
+      </div>
+    </div>
   </div>
 
   <script src="/js/grid-editor.js?v=20261206-padrao"></script>
   <script src="/js/wms-file-escolher.js?v=20261206"></script>
-  <script src="js/script.js?v=20261206-grid4"></script>
+  <script src="js/script.js?v=20261208-saida-saldo"></script>
 </body>
 </html>

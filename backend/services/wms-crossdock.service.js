@@ -6,6 +6,64 @@ const { registrarAcao } = require('../models/usuariologacao.model');
 const FASES = ['RECEBIMENTO', 'SEPARACAO', 'PRE_EMBARQUE', 'EMBARCADO', 'ENCERRADO'];
 const FASES_SEM_DESVINCULO = new Set(['EMBARCADO', 'ENCERRADO']);
 
+/** Situação da nota na carreta. O alias da linha do lote é n. */
+const SQL_SITUACAO_NOTA = `
+CASE
+  WHEN n."ST_CROSS" = 'SAIU' THEN 'SAIU'
+  WHEN EXISTS (
+    SELECT 1
+      FROM "WMS_CROSSDOCK_ROMANEIO_NFE" rn
+      JOIN "WMS_CROSSDOCK_ROMANEIO" rom
+        ON rom."CD_ROMANEIO" = rn."CD_ROMANEIO" AND rom."TENANT_ID" = rn."TENANT_ID"
+      JOIN "WMS_CARGA_PROGRAMADA_ROMANEIO" j
+        ON j."CD_ROMANEIO" = rom."CD_ROMANEIO" AND j."TENANT_ID" = rom."TENANT_ID"
+     WHERE rn."CD_NFE" = n."CD_NFE"
+       AND rn."TENANT_ID" = n."TENANT_ID"
+       AND rom."CD_LOTE" = n."CD_LOTE"
+  ) THEN 'NA_VAN'
+  WHEN EXISTS (
+    SELECT 1
+      FROM "WMS_CROSSDOCK_ROMANEIO_NFE" rn
+      JOIN "WMS_CROSSDOCK_ROMANEIO" rom
+        ON rom."CD_ROMANEIO" = rn."CD_ROMANEIO" AND rom."TENANT_ID" = rn."TENANT_ID"
+     WHERE rn."CD_NFE" = n."CD_NFE"
+       AND rn."TENANT_ID" = n."TENANT_ID"
+       AND rom."CD_LOTE" = n."CD_LOTE"
+  ) THEN 'PRONTA'
+  ELSE 'NA_CARRETA'
+END`;
+
+async function colunaExiste(client, tabela, coluna) {
+  const r = await client.query(
+    `SELECT 1
+       FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2`,
+    [tabela, coluna]
+  );
+  return r.rows.length > 0;
+}
+
+async function lerPasta(client, tenantId, cdLote) {
+  if (!(await colunaExiste(client, 'WMS_CROSSDOCK_LOTE', 'FG_PASTA'))) return 'A';
+  const r = await client.query(
+    `SELECT "FG_PASTA" FROM "WMS_CROSSDOCK_LOTE" WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2`,
+    [cdLote, tenantId]
+  );
+  return String((r.rows[0] && r.rows[0].FG_PASTA) || 'A').trim().toUpperCase();
+}
+
+async function notasAindaNoGalpao(client, tenantId, cdLote) {
+  if (!(await colunaExiste(client, 'WMS_CROSSDOCK_LOTE_NFE', 'ST_CROSS'))) return null;
+  const r = await client.query(
+    `SELECT COUNT(*)::int AS q,
+            COUNT(*) FILTER (WHERE COALESCE("ST_CROSS", '') <> 'SAIU')::int AS no_galpao
+       FROM "WMS_CROSSDOCK_LOTE_NFE"
+      WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2 AND "DH_DESVINCULO" IS NULL`,
+    [cdLote, tenantId]
+  );
+  return { q: Number(r.rows[0].q) || 0, noGalpao: Number(r.rows[0].no_galpao) || 0 };
+}
+
 class ErroCrossdock extends Error {
   constructor(status, message) {
     super(message);
@@ -84,6 +142,7 @@ async function ocupacaoEmOutroLoteAberto(client, tenantId, cdNfe, cdLote) {
         AND l."FGACTIVE" = 'S'
         AND l."FASE" <> 'ENCERRADO'
         AND n."DH_DESVINCULO" IS NULL
+        AND COALESCE(n."FG_OCUPA", 'S') = 'S'
       LIMIT 1`,
     [tenantId, cdNfe, cdLote]
   );
@@ -170,38 +229,148 @@ function validarListaNfes(resolvido, acao) {
   return cdNfes;
 }
 
+function dataCodigoCrossdock(agora) {
+  const quando = agora instanceof Date ? agora : new Date();
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(quando);
+}
+
+function formatarCodigoCrossdock(dia, sequencia) {
+  const n = Number(sequencia);
+  if (!Number.isInteger(n) || n < 1) return null;
+  const codigo = `CDK-${dia}-${String(n).padStart(4, '0')}`;
+  return codigo.length <= 40 ? codigo : null;
+}
+
+function escolherCodigoCrossdock(codigos, agora) {
+  const dia = dataCodigoCrossdock(agora);
+  const prefixo = `CDK-${dia}-`;
+  let maior = 0;
+  for (const item of codigos || []) {
+    const cod = String(item || '').trim().toUpperCase();
+    if (!cod.startsWith(prefixo)) continue;
+    const suf = cod.slice(prefixo.length);
+    if (!/^[0-9]+$/.test(suf)) continue;
+    const n = Number(suf);
+    if (Number.isSafeInteger(n) && n > maior) maior = n;
+  }
+  return formatarCodigoCrossdock(dia, maior + 1);
+}
+
+async function gerarCodigoLote(client, tenantId, agora) {
+  const dia = dataCodigoCrossdock(agora);
+  const prefixo = `CDK-${dia}-`;
+  const like = `${prefixo.replace(/[\\%_]/g, '\\$&')}%`;
+  const r = await client.query(
+    `SELECT "CODIGO"
+       FROM "WMS_CROSSDOCK_LOTE"
+      WHERE "TENANT_ID" = $1
+        AND UPPER("CODIGO") LIKE $2 ESCAPE '\\'`,
+    [tenantId, like]
+  );
+  const codigo = escolherCodigoCrossdock((r.rows || []).map((row) => row.CODIGO), agora);
+  if (!codigo) throw new ErroCrossdock(409, 'Não foi possível gerar o código do lote.');
+  return codigo;
+}
+
 async function criarLote(tenantId, sg, body) {
-  const codigo = String(body?.codigo || '').trim().slice(0, 40);
+  const codigoInformado = String(body?.codigo || '').trim().slice(0, 40);
+  const automatico = !codigoInformado;
   const nome = String(body?.nome || '').trim().slice(0, 120) || null;
   const observacao = String(body?.observacao || '').trim().slice(0, 255) || null;
   const dhJanela = body?.dhJanelaExpedicao ? new Date(body.dhJanelaExpedicao) : null;
-  if (!codigo) throw new ErroCrossdock(400, 'Informe o código do lote.');
   if (dhJanela && Number.isNaN(dhJanela.getTime())) {
     throw new ErroCrossdock(400, 'Data/hora da previsão operacional inválida.');
   }
   const exigir = body?.exigirSequencia === true ? 'S' : null;
-  try {
-    const r = await pool.query(
-      `INSERT INTO "WMS_CROSSDOCK_LOTE"
-         ("TENANT_ID", "CODIGO", "NOME", "FASE", "DH_JANELA_EXPEDICAO", "OBSERVACAO", "FGACTIVE", "SG_USER", "FG_EXIGIR_SEQUENCIA")
-       VALUES ($1, $2::text, $3::text, 'RECEBIMENTO', $4::timestamptz, $5::text, 'S', $6::text, $7::char)
-       RETURNING "CD_LOTE", "CODIGO", "NOME", "FASE", "DH_JANELA_EXPEDICAO", "OBSERVACAO", "DH_CRIACAO",
-                 "CD_CARGA", "FG_EXIGIR_SEQUENCIA"`,
-      [tenantId, codigo, nome, dhJanela, observacao, sg, exigir]
-    );
-    return r.rows[0];
-  } catch (e) {
-    if (e && e.code === '23505') throw new ErroCrossdock(409, 'Já existe lote com este código.');
-    throw e;
+  const fluxo = String(body?.fluxo || 'ENTRADA').trim().toUpperCase() === 'SAIDA' ? 'SAIDA' : 'ENTRADA';
+  const modo = String(body?.modoRecebimento || 'POR_NF').trim().toUpperCase() === 'BLOCADO_SKU' ? 'BLOCADO_SKU' : 'POR_NF';
+  let tipoAcond = body?.tpAcondicionamento == null || body.tpAcondicionamento === ''
+    ? null
+    : String(body.tpAcondicionamento).trim().toUpperCase();
+  if (tipoAcond === 'ESTIVADA') tipoAcond = 'BATIDA';
+  if (tipoAcond && tipoAcond !== 'BATIDA' && tipoAcond !== 'PALETIZADA') {
+    throw new ErroCrossdock(400, 'Informe se a carga veio batida/estivada ou paletizada.');
   }
+  const temFluxo = await colunaExiste(pool, 'WMS_CROSSDOCK_LOTE', 'TP_FLUXO');
+  let criado = null;
+  const tentativas = automatico ? 30 : 1;
+  for (let t = 0; t < tentativas; t += 1) {
+    const codigo = automatico ? await gerarCodigoLote(pool, tenantId) : codigoInformado;
+    try {
+      const r = await pool.query(
+        temFluxo
+          ? `INSERT INTO "WMS_CROSSDOCK_LOTE"
+               ("TENANT_ID", "CODIGO", "NOME", "FASE", "DH_JANELA_EXPEDICAO", "OBSERVACAO", "FGACTIVE", "SG_USER", "FG_EXIGIR_SEQUENCIA", "TP_FLUXO")
+             VALUES ($1, $2::text, $3::text, 'RECEBIMENTO', $4::timestamptz, $5::text, 'S', $6::text, $7::char, $8::text)
+             RETURNING "CD_LOTE", "CODIGO", "NOME", "FASE", "DH_JANELA_EXPEDICAO", "OBSERVACAO", "DH_CRIACAO",
+                       "CD_CARGA", "FG_EXIGIR_SEQUENCIA", "TP_FLUXO"`
+          : `INSERT INTO "WMS_CROSSDOCK_LOTE"
+               ("TENANT_ID", "CODIGO", "NOME", "FASE", "DH_JANELA_EXPEDICAO", "OBSERVACAO", "FGACTIVE", "SG_USER", "FG_EXIGIR_SEQUENCIA")
+             VALUES ($1, $2::text, $3::text, 'RECEBIMENTO', $4::timestamptz, $5::text, 'S', $6::text, $7::char)
+             RETURNING "CD_LOTE", "CODIGO", "NOME", "FASE", "DH_JANELA_EXPEDICAO", "OBSERVACAO", "DH_CRIACAO",
+                       "CD_CARGA", "FG_EXIGIR_SEQUENCIA"`,
+        temFluxo
+          ? [tenantId, codigo, nome, dhJanela, observacao, sg, exigir, fluxo]
+          : [tenantId, codigo, nome, dhJanela, observacao, sg, exigir]
+      );
+      criado = r.rows[0];
+      break;
+    } catch (e) {
+      if (e && e.code === '23505') {
+        if (!automatico || t === tentativas - 1) {
+          throw new ErroCrossdock(409, automatico
+            ? 'Não foi possível gerar o código do lote.'
+            : 'Já existe lote com este código.');
+        }
+        continue;
+      }
+      throw e;
+    }
+  }
+  if (!criado) throw new ErroCrossdock(409, 'Não foi possível gerar o código do lote.');
+  if (await colunaExiste(pool, 'WMS_CROSSDOCK_LOTE', 'MODO_RECEBIMENTO')) {
+    await pool.query(
+      `UPDATE "WMS_CROSSDOCK_LOTE" SET "MODO_RECEBIMENTO" = $3
+        WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2`,
+      [criado.CD_LOTE, tenantId, modo]
+    );
+  }
+  if (await colunaExiste(pool, 'WMS_CROSSDOCK_LOTE', 'TP_ACONDICIONAMENTO')) {
+    await pool.query(
+      `UPDATE "WMS_CROSSDOCK_LOTE" SET "TP_ACONDICIONAMENTO" = $3
+        WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2`,
+      [criado.CD_LOTE, tenantId, tipoAcond]
+    );
+  }
+  if (dhJanela && await colunaExiste(pool, 'WMS_CROSSDOCK_LOTE', 'DT_PREVISAO_SAIDA')) {
+    await pool.query(
+      `UPDATE "WMS_CROSSDOCK_LOTE" SET "DT_PREVISAO_SAIDA" = $3::timestamptz
+        WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2`,
+      [criado.CD_LOTE, tenantId, dhJanela]
+    );
+  }
+  return criado;
 }
 
-async function listarLotes(tenantId, filtro) {
-  const fase = String(filtro?.fase || '').trim().toUpperCase();
-  const codigo = String(filtro?.codigo || '').trim();
-  let sql = `
+function sqlListarLotes(comPasta, comDescarga) {
+  const pastaCols = comPasta
+    ? `, l."FG_PASTA",
+           COUNT(n."CD_NFE") FILTER (WHERE n."DH_DESVINCULO" IS NULL AND COALESCE(n."ST_CROSS", '') <> 'SAIU')::integer AS "Q_NO_GALPAO",
+           COUNT(n."CD_NFE") FILTER (WHERE n."DH_DESVINCULO" IS NULL AND COALESCE(n."TP_ENTRADA", '') = 'RETORNO')::integer AS "Q_DEV_SAIDA",
+           COUNT(n."CD_NFE") FILTER (WHERE n."DH_DESVINCULO" IS NULL AND COALESCE(n."TP_ENTRADA", '') <> 'RETORNO' AND (${SQL_SITUACAO_NOTA}) IN ('NA_VAN', 'SAIU'))::integer AS "Q_SAIDA",
+           COUNT(n."CD_NFE") FILTER (WHERE n."DH_DESVINCULO" IS NULL AND COALESCE(n."TP_ENTRADA", '') <> 'RETORNO' AND (${SQL_SITUACAO_NOTA}) NOT IN ('NA_VAN', 'SAIU'))::integer AS "Q_ENTRADA"`
+    : '';
+  const descargaCols = comDescarga
+    ? `, l."DT_CHEGADA", l."DH_INICIO_DESCARGA", l."DH_FIM_DESCARGA", l."TP_ACONDICIONAMENTO", l."TP_FLUXO", l."DH_INICIO_CARREGAMENTO", l."DH_FIM_CARREGAMENTO", l."DH_SAIDA", l."STATUS_CARGA"`
+    : '';
+  return `
     SELECT l."CD_LOTE", l."CODIGO", l."NOME", l."FASE", l."DH_JANELA_EXPEDICAO", l."OBSERVACAO", l."DH_CRIACAO",
-           l."CD_CARGA", l."FG_EXIGIR_SEQUENCIA",
+           l."CD_CARGA", l."FG_EXIGIR_SEQUENCIA"${pastaCols}${descargaCols},
            MAX(c."NM_DESCRICAO") AS "CARGA_DESCRICAO",
            MAX(c."ST_CARGA") AS "ST_CARGA",
            COUNT(n."CD_NFE") FILTER (WHERE n."DH_DESVINCULO" IS NULL)::integer AS "Q_NFES"
@@ -211,21 +380,114 @@ async function listarLotes(tenantId, filtro) {
       LEFT JOIN "WMS_CARGA_PROGRAMADA" c
         ON c."CD_CARGA" = l."CD_CARGA" AND c."TENANT_ID" = l."TENANT_ID"
      WHERE l."TENANT_ID" = $1 AND l."FGACTIVE" = 'S'`;
+}
+
+function filtroPastaSql(pasta) {
+  if (pasta === 'E') return ` AND x."Q_NFES" > 0 AND x."Q_NO_GALPAO" = 0`;
+  if (pasta === 'F') return ` AND x."FG_PASTA" = 'F' AND NOT (x."Q_NFES" > 0 AND x."Q_NO_GALPAO" = 0)`;
+  if (pasta === 'A') return ` AND COALESCE(x."FG_PASTA", 'A') <> 'F' AND NOT (x."Q_NFES" > 0 AND x."Q_NO_GALPAO" = 0)`;
+  return '';
+}
+
+async function listarLotesQuery(tenantId, filtro, comPasta, comDescarga) {
+  const fase = String(filtro?.fase || '').trim().toUpperCase();
+  const codigo = String(filtro?.codigo || '').trim();
+  const pasta = String(filtro?.pasta || '').trim().toUpperCase();
+  const status = String(filtro?.status || '').trim().toUpperCase();
+  const statusOk = ['RECEBIDA', 'EM_CONFERENCIA', 'CONFERIDA', 'EM_SEPARACAO', 'EXPEDIDA', 'PARCIAL'].includes(status);
+  const nome = String(filtro?.nome || '').trim().slice(0, 120);
+  const nf = String(filtro?.nf || '').trim().slice(0, 44);
+  const placa = String(filtro?.placa || '').trim().slice(0, 10);
+  const fluxo = String(filtro?.fluxo || '').trim().toUpperCase();
+  const fluxoOk = fluxo === 'ENTRADA' || fluxo === 'SAIDA';
+  const modo = String(filtro?.modo || '').trim().toUpperCase();
+  const modoOk = modo === 'POR_NF' || modo === 'BLOCADO_SKU';
+  const embarcador = parseInt(filtro?.embarcador, 10);
+  const chegadaDe = /^\d{4}-\d{2}-\d{2}$/.test(String(filtro?.chegadaDe || '')) ? String(filtro.chegadaDe) : '';
+  const chegadaAte = /^\d{4}-\d{2}-\d{2}$/.test(String(filtro?.chegadaAte || '')) ? String(filtro.chegadaAte) : '';
+  let inner = sqlListarLotes(comPasta, comDescarga);
   const p = [tenantId];
   let i = 2;
   if (fase) {
-    sql += ` AND l."FASE" = $${i}`;
+    inner += ` AND l."FASE" = $${i}`;
     p.push(fase);
     i++;
   }
   if (codigo) {
-    sql += ` AND l."CODIGO" ILIKE $${i}`;
+    inner += ` AND l."CODIGO" ILIKE $${i}`;
     p.push(`%${codigo}%`);
     i++;
   }
-  sql += ` GROUP BY l."CD_LOTE" ORDER BY l."DH_CRIACAO" DESC LIMIT 500`;
+  if (nome) {
+    inner += ` AND COALESCE(l."NOME", '') ILIKE $${i}`;
+    p.push(`%${nome}%`);
+    i++;
+  }
+  if (nf) {
+    inner += ` AND EXISTS (
+      SELECT 1 FROM "WMS_CROSSDOCK_LOTE_NFE" nf
+      JOIN "WMS_NFE_ENTRADA" e
+        ON e."CD_NFE" = nf."CD_NFE" AND e."TENANT_ID" = nf."TENANT_ID"
+      WHERE nf."CD_LOTE" = l."CD_LOTE" AND nf."TENANT_ID" = l."TENANT_ID" AND nf."DH_DESVINCULO" IS NULL
+        AND (COALESCE(e."NUMERO_NF", '') ILIKE $${i} OR COALESCE(e."CHAVE_NFE"::text, '') ILIKE $${i})
+    )`;
+    p.push(`%${nf}%`);
+    i++;
+  }
+  if (comDescarga) {
+    if (statusOk) {
+      inner += ` AND COALESCE(l."STATUS_CARGA", 'RECEBIDA') = $${i}`;
+      p.push(status);
+      i++;
+    }
+    if (placa) {
+      inner += ` AND COALESCE(l."PLACA", '') ILIKE $${i}`;
+      p.push(`%${placa}%`);
+      i++;
+    }
+    if (fluxoOk) {
+      inner += ` AND COALESCE(l."TP_FLUXO", 'ENTRADA') = $${i}`;
+      p.push(fluxo);
+      i++;
+    }
+    if (modoOk) {
+      inner += ` AND COALESCE(l."MODO_RECEBIMENTO", 'POR_NF') = $${i}`;
+      p.push(modo);
+      i++;
+    }
+    if (Number.isFinite(embarcador)) {
+      inner += ` AND l."CD_EMBARCADOR" = $${i}::numeric`;
+      p.push(embarcador);
+      i++;
+    }
+    if (chegadaDe) {
+      inner += ` AND (l."DT_CHEGADA" AT TIME ZONE 'America/Sao_Paulo')::date >= $${i}::date`;
+      p.push(chegadaDe);
+      i++;
+    }
+    if (chegadaAte) {
+      inner += ` AND (l."DT_CHEGADA" AT TIME ZONE 'America/Sao_Paulo')::date <= $${i}::date`;
+      p.push(chegadaAte);
+      i++;
+    }
+  }
+  inner += ` GROUP BY l."CD_LOTE"`;
+  let sql = `SELECT * FROM (${inner}) x WHERE 1=1`;
+  if (comPasta) sql += filtroPastaSql(pasta);
+  sql += ` ORDER BY x."DH_CRIACAO" DESC LIMIT 500`;
   const r = await pool.query(sql, p);
   return r.rows;
+}
+
+async function listarLotes(tenantId, filtro) {
+  try {
+    return await listarLotesQuery(tenantId, filtro, true, true);
+  } catch (e) {
+    if (e && e.code === '42703') {
+      return listarLotesQuery(tenantId, filtro, false, false);
+    }
+    throw e;
+  }
 }
 
 async function listarNfesLote(tenantId, cdLote) {
@@ -235,8 +497,7 @@ async function listarNfesLote(tenantId, cdLote) {
     [cdLote, tenantId]
   );
   if (!lote.rows.length) throw new ErroCrossdock(404, 'Lote não encontrado.');
-  const r = await pool.query(
-    `SELECT n."CD_NFE", trim(e."CHAVE_NFE"::text) AS "CHAVE_NFE", e."NUMERO_NF", e."ST_RECEBIMENTO", n."DH_VINCULO"
+  const sqlBase = `
        FROM "WMS_CROSSDOCK_LOTE_NFE" n
        JOIN "WMS_NFE_ENTRADA" e
          ON e."CD_NFE" = n."CD_NFE"
@@ -244,13 +505,43 @@ async function listarNfesLote(tenantId, cdLote) {
       WHERE n."CD_LOTE" = $1::integer
         AND n."TENANT_ID" = $2
         AND n."DH_DESVINCULO" IS NULL
-      ORDER BY n."DH_VINCULO", n."CD_NFE"`,
-    [cdLote, tenantId]
-  );
-  return r.rows;
+      ORDER BY n."DH_VINCULO", n."CD_NFE"`;
+  try {
+    const r = await pool.query(
+      `SELECT n."CD_NFE", n."FG_FISICA", trim(e."CHAVE_NFE"::text) AS "CHAVE_NFE", e."NUMERO_NF", e."ST_RECEBIMENTO", n."DH_VINCULO",
+              ${SQL_SITUACAO_NOTA} AS "SITUACAO"
+       ${sqlBase}`,
+      [cdLote, tenantId]
+    );
+    return r.rows;
+  } catch (e) {
+    if (!(e && (e.code === '42P01' || e.code === '42703'))) throw e;
+    const r = await pool.query(
+      `SELECT n."CD_NFE", trim(e."CHAVE_NFE"::text) AS "CHAVE_NFE", e."NUMERO_NF", e."ST_RECEBIMENTO", n."DH_VINCULO",
+              'NA_CARRETA' AS "SITUACAO"
+       ${sqlBase}`,
+      [cdLote, tenantId]
+    );
+    return r.rows;
+  }
 }
 
 async function gravarVinculo(client, tenantId, sg, cdLote, cdNfe) {
+  const ja = await client.query(
+    `SELECT e."NUMERO_NF"
+       FROM "WMS_CROSSDOCK_LOTE_NFE" n
+       JOIN "WMS_NFE_ENTRADA" e
+         ON e."CD_NFE" = n."CD_NFE" AND e."TENANT_ID" = n."TENANT_ID"
+      WHERE n."CD_LOTE" = $1::integer
+        AND n."TENANT_ID" = $2
+        AND n."CD_NFE" = $3::integer
+        AND n."DH_DESVINCULO" IS NULL`,
+    [cdLote, tenantId, cdNfe]
+  );
+  if (ja.rows[0]) {
+    const numero = ja.rows[0].NUMERO_NF || String(cdNfe);
+    throw new ErroCrossdock(409, `A NF ${numero} já está nesta carga.`);
+  }
   try {
     const rIns = await client.query(
       `INSERT INTO "WMS_CROSSDOCK_LOTE_NFE" ("CD_LOTE", "CD_NFE", "TENANT_ID", "SG_USER", "FG_OCUPA")
@@ -284,6 +575,14 @@ async function vincularNfes(tenantId, sg, cdLote, rawList) {
     if (!lote) throw new ErroCrossdock(404, 'Lote não encontrado.');
     if (String(lote.FASE || '').toUpperCase() === 'ENCERRADO') {
       throw new ErroCrossdock(409, 'Lote encerrado não permite novos vínculos.');
+    }
+    const pasta = await lerPasta(client, tenantId, cdLote);
+    const anda = await notasAindaNoGalpao(client, tenantId, cdLote);
+    if (pasta === 'F') {
+      throw new ErroCrossdock(409, 'Esta carreta está fechada. Não entra mais nota. As que já estão nela seguem.');
+    }
+    if (anda && anda.q > 0 && anda.noGalpao === 0) {
+      throw new ErroCrossdock(409, 'Esta carreta encerrou: a última nota saiu. Não entra mais nota.');
     }
     for (const cdNfe of ordenados) {
       await travarNfe(client, tenantId, cdNfe);
@@ -489,12 +788,34 @@ async function associarCarga(tenantId, sg, cdLote, body) {
   });
 }
 
+async function definirPasta(tenantId, sg, cdLote, fechar) {
+  if (!Number.isFinite(cdLote)) throw new ErroCrossdock(400, 'Lote inválido.');
+  const flag = fechar ? 'F' : 'A';
+  const r = await pool.query(
+    `UPDATE "WMS_CROSSDOCK_LOTE"
+        SET "FG_PASTA" = $3::char,
+            "DH_MAINTENANCE" = CURRENT_TIMESTAMP,
+            "SG_USER" = $4::text
+      WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2 AND "FGACTIVE" = 'S'
+      RETURNING "CD_LOTE", "CODIGO", "FG_PASTA"`,
+    [cdLote, tenantId, flag, sg]
+  );
+  if (!r.rows[0]) throw new ErroCrossdock(404, 'Lote não encontrado.');
+  return r.rows[0];
+}
+
 module.exports = {
   FASES,
+  SQL_SITUACAO_NOTA,
   ErroCrossdock,
+  lerPasta,
+  notasAindaNoGalpao,
   sequenciaAceita,
   interpretarFlagSequencia,
   resolverCdNfesParaVinculo,
+  dataCodigoCrossdock,
+  formatarCodigoCrossdock,
+  escolherCodigoCrossdock,
   criarLote,
   listarLotes,
   listarNfesLote,
@@ -502,4 +823,5 @@ module.exports = {
   desvincularNfes,
   mudarFase,
   associarCarga,
+  definirPasta,
 };

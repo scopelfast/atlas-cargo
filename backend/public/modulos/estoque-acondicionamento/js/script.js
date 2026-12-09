@@ -919,6 +919,192 @@
     showTab('filtros');
   });
 
+  var paleteAberto = null;
+  var sobrasAbertas = [];
+  var destinosMover = [];
+
+  function linhaEtiqueta(p) {
+    return {
+      CODIGO: p.CODIGO,
+      codigoProduto: p.codigoProduto,
+      descricao: p.descricao,
+      qtd: p.QTD,
+      lote: p.LOTE,
+      validade: p.VALIDADE,
+      posicao: p.POSICAO || 'Sem posição',
+      NUMERO_NF: p.NUMERO_NF,
+      nItem: p.nItem,
+      dono: p.DONO,
+    };
+  }
+
+  function imprimirPalete(p, titulo) {
+    if (!p || !p.CODIGO) return;
+    var janela = window.open('', 'etiquetaPalete');
+    abrirImpressaoPaletes(janela, [linhaEtiqueta(p)], titulo || ('Palete ' + p.CODIGO));
+  }
+
+  function chavePalete(prefixo) {
+    return prefixo + '|' + Date.now() + '|' + Math.random().toString(36).slice(2, 8);
+  }
+
+  function fichaPalete(p) {
+    if (!p) return '';
+    return '<div><span>Palete</span><strong>' + esc(p.CODIGO) + '</strong></div>' +
+      '<div><span>Situação</span><strong>' + esc(p.ST_UNIDADE) + '</strong></div>' +
+      '<div><span>Produto</span><strong>' + esc(p.codigoProduto) + '</strong>' +
+      '<span class="acond-prod-desc">' + esc(p.descricao) + '</span></div>' +
+      '<div><span>Quantidade</span><strong>' + esc(qtdTxt(p.QTD)) + '</strong></div>' +
+      '<div><span>Posição</span><strong>' + esc(p.POSICAO || 'Sem posição') + '</strong></div>' +
+      '<div><span>Lote</span><strong>' + esc(p.LOTE || '—') + '</strong></div>';
+  }
+
+  async function resolverPosicao(codigo, host) {
+    var cod = String(codigo || '').trim();
+    if (!cod) throw new Error('Informe a posição.');
+    var rows = await api('/api/wms/enderecos?codigo=' + encodeURIComponent(cod) + '&fgActive=S');
+    var lista = Array.isArray(rows) ? rows : [];
+    var exatos = lista.filter(function (r) {
+      return String(r.CODIGO || '').trim().toLowerCase() === cod.toLowerCase();
+    });
+    if (!exatos.length) throw new Error('Posição não encontrada.');
+    if (exatos.length === 1) {
+      if (host) host.hidden = true;
+      return exatos[0];
+    }
+    if (host) {
+      host.hidden = false;
+      host.innerHTML = exatos.map(function (r, i) {
+        return '<button type="button" class="etq-candidata" data-end="' + esc(r.CD_ENDERECO) + '" data-cod="' + esc(r.CODIGO) + '">' +
+          '<strong>' + esc(r.CODIGO) + '</strong><span>' + esc(r.DEPOSITO_CODIGO || '') + '</span></button>';
+      }).join('');
+    }
+    throw new Error('Há mais de uma posição com esse código. Escolha na lista.');
+  }
+
+  async function localizarPalete() {
+    var cod = String($('moverCodigo').value || '').trim();
+    if (!cod) {
+      toast('Informe o código do palete.', 'erro');
+      return;
+    }
+    showLoading('Localizando palete', cod);
+    try {
+      paleteAberto = await api('/api/wms/paletes/' + encodeURIComponent(cod));
+      $('moverFicha').innerHTML = fichaPalete(paleteAberto);
+    } catch (e) {
+      paleteAberto = null;
+      $('moverFicha').innerHTML = '';
+      toast(e.message || 'Palete não encontrado.', 'erro');
+    } finally {
+      hideLoading();
+    }
+  }
+
+  async function confirmarMover(cdEndereco) {
+    if (!paleteAberto) {
+      toast('Localize o palete antes de mover.', 'erro');
+      return;
+    }
+    showLoading('Movendo palete', paleteAberto.CODIGO);
+    try {
+      var destino = cdEndereco ? { CD_ENDERECO: cdEndereco } : await resolverPosicao($('moverDestino').value, $('moverCandidatas'));
+      var body = await api('/api/wms/paletes/mover', {
+        method: 'POST',
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          codigo: paleteAberto.CODIGO,
+          cdEndereco: destino.CD_ENDERECO,
+          IDEMPOTENCY_KEY: chavePalete('MOVER'),
+        }),
+      });
+      paleteAberto = body.palete || body;
+      $('moverFicha').innerHTML = fichaPalete(paleteAberto);
+      $('moverCandidatas').hidden = true;
+      toast('Palete ' + (paleteAberto.CODIGO || '') + ' está em ' + (paleteAberto.POSICAO || 'a nova posição') + '.', 'ok');
+    } catch (e) {
+      toast(e.message || 'Não foi possível mover o palete.', 'erro');
+    } finally {
+      hideLoading();
+    }
+  }
+
+  async function listarSobras() {
+    showLoading('Sobras', 'Paletes sem posição');
+    try {
+      var rows = await api('/api/wms/paletes?situacao=ABERTA');
+      var lista = Array.isArray(rows) ? rows : [];
+      sobrasAbertas = lista;
+      var host = $('sobraLista');
+      host.innerHTML = lista.length ? lista.map(function (p) {
+        return '<div class="sobra-linha"><button type="button" class="etq-candidata" data-sobra="' + esc(p.CODIGO) + '">' +
+          '<strong>' + esc(p.CODIGO) + '</strong>' +
+          '<span>' + esc(p.codigoProduto) + ' · ' + esc(qtdTxt(p.QTD)) + (p.LOTE ? ' · lote ' + esc(p.LOTE) : '') + '</span></button>' +
+          '<button type="button" class="btn-filtro btn-filtro-limpar" data-imprimir="' + esc(p.CODIGO) + '"><i class="bx bx-printer"></i> Etiqueta</button></div>';
+      }).join('') : '<p class="acond-hint">Nenhuma sobra aguardando posição.</p>';
+    } catch (e) {
+      toast(e.message || 'Não foi possível listar as sobras.', 'erro');
+    } finally {
+      hideLoading();
+    }
+  }
+
+  async function guardarSobra() {
+    var cod = String($('sobraCodigo').value || '').trim();
+    if (!cod) {
+      toast('Escolha a sobra na lista.', 'erro');
+      return;
+    }
+    showLoading('Guardando sobra', cod);
+    try {
+      var destino = await resolverPosicao($('sobraDestino').value, null);
+      var body = await api('/api/wms/paletes/reacondicionar', {
+        method: 'POST',
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          codigo: cod,
+          cdEndereco: destino.CD_ENDERECO,
+          IDEMPOTENCY_KEY: chavePalete('SOBRA'),
+        }),
+      });
+      var p = body.palete || body;
+      $('sobraPainel').hidden = true;
+      toast('Sobra ' + (p.CODIGO || cod) + ' guardada em ' + (p.POSICAO || 'a posição') + '.', 'ok');
+      await listarSobras();
+    } catch (e) {
+      toast(e.message || 'Não foi possível guardar a sobra.', 'erro');
+    } finally {
+      hideLoading();
+    }
+  }
+
+  $('btnMoverLocalizar').addEventListener('click', localizarPalete);
+  $('btnMoverConfirmar').addEventListener('click', function () { confirmarMover(null); });
+  $('moverCodigo').addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); localizarPalete(); }
+  });
+  $('moverCandidatas').addEventListener('click', function (ev) {
+    var btn = ev.target.closest('[data-end]');
+    if (!btn) return;
+    $('moverDestino').value = btn.getAttribute('data-cod') || '';
+    confirmarMover(parseInt(btn.getAttribute('data-end'), 10));
+  });
+  $('btnListarSobras').addEventListener('click', listarSobras);
+  $('sobraLista').addEventListener('click', function (ev) {
+    var imp = ev.target.closest('[data-imprimir]');
+    if (imp) {
+      var codImp = imp.getAttribute('data-imprimir') || '';
+      var alvo = sobrasAbertas.filter(function (p) { return p.CODIGO === codImp; })[0];
+      if (alvo) imprimirPalete(alvo, 'Sobra ' + alvo.CODIGO);
+      return;
+    }
+    var btn = ev.target.closest('[data-sobra]');
+    if (!btn) return;
+    $('sobraCodigo').value = btn.getAttribute('data-sobra') || '';
+    $('sobraPainel').hidden = false;
+  });
+  $('btnGuardarSobra').addEventListener('click', guardarSobra);
+
   var sessao = lerFiltroSessao();
   carregarDonos().then(function () {
     if (sessao) {

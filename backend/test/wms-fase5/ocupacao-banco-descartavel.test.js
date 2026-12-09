@@ -149,11 +149,16 @@ test.before(async () => {
       path.join(__dirname, '..', '..', 'scripts', 'adicionar_wms_endereco_informativo_postgres.sql'),
       'utf8'
     );
+    const cena3d = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'scripts', 'adicionar_wms_endereco_cena3d_postgres.sql'),
+      'utf8'
+    );
     const ocupacao = fs.readFileSync(
       path.join(__dirname, '..', '..', 'scripts', 'adicionar_wms_ocupacao_endereco_postgres.sql'),
       'utf8'
     );
     await ddl.query(endereco);
+    await ddl.query(cena3d);
     await ddl.query(ocupacao);
     await ddl.query(ocupacao);
   } finally {

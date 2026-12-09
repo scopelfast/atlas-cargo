@@ -74,7 +74,11 @@
     .acond-prod-cod { font-weight: 700; word-break: break-word; }
     .acond-prod-desc { display: block; margin-top: 2px; color: #64748b; font-size: 12px; line-height: 1.35; font-weight: 500; }
     .acond-acao { display: grid; grid-template-columns: 8rem minmax(180px, 1fr) auto; gap: 12px; align-items: end; margin-bottom: 14px; }
+    .acond-acao.acond-acao-larga { grid-template-columns: minmax(160px, 1fr) minmax(180px, 1fr) auto; }
     .acond-acao .filtros-actions { margin: 0; }
+    .sobra-linha { display: flex; gap: 8px; align-items: stretch; }
+    .sobra-linha .etq-candidata { flex: 1; }
+    .sobra-linha .btn-filtro { align-self: center; }
     .acond-local { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 8px; }
     .acond-ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-bottom: 12px; font-size: 14px; }
     .acond-ficha .acond-ficha-largo { grid-column: 1 / -1; }
@@ -139,6 +143,10 @@
     body[data-theme='dark'] .acond-container .etq-candidata { background: #1e293b; color: #e2e8f0; border-color: #334155; }
     html[data-theme='dark'] .acond-container .etq-candidata span,
     body[data-theme='dark'] .acond-container .etq-candidata span { color: #94a3b8; }
+    html[data-theme='dark'] .acond-hint,
+    html[data-theme='dark'] .acond-ficha span,
+    body[data-theme='dark'] .acond-hint,
+    body[data-theme='dark'] .acond-ficha span { color: #94a3b8; }
   </style>
 </head>
 <body>
@@ -153,14 +161,16 @@
     </div>
     <header class="acond-header">
       <h2><i class="bx bx-map-pin"></i> Acondicionamento</h2>
-      <p>Escolhe a posição da mercadoria que já entrou no saldo. Não altera o saldo. A etiqueta do palete, com ID único, nasce aqui: cada confirmação gera um código. O botão Etiquetas do Recebimento não é esta etiqueta.</p>
+      <p>Escolhe a posição da mercadoria que já entrou no saldo. Não altera o saldo. Mover palete só troca a posição. A saída do palete é em Cargas, lendo a etiqueta contra a nota. A sobra que a carga gerar volta na aba Guardar sobra.</p>
     </header>
     <div class="tabs tabs-com-icones" id="acondAbas">
       <button type="button" class="tab-btn active" data-tab="filtros"><i class="bx bx-filter-alt"></i> Filtros</button>
       <button type="button" class="tab-btn" data-tab="grid"><i class="bx bx-grid-alt"></i> Grid</button>
       <button type="button" class="tab-btn" data-tab="acondicionar"><i class="bx bx-map-pin"></i> Acondicionar</button>
       <button type="button" class="tab-btn" data-tab="etiquetas"><i class="bx bx-barcode"></i> Etiquetas</button>
-      <button type="button" class="tab-btn" data-tab="memorial"><i class="bx bx-book-open"></i> Memorial</button>
+      <button type="button" class="tab-btn" data-tab="mover"><i class="bx bx-transfer"></i> Mover palete</button>
+      <button type="button" class="tab-btn" data-tab="guardar"><i class="bx bx-revision"></i> Guardar sobra</button>
+      <button type="button" class="tab-btn" data-tab="comousar"><i class="bx bx-book-open"></i> Como usar</button>
     </div>
     <div id="tab-filtros" class="tab-content active">
     <form id="filtroForm" class="filtros-box" onsubmit="return false;">
@@ -321,27 +331,76 @@
       </div>
     </section>
     </div>
-    <div id="tab-memorial" class="tab-content">
+    <div id="tab-mover" class="tab-content">
+      <section class="lista-box">
+        <h3><i class="bx bx-transfer"></i> Mudar o palete de endereço</h3>
+        <p class="acond-hint">Só muda o palete de uma posição para outra. O código PLT continua o mesmo. O saldo oficial não muda. A saída para a carga não é nesta aba.</p>
+        <div class="acond-acao acond-acao-larga">
+          <div>
+            <label for="moverCodigo">Palete</label>
+            <input type="text" id="moverCodigo" class="form-control" maxlength="32" placeholder="PLT000001" autocomplete="off" />
+          </div>
+          <div>
+            <label for="moverDestino">Nova posição</label>
+            <input type="text" id="moverDestino" class="form-control" maxlength="40" placeholder="Código da posição" autocomplete="off" />
+          </div>
+          <div class="filtros-actions">
+            <button type="button" id="btnMoverLocalizar" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Localizar</button>
+            <button type="button" id="btnMoverConfirmar" class="btn-filtro btn-filtro-novo"><i class="bx bx-transfer"></i> Mover</button>
+          </div>
+        </div>
+        <div class="acond-ficha" id="moverFicha"></div>
+        <div id="moverCandidatas" class="etq-candidatas" hidden></div>
+      </section>
+    </div>
+    <div id="tab-guardar" class="tab-content">
+      <section class="lista-box">
+        <h3><i class="bx bx-revision"></i> Guardar a sobra na estrutura</h3>
+        <p class="acond-hint">Isto não é a saída. A saída é em Cargas: a etiqueta lida é confrontada com a nota. Se o palete tiver mais do que a nota pede, a carga gera outra etiqueta. Aqui essa sobra, já sem posição, volta para um endereço.</p>
+        <div class="filtros-actions" style="margin-top: 0;">
+          <button type="button" id="btnListarSobras" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-search"></i> Listar sobras</button>
+        </div>
+        <div id="sobraLista" class="etq-candidatas"></div>
+        <div class="acond-acao acond-acao-larga" id="sobraPainel" hidden>
+          <div>
+            <label for="sobraCodigo">Sobra</label>
+            <input type="text" id="sobraCodigo" class="form-control" maxlength="32" readonly />
+          </div>
+          <div>
+            <label for="sobraDestino">Posição</label>
+            <input type="text" id="sobraDestino" class="form-control" maxlength="40" placeholder="Código da posição" autocomplete="off" />
+          </div>
+          <div class="filtros-actions">
+            <button type="button" id="btnGuardarSobra" class="btn-filtro btn-filtro-novo"><i class="bx bx-map-pin"></i> Guardar na estrutura</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="tab-comousar" class="tab-content">
       <div class="filtros-box">
         <h3>Para que serve</h3>
-        <p>Escolhe a posição da mercadoria que já entrou no saldo. Não altera o saldo. A etiqueta do palete, com código PLT, nasce em cada confirmação.</p>
+        <p>Três operações separadas. Acondicionar grava a posição. Mover palete só troca o endereço. A saída é em Cargas, lendo a etiqueta contra a quantidade da nota. Guardar sobra só devolve para a estrutura a etiqueta nova que a carga gerou.</p>
         <h3>O que o operador faz</h3>
         <ol>
           <li>Filtra a nota, abre o item e escolhe depósito, área e posição. Confirmar grava a ocupação e, se ainda não houver, a etiqueta daquele palete.</li>
           <li>Na aba Etiquetas, busca pela chave de 44 dígitos quando o número da nota se repete. Série e dono afinam a busca. O código PLT abre a nota daquele palete.</li>
           <li>Se a busca achar mais de uma nota, a lista pede a escolha. A etiqueta impressa mostra dono, emitente e chave.</li>
           <li>Gerar de novo imprime o mesmo código. Não cria outro palete para a mesma confirmação.</li>
+          <li>Em Mover palete, Localizar o PLT, informar a nova posição e Mover. O código não muda. A quantidade sai da posição atual e entra na nova. Esta aba não programa saída.</li>
+          <li>Em Cargas, com a NF-e já na carga, leia a etiqueta do palete que está saindo. O sistema compara a quantidade da etiqueta com o que a nota ainda pede. Se a etiqueta tiver mais, avisa e gera outra etiqueta para a sobra. A quantidade não é digitada.</li>
+          <li>Em Guardar sobra, Listar sobras, escolha a etiqueta nova, informe a posição e Guardar na estrutura. Etiqueta reimprime o código.</li>
         </ol>
         <h3>O que não muda</h3>
         <ul>
-          <li>O saldo oficial continua no Encerrar NF do Recebimento. A quantidade no endereço é outra conta.</li>
+          <li>O saldo oficial continua no Encerrar NF do Recebimento. A baixa desse saldo é na Expedição. Mover, atrelar e guardar a sobra só mudam a posição.</li>
           <li>A etiqueta por volume do Recebimento não é esta etiqueta de palete.</li>
           <li>Nota de outra empresa não aparece.</li>
+          <li>Carga já em expedição ou já expedida não aceita palete.</li>
         </ul>
       </div>
     </div>
   </div>
   <div id="acondToast" class="acond-toast" role="status"></div>
-  <script src="js/script.js?v=20261206-pos"></script>
+  <script src="js/script.js?v=20261208-palete3"></script>
 </body>
 </html>

@@ -36,6 +36,8 @@ const {
   csvCell: csvCellItens,
 } = require('../services/wms-recebimento-export-itens.service');
 const crossdock = require('../services/wms-crossdock.service');
+const cargaCross = require('../services/wms-crossdock-carga.service');
+const embarcadorXml = require('../services/wms-embarcador-xml.service');
 
 const PROGRAMA_LIBERAR_VALIDADE_MIN = 'wms-recebimento-liberar-validade-min';
 
@@ -68,8 +70,8 @@ async function assertDonoTenant(tenantId, cdDono) {
   return r.rows.length > 0;
 }
 
-async function resolveDonoByDestinatarioCnpj(tenantId, cnpjDest) {
-  const cnpj = normDocFiscal(cnpjDest);
+async function resolveDonoPorDocumento(tenantId, documento) {
+  const cnpj = normDocFiscal(documento);
   if (!cnpj || cnpj.length !== 14) {
     return { status: 'sem-cnpj', cdDono: null, dono: null };
   }
@@ -78,7 +80,7 @@ async function resolveDonoByDestinatarioCnpj(tenantId, cnpjDest) {
        FROM "WMS_DONO_ESTOQUE"
       WHERE "TENANT_ID" = $1
         AND "FGACTIVE" = 'S'
-        AND TRIM(COALESCE("CGC", '')) = $2
+        AND regexp_replace(COALESCE("CGC", ''), '\\D', '', 'g') = $2
       ORDER BY "CD_DONO"`,
     [tenantId, cnpj]
   );
@@ -91,6 +93,10 @@ async function resolveDonoByDestinatarioCnpj(tenantId, cnpjDest) {
     dono,
     cnpj,
   };
+}
+
+async function resolveDonoByDestinatarioCnpj(tenantId, cnpjDest) {
+  return resolveDonoPorDocumento(tenantId, cnpjDest);
 }
 
 function asArray(v) {
@@ -914,15 +920,287 @@ async function upsertProdutosFromNfe(client, tenantId, cdDono, linhas, sgUser) {
   return resumo;
 }
 
-const uploadMiddleware = upload.single('arquivo');
+const uploadMiddleware = upload.fields([
+  { name: 'arquivo', maxCount: 1 },
+  { name: 'arquivos', maxCount: 500 },
+]);
+
+function arquivosXmlDoUpload(req) {
+  return []
+    .concat((req.files && req.files.arquivo) || [])
+    .concat((req.files && req.files.arquivos) || []);
+}
+
+function erroImportacao(status, body, extra) {
+  const err = new Error((body && body.error) || 'Erro ao importar XML.');
+  err.status = status;
+  err.body = body;
+  if (extra && extra.schema) err.schema = true;
+  return err;
+}
+
+async function resolverLoteImportacao(tid, codigoCarga) {
+  if (!codigoCarga) return { cdLote: null, avisoLote: null, tpFluxo: null, cdEmbarcador: null };
+  const loteCarga = await pool.query(
+    `SELECT "CD_LOTE", "TP_FLUXO", "CD_EMBARCADOR" FROM "WMS_CROSSDOCK_LOTE"
+      WHERE "TENANT_ID" = $1 AND "CODIGO" = $2 AND "FGACTIVE" = 'S'`,
+    [tid, codigoCarga]
+  );
+  if (!loteCarga.rows[0]) {
+    return {
+      cdLote: null,
+      avisoLote: 'NF importada. A carga ' + codigoCarga + ' não foi encontrada para vincular.',
+      tpFluxo: null,
+      cdEmbarcador: null,
+    };
+  }
+  const row = loteCarga.rows[0];
+  return {
+    cdLote: row.CD_LOTE,
+    avisoLote: null,
+    tpFluxo: row.TP_FLUXO || 'ENTRADA',
+    cdEmbarcador: row.CD_EMBARCADOR != null ? Number(row.CD_EMBARCADOR) : null,
+  };
+}
+
+async function importarUmArquivoEntrada(tid, sg, file, cdDonoInformado, lote) {
+  const nome = file.originalname || 'arquivo.xml';
+  let xmlStr;
+  try {
+    xmlStr = file.buffer.toString('utf8');
+  } catch (e) {
+    throw erroImportacao(400, { error: 'Não foi possível ler o XML.', arquivo: nome });
+  }
+  const parsed = parseNfeXml(xmlStr);
+  if (parsed.err) {
+    throw erroImportacao(422, { error: parsed.err, arquivo: nome });
+  }
+  const d = parsed.ok;
+  let cdDono = cdDonoInformado;
+  let donoOrigem = 'manual';
+  let donoInferido = null;
+  const devolucao = String(d.fin_nfe || '') === '4'
+    || String(d.nat_op || '').toUpperCase().indexOf('DEVOLU') >= 0;
+  const porCarreta = !!(lote && lote.cdLote) && !devolucao;
+  if (cdDono == null) {
+    const infer = await resolveDonoPorDocumento(tid, porCarreta ? d.cnpj_emitente : d.cnpj_dest);
+    if (infer.status === 'ok') {
+      cdDono = infer.cdDono;
+      donoOrigem = devolucao ? 'devolucao-destinatario' : (porCarreta ? 'emitente-cnpj' : 'destinatario-cnpj');
+      donoInferido = infer.dono;
+    } else if (infer.status === 'ambiguo') {
+      throw erroImportacao(409, {
+        error: porCarreta
+          ? 'O emitente desta NF corresponde a mais de um dono do estoque ativo com o mesmo CNPJ. Informe o dono na importação.'
+          : 'O destinatário desta NF corresponde a mais de um dono do estoque ativo com o mesmo CNPJ. Informe o dono na importação.',
+        arquivo: nome,
+      });
+    } else {
+      donoOrigem = infer.status;
+    }
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const paramsNota = [
+      tid,
+      cdDono,
+      d.chave,
+      d.numero_nf || null,
+      d.serie || null,
+      d.dh_emissao,
+      d.cnpj_emitente || null,
+      d.xnome_emit || null,
+      d.cnpj_dest || null,
+      d.xnome_dest || null,
+      d.q_itens,
+      JSON.stringify(d.linhas_json),
+      sg,
+    ];
+    let r;
+    await client.query('SAVEPOINT nfe_cidade_dest');
+    try {
+      r = await client.query(
+        `INSERT INTO "WMS_NFE_ENTRADA" (
+          "TENANT_ID", "CD_DONO", "CHAVE_NFE", "NUMERO_NF", "SERIE", "DH_EMISSAO",
+          "CNPJ_EMITENTE", "XNOME_EMIT", "CNPJ_DEST", "XNOME_DEST", "XMUN_DEST", "UF_DEST",
+          "Q_ITENS", "LINHAS_JSON", "SG_USER"
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb, $15)
+        RETURNING "CD_NFE", "CHAVE_NFE", "NUMERO_NF", "SERIE", "Q_ITENS", "DH_IMPORTACAO"`,
+        paramsNota.slice(0, 10).concat([
+          textoCurto(d.xmun_dest, 120),
+          textoCurto(d.uf_dest, 2),
+          paramsNota[10],
+          paramsNota[11],
+          paramsNota[12],
+        ])
+      );
+      await client.query('RELEASE SAVEPOINT nfe_cidade_dest');
+    } catch (eCidade) {
+      await client.query('ROLLBACK TO SAVEPOINT nfe_cidade_dest');
+      if (eCidade.code !== '42703') throw eCidade;
+      r = await client.query(
+        `INSERT INTO "WMS_NFE_ENTRADA" (
+          "TENANT_ID", "CD_DONO", "CHAVE_NFE", "NUMERO_NF", "SERIE", "DH_EMISSAO",
+          "CNPJ_EMITENTE", "XNOME_EMIT", "CNPJ_DEST", "XNOME_DEST", "Q_ITENS", "LINHAS_JSON", "SG_USER"
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13)
+        RETURNING "CD_NFE", "CHAVE_NFE", "NUMERO_NF", "SERIE", "Q_ITENS", "DH_IMPORTACAO"`,
+        paramsNota
+      );
+    }
+    let produtos = null;
+    if (cdDono != null) {
+      produtos = await upsertProdutosFromNfe(client, tid, cdDono, d.linhas_json, sg);
+    }
+    await client.query('COMMIT');
+    const avisoCarga = await vincularNotaNaCarga(tid, sg, r.rows[0].CD_NFE, lote);
+    await ligarEmbarcadorDaCarga(tid, sg, lote, d);
+    return corpoNotaImportada(r.rows[0], {
+      arquivo: nome,
+      avisoCarga,
+      produtos,
+      donoOrigem,
+      cdDono,
+      donoInferido,
+      jaExistia: false,
+    });
+  } catch (e) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (_) {}
+    if (schemaMissing(e)) {
+      throw erroImportacao(
+        503,
+        {
+          error:
+            'Estrutura WMS de recebimento/produto desatualizada. Execute backend/scripts/wms_nfe_entrada_postgres.sql e backend/scripts/wms_produtos_dono_postgres.sql.',
+        },
+        { schema: true }
+      );
+    }
+    if (e.code === '23505') {
+      const existente = await buscarNfeEntradaPorChave(tid, d.chave);
+      if (existente) await gravarCidadeDestinatario(tid, existente.CD_NFE, d);
+      if (existente && lote && lote.cdLote) {
+        const avisoCarga = await vincularNotaNaCarga(tid, sg, existente.CD_NFE, lote);
+        await ligarEmbarcadorDaCarga(tid, sg, lote, d);
+        return corpoNotaImportada(existente, {
+          arquivo: nome,
+          avisoCarga,
+          produtos: null,
+          donoOrigem,
+          cdDono: existente.CD_DONO != null ? existente.CD_DONO : cdDono,
+          donoInferido,
+          jaExistia: true,
+        });
+      }
+      throw erroImportacao(409, {
+        error: 'Esta NF-e (chave) já foi importada para este tenant.',
+        existing: existente,
+        hint: existente
+          ? `Registro CD_NFE ${existente.CD_NFE}. Use a chave nos filtros (deixe dono e datas em branco) ou abra pelo grid.`
+          : 'A chave já existe no banco; filtre pela chave completa (44 dígitos) sem restringir o dono.',
+        arquivo: nome,
+      });
+    }
+    if (e.code === '23503') {
+      throw erroImportacao(400, { error: 'Referência inválida (dono do estoque).', arquivo: nome });
+    }
+    if (e.status) throw e;
+    console.error('[WMS recebimento] importar:', e);
+    throw erroImportacao(500, { error: 'Erro ao gravar importação.', arquivo: nome });
+  } finally {
+    client.release();
+  }
+}
+
+function textoCurto(v, max) {
+  const s = v == null ? '' : String(v).trim();
+  return s ? s.slice(0, max) : null;
+}
+
+/** Preenche cidade/UF do destinatário quando o mesmo XML entra de novo. Não cria outra nota. */
+async function gravarCidadeDestinatario(tenantId, cdNfe, nota) {
+  const mun = textoCurto(nota && nota.xmun_dest, 120);
+  const uf = textoCurto(nota && nota.uf_dest, 2);
+  if (!mun && !uf) return;
+  try {
+    await pool.query(
+      `UPDATE "WMS_NFE_ENTRADA"
+          SET "XMUN_DEST" = COALESCE($3, "XMUN_DEST"),
+              "UF_DEST" = COALESCE($4, "UF_DEST")
+        WHERE "TENANT_ID" = $1 AND "CD_NFE" = $2::integer`,
+      [tenantId, cdNfe, mun, uf]
+    );
+  } catch (e) {
+    if (e && e.code === '42703') return;
+    console.error('[WMS recebimento] cidade do destinatário:', e && e.message);
+  }
+}
+
+async function ligarEmbarcadorDaCarga(tid, sg, lote, nota) {
+  if (!lote || !lote.cdLote || !nota) return;
+  try {
+    const cd = await embarcadorXml.garantirEmbarcadorDoEmitente(tid, sg, {
+      cnpj: nota.cnpj_emitente,
+      nome: nota.xnome_emit,
+      fantasia: nota.xfant_emit,
+      endereco: nota.xlgr_emit,
+      numero: nota.nro_emit,
+      complemento: nota.xcpl_emit,
+      bairro: nota.xbairro_emit,
+      cep: nota.cep_emit,
+      fone: nota.fone_emit,
+    });
+    if (cd) await embarcadorXml.atribuirEmbarcadorSeVazio(tid, lote.cdLote, cd);
+  } catch (e) {
+    console.error('[WMS crossdock] embarcador do XML:', e && e.message);
+  }
+}
+
+async function vincularNotaNaCarga(tid, sg, cdNfe, lote) {
+  if (!lote || (!lote.cdLote && !lote.avisoLote)) return null;
+  if (!lote.cdLote) return lote.avisoLote;
+  try {
+    await crossdock.vincularNfes(tid, sg, lote.cdLote, [cdNfe]);
+    return null;
+  } catch (eVinc) {
+    return 'NF importada, mas não vinculou na carga: ' + (eVinc.message || '');
+  }
+}
+
+function corpoNotaImportada(row, info) {
+  const cdDono = info.cdDono;
+  return {
+    arquivo: info.arquivo,
+    ...row,
+    jaExistia: !!info.jaExistia,
+    avisoCarga: info.avisoCarga,
+    produtosImportados: info.produtos,
+    donoOrigem: info.donoOrigem,
+    donoVinculado:
+      cdDono != null
+        ? {
+            CD_DONO: cdDono,
+            CODIGO: info.donoInferido ? info.donoInferido.CODIGO : null,
+            NOME: info.donoInferido ? info.donoInferido.NOME : null,
+          }
+        : null,
+    avisoProdutos:
+      cdDono == null
+        ? 'Não foi possível vincular automaticamente pelo CNPJ do destinatário; importe novamente selecionando o dono do estoque para habilitar auto-cadastro.'
+        : null,
+  };
+}
 
 function importarXml(req, res) {
   uploadMiddleware(req, res, async (err) => {
     if (err) {
       return res.status(400).json({ error: err.message || 'Falha no upload.' });
     }
-    if (!req.file || !req.file.buffer) {
-      return res.status(400).json({ error: 'Envie o arquivo XML no campo "arquivo".' });
+    const files = arquivosXmlDoUpload(req);
+    if (!files.length) {
+      return res.status(400).json({ error: 'Envie o arquivo XML no campo "arquivo" ou "arquivos".' });
     }
     const tid = tenantIdForRequest(req);
     const sg = getSgUser(req);
@@ -937,128 +1215,83 @@ function importarXml(req, res) {
       const ok = await assertDonoTenant(tid, cdDono);
       if (!ok) return res.status(400).json({ error: 'Dono do estoque não encontrado para este tenant.' });
     }
-    let xmlStr;
+    let cdEmbarcador = req.body.cdEmbarcador ?? req.body.CD_EMBARCADOR ?? req.body.cd_embarcador;
+    if (cdEmbarcador === '' || cdEmbarcador === undefined) cdEmbarcador = null;
+    else cdEmbarcador = Number(cdEmbarcador);
+    if (cdEmbarcador != null && !Number.isFinite(cdEmbarcador)) {
+      return res.status(400).json({ error: 'Embarcador inválido.' });
+    }
+    const codigoCarga = String((req.body && (req.body.codigoCarga || req.body.CODIGO_CARGA)) || '').trim();
+    let lote;
     try {
-      xmlStr = req.file.buffer.toString('utf8');
+      lote = await resolverLoteImportacao(tid, codigoCarga);
     } catch (e) {
-      return res.status(400).json({ error: 'Não foi possível ler o XML.' });
-    }
-    const parsed = parseNfeXml(xmlStr);
-    if (parsed.err) {
-      return res.status(422).json({ error: parsed.err });
-    }
-    const d = parsed.ok;
-    let donoOrigem = 'manual';
-    let donoInferido = null;
-    if (cdDono == null) {
-      const infer = await resolveDonoByDestinatarioCnpj(tid, d.cnpj_dest);
-      if (infer.status === 'ok') {
-        cdDono = infer.cdDono;
-        donoOrigem = 'destinatario-cnpj';
-        donoInferido = infer.dono;
-      } else if (infer.status === 'ambiguo') {
-        return res.status(409).json({
-          error:
-            'Destinatário da NF-e corresponde a mais de um dono do estoque ativo com o mesmo CNPJ. Selecione o dono manualmente na importação.',
-        });
-      } else {
-        donoOrigem = infer.status;
-      }
-    }
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      const r = await client.query(
-        `INSERT INTO "WMS_NFE_ENTRADA" (
-          "TENANT_ID", "CD_DONO", "CHAVE_NFE", "NUMERO_NF", "SERIE", "DH_EMISSAO",
-          "CNPJ_EMITENTE", "XNOME_EMIT", "CNPJ_DEST", "XNOME_DEST", "Q_ITENS", "LINHAS_JSON", "SG_USER"
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13)
-        RETURNING "CD_NFE", "CHAVE_NFE", "NUMERO_NF", "SERIE", "Q_ITENS", "DH_IMPORTACAO"`,
-        [
-          tid,
-          cdDono,
-          d.chave,
-          d.numero_nf || null,
-          d.serie || null,
-          d.dh_emissao,
-          d.cnpj_emitente || null,
-          d.xnome_emit || null,
-          d.cnpj_dest || null,
-          d.xnome_dest || null,
-          d.q_itens,
-          JSON.stringify(d.linhas_json),
-          sg,
-        ]
-      );
-      let produtos = null;
-      if (cdDono != null) {
-        produtos = await upsertProdutosFromNfe(client, tid, cdDono, d.linhas_json, sg);
-      }
-      await client.query('COMMIT');
-      let avisoCarga = null;
-      const codigoCarga = String((req.body && (req.body.codigoCarga || req.body.CODIGO_CARGA)) || '').trim();
-      if (codigoCarga) {
-        try {
-          const loteCarga = await pool.query(
-            `SELECT "CD_LOTE" FROM "WMS_CROSSDOCK_LOTE"
-              WHERE "TENANT_ID" = $1 AND "CODIGO" = $2 AND "FGACTIVE" = 'S'`,
-            [tid, codigoCarga]
-          );
-          if (!loteCarga.rows[0]) {
-            avisoCarga = 'NF importada. A carga ' + codigoCarga + ' não foi encontrada para vincular.';
-          } else {
-            await crossdock.vincularNfes(tid, sg, loteCarga.rows[0].CD_LOTE, [r.rows[0].CD_NFE]);
-          }
-        } catch (eVinc) {
-          avisoCarga = 'NF importada, mas não vinculou na carga: ' + (eVinc.message || '');
-        }
-      }
-      res.status(201).json({
-        ...r.rows[0],
-        avisoCarga,
-        produtosImportados: produtos,
-        donoOrigem,
-        donoVinculado:
-          cdDono != null
-            ? {
-                CD_DONO: cdDono,
-                CODIGO: donoInferido ? donoInferido.CODIGO : null,
-                NOME: donoInferido ? donoInferido.NOME : null,
-              }
-            : null,
-        avisoProdutos:
-          cdDono == null
-            ? 'Não foi possível vincular automaticamente pelo CNPJ do destinatário; importe novamente selecionando o dono do estoque para habilitar auto-cadastro.'
-            : null,
-      });
-    } catch (e) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (_) {}
       if (schemaMissing(e)) {
         return res.status(503).json({
           error:
             'Estrutura WMS de recebimento/produto desatualizada. Execute backend/scripts/wms_nfe_entrada_postgres.sql e backend/scripts/wms_produtos_dono_postgres.sql.',
         });
       }
-      if (e.code === '23505') {
-        const existente = await buscarNfeEntradaPorChave(tid, d.chave);
-        return res.status(409).json({
-          error: 'Esta NF-e (chave) já foi importada para este tenant.',
-          existing: existente,
-          hint: existente
-            ? `Registro CD_NFE ${existente.CD_NFE}. Use a chave nos filtros (deixe dono e datas em branco) ou abra pelo grid.`
-            : 'A chave já existe no banco; filtre pela chave completa (44 dígitos) sem restringir o dono.',
+      console.error('[WMS recebimento] importar lote:', e);
+      return res.status(500).json({ error: 'Erro ao gravar importação.' });
+    }
+    if (lote && lote.cdLote && String(lote.tpFluxo || 'ENTRADA').toUpperCase() !== 'SAIDA') {
+      const embarcadorEfetivo = cdEmbarcador != null ? cdEmbarcador : lote.cdEmbarcador;
+      const bloqueio = cargaCross.bloqueioImportacaoEntrada(lote.tpFluxo, cdDono, embarcadorEfetivo);
+      if (bloqueio) return res.status(400).json({ error: bloqueio });
+      if (cdEmbarcador != null) {
+        try {
+          await cargaCross.gravarEmbarcadorInformado(tid, lote.cdLote, cdEmbarcador);
+          lote.cdEmbarcador = cdEmbarcador;
+        } catch (eEmb) {
+          if (eEmb && eEmb.status) return res.status(eEmb.status).json({ error: eEmb.message });
+          console.error('[WMS recebimento] embarcador da entrada:', eEmb);
+          return res.status(500).json({ error: 'Erro ao gravar o embarcador desta entrada.' });
+        }
+      }
+    }
+    if (files.length === 1) {
+      try {
+        const body = await importarUmArquivoEntrada(tid, sg, files[0], cdDono, lote);
+        return res.status(201).json(body);
+      } catch (e) {
+        if (e.status) return res.status(e.status).json(e.body || { error: e.message });
+        console.error('[WMS recebimento] importar:', e);
+        return res.status(500).json({ error: 'Erro ao gravar importação.' });
+      }
+    }
+    const sucessos = [];
+    const erros = [];
+    for (const file of files) {
+      const nome = file.originalname || 'arquivo.xml';
+      try {
+        sucessos.push(await importarUmArquivoEntrada(tid, sg, file, cdDono, lote));
+      } catch (e) {
+        if (e.schema || e.status === 503) {
+          return res.status(503).json(
+            e.body || {
+              error:
+                'Estrutura WMS de recebimento/produto desatualizada. Execute backend/scripts/wms_nfe_entrada_postgres.sql e backend/scripts/wms_produtos_dono_postgres.sql.',
+            }
+          );
+        }
+        erros.push({
+          arquivo: nome,
+          error: (e.body && e.body.error) || e.message || 'Erro ao importar XML.',
         });
       }
-      if (e.code === '23503') {
-        return res.status(400).json({ error: 'Referência inválida (dono do estoque).' });
-      }
-      console.error('[WMS recebimento] importar:', e);
-      res.status(500).json({ error: 'Erro ao gravar importação.' });
-    } finally {
-      client.release();
     }
+    return res.status(200).json({
+      ok: sucessos.length > 0,
+      totalArquivos: files.length,
+      importados: sucessos.length,
+      comErro: erros.length,
+      sucessos,
+      erros,
+      mensagem: sucessos.length
+        ? null
+        : 'Nenhum XML novo foi importado (verifique os erros por arquivo).',
+    });
   });
 }
 
@@ -1882,6 +2115,143 @@ async function salvarConferencia(req, res) {
   }
 }
 
+/** Mesma gravação do Encerrar NF: conferência, status e o primeiro encerramento. */
+async function persistirEncerramentoDocumento(
+  tid,
+  sg,
+  cd,
+  cdDonoEnc,
+  payloadEnc,
+  deparaUpsertEnc,
+  nmConfEnc,
+  dtRecebimento,
+  liberacaoEnc
+) {
+  const fgConferidoEnc = payloadEnc.length > 0 ? 'S' : 'N';
+  const clientEnc = await pool.connect();
+  try {
+    await clientEnc.query('BEGIN');
+    if (deparaUpsertEnc.length) {
+      const uniqDep = new Map();
+      deparaUpsertEnc.forEach((d) => {
+        uniqDep.set(d.codigoExterno, d);
+      });
+      for (const d of uniqDep.values()) {
+        const hitDepEnc = await resolverProdutoEstoque(clientEnc, tid, cdDonoEnc, d.codigoProduto, {
+          codigoExterno: d.codigoExterno,
+        });
+        if (hitDepEnc) d.codigoProduto = hitDepEnc.codigoEstoque;
+        const rUpDep = await clientEnc.query(
+          `UPDATE "WMS_DEPARA_PRODUTO"
+              SET "CODIGO_INTERNO" = $4::text,
+                  "FATOR_CONVERSAO" = $5::numeric,
+                  "FGACTIVE" = 'S',
+                  "DH_MAINTENANCE" = CURRENT_TIMESTAMP,
+                  "SG_USER" = $6::text
+            WHERE "TENANT_ID" = $1
+              AND "CD_DONO" = $2::integer
+              AND LOWER(TRIM("CODIGO_EXTERNO")) = LOWER(TRIM($3::text))`,
+          [tid, cdDonoEnc, d.codigoExterno, d.codigoProduto, d.fator, sg]
+        );
+        if (rUpDep.rowCount > 0) continue;
+        await clientEnc.query(
+          `INSERT INTO "WMS_DEPARA_PRODUTO"
+            ("TENANT_ID", "CD_DONO", "CODIGO_EXTERNO", "CODIGO_INTERNO", "FATOR_CONVERSAO", "FGACTIVE", "SG_USER")
+           VALUES ($1, $2::integer, $3::text, $4::text, $5::numeric, 'S', $6::text)`,
+          [tid, cdDonoEnc, d.codigoExterno, d.codigoProduto, d.fator, sg]
+        );
+      }
+    }
+    await clientEnc.query(
+      `UPDATE "WMS_NFE_ENTRADA"
+       SET "CONFERENCIA_JSON" = $3::jsonb,
+           "FG_CONFERIDO" = $4::char(1),
+           "DH_CONFERENCIA" = CASE WHEN $4::char(1) = 'S'::char(1) THEN CURRENT_TIMESTAMP ELSE NULL END,
+           "SG_USER_CONFERENCIA" = $5::text,
+           "NM_CONFERENTE" = $6::text,
+           "DT_RECEBIMENTO" = $7::date
+     WHERE "CD_NFE" = $1::integer AND "TENANT_ID" = $2`,
+      [cd, tid, JSON.stringify(payloadEnc), fgConferidoEnc, sg, nmConfEnc, dtRecebimento]
+    );
+    /** Preserva a data do PRIMEIRO encerramento (DH_PRIMEIRO_ENCERRAMENTO).
+     *  Sem isso, cada reabertura + reencerramento sobrescreve a data e o
+     *  relatório de Movimentação "anda no tempo". O COALESCE garante:
+     *    - 1ª vez: copia o CURRENT_TIMESTAMP.
+     *    - Reaberturas seguintes: mantém o valor original.
+     *  Se a coluna não existir (schema antigo), o try/catch abaixo
+     *  cai num fallback sem ela. */
+    let r;
+    try {
+      r = await clientEnc.query(
+        `UPDATE "WMS_NFE_ENTRADA"
+          SET "ST_RECEBIMENTO" = 'ENCERRADA',
+              "DH_ENCERRAMENTO" = CURRENT_TIMESTAMP,
+              "DH_PRIMEIRO_ENCERRAMENTO" = COALESCE("DH_PRIMEIRO_ENCERRAMENTO", CURRENT_TIMESTAMP),
+              "SG_USER_ENCERRAMENTO" = $3::text
+        WHERE "CD_NFE" = $1::integer
+          AND "TENANT_ID" = $2
+          AND COALESCE("ST_RECEBIMENTO", 'ABERTA') <> 'ENCERRADA'
+      RETURNING "CD_NFE", "ST_RECEBIMENTO", "DH_ENCERRAMENTO", "DH_PRIMEIRO_ENCERRAMENTO", "DT_RECEBIMENTO"`,
+        [cd, tid, sg]
+      );
+    } catch (errCol) {
+      if (errCol && errCol.code === '42703') {
+        /** Schema antigo sem DH_PRIMEIRO_ENCERRAMENTO — funciona com o
+         *  comportamento antigo. Operador deve rodar
+         *  `adicionar_dh_primeiro_encerramento_nfe_postgres.sql`. */
+        r = await clientEnc.query(
+          `UPDATE "WMS_NFE_ENTRADA"
+            SET "ST_RECEBIMENTO" = 'ENCERRADA',
+                "DH_ENCERRAMENTO" = CURRENT_TIMESTAMP,
+                "SG_USER_ENCERRAMENTO" = $3::text
+          WHERE "CD_NFE" = $1::integer
+            AND "TENANT_ID" = $2
+            AND COALESCE("ST_RECEBIMENTO", 'ABERTA') <> 'ENCERRADA'
+        RETURNING "CD_NFE", "ST_RECEBIMENTO", "DH_ENCERRAMENTO", "DT_RECEBIMENTO"`,
+          [cd, tid, sg]
+        );
+      } else {
+        throw errCol;
+      }
+    }
+    if (!r.rows.length) {
+      await clientEnc.query('ROLLBACK');
+      const chk = await pool.query(
+        `SELECT "CD_NFE", "ST_RECEBIMENTO" FROM "WMS_NFE_ENTRADA" WHERE "CD_NFE" = $1::integer AND "TENANT_ID" = $2`,
+        [cd, tid]
+      );
+      if (!chk.rows.length) return { ok: false, status: 404, error: 'Documento não encontrado.' };
+      return { ok: false, status: 409, error: 'NF-e já está encerrada.' };
+    }
+    if (liberacaoEnc && liberacaoEnc.autorizador) {
+      try {
+        await gravarLiberacaoValidadeRecebimento(clientEnc, {
+          tenantId: tid,
+          cdNfe: cd,
+          cdDono: cdDonoEnc,
+          tpAcao: 'ENCERRAR',
+          nuDiasMin: liberacaoEnc.nuDiasMin,
+          falhasMin: liberacaoEnc.falhasMin,
+          justificativa: liberacaoEnc.justificativa,
+          sgOperador: sg,
+          autorizador: liberacaoEnc.autorizador,
+        });
+      } catch (insE) {
+        if (!schemaMissing(insE)) throw insE;
+      }
+    }
+    await clientEnc.query('COMMIT');
+    return { ok: true, documento: r.rows[0] };
+  } catch (eEnc) {
+    try {
+      await clientEnc.query('ROLLBACK');
+    } catch (_) {}
+    throw eEnc;
+  } finally {
+    clientEnc.release();
+  }
+}
+
 async function encerrarRecebimento(req, res) {
   try {
     const tid = tenantIdForRequest(req);
@@ -2047,129 +2417,19 @@ async function encerrarRecebimento(req, res) {
       }
     }
 
-    const fgConferidoEnc = payloadEnc.length > 0 ? 'S' : 'N';
-    const clientEnc = await pool.connect();
-    try {
-      await clientEnc.query('BEGIN');
-      if (deparaUpsertEnc.length) {
-        const uniqDep = new Map();
-        deparaUpsertEnc.forEach((d) => {
-          uniqDep.set(d.codigoExterno, d);
-        });
-        for (const d of uniqDep.values()) {
-          const hitDepEnc = await resolverProdutoEstoque(clientEnc, tid, cdDonoEnc, d.codigoProduto, {
-            codigoExterno: d.codigoExterno,
-          });
-          if (hitDepEnc) d.codigoProduto = hitDepEnc.codigoEstoque;
-          const rUpDep = await clientEnc.query(
-            `UPDATE "WMS_DEPARA_PRODUTO"
-                SET "CODIGO_INTERNO" = $4::text,
-                    "FATOR_CONVERSAO" = $5::numeric,
-                    "FGACTIVE" = 'S',
-                    "DH_MAINTENANCE" = CURRENT_TIMESTAMP,
-                    "SG_USER" = $6::text
-              WHERE "TENANT_ID" = $1
-                AND "CD_DONO" = $2::integer
-                AND LOWER(TRIM("CODIGO_EXTERNO")) = LOWER(TRIM($3::text))`,
-            [tid, cdDonoEnc, d.codigoExterno, d.codigoProduto, d.fator, sg]
-          );
-          if (rUpDep.rowCount > 0) continue;
-          await clientEnc.query(
-            `INSERT INTO "WMS_DEPARA_PRODUTO"
-              ("TENANT_ID", "CD_DONO", "CODIGO_EXTERNO", "CODIGO_INTERNO", "FATOR_CONVERSAO", "FGACTIVE", "SG_USER")
-             VALUES ($1, $2::integer, $3::text, $4::text, $5::numeric, 'S', $6::text)`,
-            [tid, cdDonoEnc, d.codigoExterno, d.codigoProduto, d.fator, sg]
-          );
-        }
-      }
-      await clientEnc.query(
-        `UPDATE "WMS_NFE_ENTRADA"
-         SET "CONFERENCIA_JSON" = $3::jsonb,
-             "FG_CONFERIDO" = $4::char(1),
-             "DH_CONFERENCIA" = CASE WHEN $4::char(1) = 'S'::char(1) THEN CURRENT_TIMESTAMP ELSE NULL END,
-             "SG_USER_CONFERENCIA" = $5::text,
-             "NM_CONFERENTE" = $6::text,
-             "DT_RECEBIMENTO" = $7::date
-       WHERE "CD_NFE" = $1::integer AND "TENANT_ID" = $2`,
-        [cd, tid, JSON.stringify(payloadEnc), fgConferidoEnc, sg, nmConfEnc, dtRecEnc.value]
-      );
-      /** Preserva a data do PRIMEIRO encerramento (DH_PRIMEIRO_ENCERRAMENTO).
-       *  Sem isso, cada reabertura + reencerramento sobrescreve a data e o
-       *  relatório de Movimentação "anda no tempo". O COALESCE garante:
-       *    - 1ª vez: copia o CURRENT_TIMESTAMP.
-       *    - Reaberturas seguintes: mantém o valor original.
-       *  Se a coluna não existir (schema antigo), o try/catch abaixo
-       *  cai num fallback sem ela. */
-      let r;
-      try {
-        r = await clientEnc.query(
-          `UPDATE "WMS_NFE_ENTRADA"
-            SET "ST_RECEBIMENTO" = 'ENCERRADA',
-                "DH_ENCERRAMENTO" = CURRENT_TIMESTAMP,
-                "DH_PRIMEIRO_ENCERRAMENTO" = COALESCE("DH_PRIMEIRO_ENCERRAMENTO", CURRENT_TIMESTAMP),
-                "SG_USER_ENCERRAMENTO" = $3::text
-          WHERE "CD_NFE" = $1::integer
-            AND "TENANT_ID" = $2
-            AND COALESCE("ST_RECEBIMENTO", 'ABERTA') <> 'ENCERRADA'
-        RETURNING "CD_NFE", "ST_RECEBIMENTO", "DH_ENCERRAMENTO", "DH_PRIMEIRO_ENCERRAMENTO", "DT_RECEBIMENTO"`,
-          [cd, tid, sg]
-        );
-      } catch (errCol) {
-        if (errCol && errCol.code === '42703') {
-          /** Schema antigo sem DH_PRIMEIRO_ENCERRAMENTO — funciona com o
-           *  comportamento antigo. Operador deve rodar
-           *  `adicionar_dh_primeiro_encerramento_nfe_postgres.sql`. */
-          r = await clientEnc.query(
-            `UPDATE "WMS_NFE_ENTRADA"
-              SET "ST_RECEBIMENTO" = 'ENCERRADA',
-                  "DH_ENCERRAMENTO" = CURRENT_TIMESTAMP,
-                  "SG_USER_ENCERRAMENTO" = $3::text
-            WHERE "CD_NFE" = $1::integer
-              AND "TENANT_ID" = $2
-              AND COALESCE("ST_RECEBIMENTO", 'ABERTA') <> 'ENCERRADA'
-          RETURNING "CD_NFE", "ST_RECEBIMENTO", "DH_ENCERRAMENTO", "DT_RECEBIMENTO"`,
-            [cd, tid, sg]
-          );
-        } else {
-          throw errCol;
-        }
-      }
-      if (!r.rows.length) {
-        await clientEnc.query('ROLLBACK');
-        const chk = await pool.query(
-          `SELECT "CD_NFE", "ST_RECEBIMENTO" FROM "WMS_NFE_ENTRADA" WHERE "CD_NFE" = $1::integer AND "TENANT_ID" = $2`,
-          [cd, tid]
-        );
-        if (!chk.rows.length) return res.status(404).json({ error: 'Documento não encontrado.' });
-        return res.status(409).json({ error: 'NF-e já está encerrada.' });
-      }
-      if (liberacaoEnc && liberacaoEnc.autorizador) {
-        try {
-          await gravarLiberacaoValidadeRecebimento(clientEnc, {
-            tenantId: tid,
-            cdNfe: cd,
-            cdDono: cdDonoEnc,
-            tpAcao: 'ENCERRAR',
-            nuDiasMin: liberacaoEnc.nuDiasMin,
-            falhasMin: liberacaoEnc.falhasMin,
-            justificativa: liberacaoEnc.justificativa,
-            sgOperador: sg,
-            autorizador: liberacaoEnc.autorizador,
-          });
-        } catch (insE) {
-          if (!schemaMissing(insE)) throw insE;
-        }
-      }
-      await clientEnc.query('COMMIT');
-      return res.json({ ok: true, documento: r.rows[0] });
-    } catch (eEnc) {
-      try {
-        await clientEnc.query('ROLLBACK');
-      } catch (_) {}
-      throw eEnc;
-    } finally {
-      clientEnc.release();
-    }
+    const gravado = await persistirEncerramentoDocumento(
+      tid,
+      sg,
+      cd,
+      cdDonoEnc,
+      payloadEnc,
+      deparaUpsertEnc,
+      nmConfEnc,
+      dtRecEnc.value,
+      liberacaoEnc
+    );
+    if (!gravado.ok) return res.status(gravado.status || 400).json({ error: gravado.error });
+    return res.json({ ok: true, documento: gravado.documento });
   } catch (e) {
     if (schemaMissing(e)) {
       return res.status(503).json({
@@ -2262,7 +2522,20 @@ async function criarLoteCrossdock(req, res) {
 async function listarLotesCrossdock(req, res) {
   try {
     const tid = tenantIdForRequest(req);
-    const rows = await crossdock.listarLotes(tid, { fase: req.query?.fase, codigo: req.query?.codigo });
+    const rows = await crossdock.listarLotes(tid, {
+      fase: req.query?.fase,
+      codigo: req.query?.codigo,
+      nome: req.query?.nome,
+      nf: req.query?.nf,
+      placa: req.query?.placa,
+      fluxo: req.query?.fluxo,
+      pasta: req.query?.pasta,
+      status: req.query?.status,
+      modo: req.query?.modo,
+      embarcador: req.query?.embarcador,
+      chegadaDe: req.query?.chegadaDe,
+      chegadaAte: req.query?.chegadaAte,
+    });
     return res.json(rows);
   } catch (e) {
     return responderCrossdock(res, e, 'listarLotesCrossdock', 'Erro ao listar lotes crossdocking.');
@@ -2312,6 +2585,25 @@ async function desvincularNfesLote(req, res) {
     });
   } catch (e) {
     return responderCrossdock(res, e, 'desvincularNfesLote', 'Erro ao desvincular NF-e do lote.');
+  }
+}
+
+async function definirPastaLote(req, res) {
+  try {
+    const tid = tenantIdForRequest(req);
+    const sg = getSgUser(req);
+    if (!sg) return res.status(401).json({ error: 'Não autorizado.' });
+    const cdLote = parseInt(req.params.cdLote, 10);
+    const fechar = !!(req.body && (req.body.fechar === true || req.body.fechar === 'S'));
+    const lote = await crossdock.definirPasta(tid, sg, cdLote, fechar);
+    return res.json({ ok: true, lote });
+  } catch (e) {
+    if (schemaMissing(e) && /FG_PASTA/i.test(String(e.message || ''))) {
+      return res.status(503).json({
+        error: 'Estrutura de crossdocking desatualizada. Execute backend/scripts/adicionar_wms_crossdock_pasta_postgres.sql.',
+      });
+    }
+    return responderCrossdock(res, e, 'definirPastaLote', 'Erro ao fechar a pasta da carreta.');
   }
 }
 
@@ -2402,6 +2694,291 @@ async function buscarProdutosSugestaoRecebimento(req, res) {
   }
 }
 
+function motivoEncerrarCarreta(erro) {
+  const t = String(erro || '');
+  if (/informe produto/i.test(t) || /não encontrado para o dono/i.test(t)) return 'Produto sem cadastro no dono';
+  if (/lote é obrigatório/i.test(t)) return 'Lote obrigatório';
+  if (/validade é obrigatória/i.test(t)) return 'Validade obrigatória';
+  if (/mínimo/i.test(t)) return 'Validade abaixo do mínimo do dono';
+  return t.slice(0, 180) || 'Não encerrada';
+}
+
+function agruparPendenciasCarreta(abertas) {
+  const map = new Map();
+  for (const item of abertas) {
+    const g = map.get(item.motivo) || { motivo: item.motivo, qtd: 0, notas: [] };
+    g.qtd += 1;
+    if (g.notas.length < 3) g.notas.push(String(item.numero));
+    map.set(item.motivo, g);
+  }
+  return Array.from(map.values());
+}
+
+async function completarPayloadEncerramento(tid, cdDono, payloadEnc) {
+  const vr = await validarItensConferenciaComCadastro(tid, cdDono, payloadEnc);
+  if (!vr.ok) return { ok: false, motivo: motivoEncerrarCarreta(vr.error) };
+  const mapsEnc = vr.maps;
+  if (mapsEnc) {
+    for (const p of payloadEnc) {
+      if (!itemTemDadosConferencia(p)) continue;
+      const cfg = await resolverCfgProdutoItemCompleto(pool, tid, cdDono, p, mapsEnc);
+      if (!cfg) {
+        if (p.codigoProduto) return { ok: false, motivo: 'Produto sem cadastro no dono' };
+        continue;
+      }
+      p.cdProduto = parseInt(cfg.CD_PRODUTO, 10);
+      p.codigoProduto = String(cfg.CODIGO || p.codigoProduto || '').trim() || p.codigoProduto;
+      if (
+        (p.fatorConversao == null || Number(p.fatorConversao) === 0) &&
+        cfg.FATOR_CONVERSAO != null &&
+        Number(cfg.FATOR_CONVERSAO) > 0
+      ) {
+        p.fatorConversao = Number(cfg.FATOR_CONVERSAO);
+        const qtd = p.qtdRecebida != null ? Number(p.qtdRecebida) : null;
+        if (qtd != null && !Number.isNaN(qtd)) {
+          p.qtdConvertida = Number((qtd * p.fatorConversao).toFixed(6));
+        }
+      }
+    }
+  }
+  let diasMin = DEFAULT_MIN_DIAS_VALID_RECEB;
+  try {
+    diasMin = await obterDiasMinValidadeRecebimentoDono(tid, cdDono);
+  } catch (e) {
+    if (schemaMissing(e)) return { ok: false, motivo: 'Cadastro de dono desatualizado' };
+    throw e;
+  }
+  for (const item of payloadEnc) {
+    const nItem = item && item.nItem != null ? String(item.nItem) : '?';
+    const v = validarValidadeMinimaDonoItem({
+      nItem,
+      validadeRaw: item && item.validade,
+      diasMinDono: diasMin,
+    });
+    if (!v.ok) return { ok: false, motivo: motivoEncerrarCarreta(v.error) };
+  }
+  return { ok: true, payload: payloadEnc };
+}
+
+/** Encerra as notas da entrada de uma carreta com a mesma gravação do Encerrar NF. */
+async function encerrarNotasCarreta(req, res) {
+  try {
+    const tid = tenantIdForRequest(req);
+    const sg = getSgUser(req);
+    if (!sg) return res.status(401).json({ error: 'Não autorizado.' });
+    const cdLote = parseInt(req.params.cdLote, 10);
+    if (!Number.isFinite(cdLote)) return res.status(400).json({ error: 'Código inválido.' });
+    const nm = String(req.body && req.body.nmConferente != null ? req.body.nmConferente : '').trim().slice(0, 120);
+    if (!nm) return res.status(400).json({ error: 'Informe o conferente.' });
+
+    let lote;
+    try {
+      lote = await pool.query(
+        `SELECT "CD_LOTE",
+                COALESCE("TP_FLUXO", 'ENTRADA') AS "TP_FLUXO",
+                COALESCE("MODO_RECEBIMENTO", 'POR_NF') AS "MODO_RECEBIMENTO",
+                "DT_CHEGADA"
+           FROM "WMS_CROSSDOCK_LOTE"
+          WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2 AND "FGACTIVE" = 'S'`,
+        [cdLote, tid]
+      );
+    } catch (eLote) {
+      if (eLote && eLote.code === '42703' && /TP_FLUXO/i.test(String(eLote.message || ''))) {
+        lote = await pool.query(
+          `SELECT "CD_LOTE",
+                  'ENTRADA' AS "TP_FLUXO",
+                  COALESCE("MODO_RECEBIMENTO", 'POR_NF') AS "MODO_RECEBIMENTO",
+                  "DT_CHEGADA"
+             FROM "WMS_CROSSDOCK_LOTE"
+            WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2 AND "FGACTIVE" = 'S'`,
+          [cdLote, tid]
+        );
+      } else {
+        throw eLote;
+      }
+    }
+    if (!lote.rows.length) return res.status(404).json({ error: 'Carga não encontrada.' });
+    const carga = lote.rows[0];
+    if (String(carga.TP_FLUXO || 'ENTRADA').toUpperCase() === 'SAIDA') {
+      return res.status(400).json({
+        error: 'Encerrar notas vale para a entrada. Na saída a nota já entrou no saldo.',
+      });
+    }
+    if (!carga.DT_CHEGADA) {
+      return res.status(400).json({ error: 'Informe a chegada e grave a carga antes de encerrar as notas.' });
+    }
+    const dt = await pool.query(
+      `SELECT to_char("DT_CHEGADA" AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS d
+         FROM "WMS_CROSSDOCK_LOTE"
+        WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2`,
+      [cdLote, tid]
+    );
+    const dtRec = parseDtRecebimentoBody({ dtRecebimento: dt.rows[0] && dt.rows[0].d }, { obrigatoria: true });
+    if (!dtRec.ok) return res.status(dtRec.status || 400).json({ error: dtRec.error });
+
+    if (String(carga.MODO_RECEBIMENTO || 'POR_NF').toUpperCase() === 'BLOCADO_SKU') {
+      const cargaSvc = require('../services/wms-crossdock-carga.service');
+      const lista = await cargaSvc.listagemSku(tid, cdLote);
+      if (!lista.pulada && !lista.bate) {
+        return res.status(400).json({ error: 'A conferência geral não bate. As notas não foram encerradas.' });
+      }
+    }
+
+    const notas = await pool.query(
+      `SELECT n."CD_NFE", n."FG_FISICA", e."NUMERO_NF", e."ST_RECEBIMENTO",
+              e."CD_DONO", e."LINHAS_JSON", e."CONFERENCIA_JSON"
+         FROM "WMS_CROSSDOCK_LOTE_NFE" n
+         JOIN "WMS_NFE_ENTRADA" e
+           ON e."CD_NFE" = n."CD_NFE" AND e."TENANT_ID" = n."TENANT_ID"
+        WHERE n."CD_LOTE" = $1::integer AND n."TENANT_ID" = $2 AND n."DH_DESVINCULO" IS NULL
+        ORDER BY e."NUMERO_NF", n."CD_NFE"`,
+      [cdLote, tid]
+    );
+
+    const pendentesDoca = notas.rows.filter(
+      (nota) => String(nota.ST_RECEBIMENTO || 'ABERTA').trim().toUpperCase() !== 'ENCERRADA'
+    );
+    const semMarcaDoca = pendentesDoca.filter(
+      (nota) => String(nota.FG_FISICA || 'N').trim().toUpperCase() !== 'S'
+    );
+    if (pendentesDoca.length && semMarcaDoca.length === pendentesDoca.length) {
+      return res.status(400).json({
+        error:
+          'Marque as notas na doca antes de encerrar. Nenhuma nota está conferida, então nenhuma seria encerrada.',
+      });
+    }
+
+    let encerradas = 0;
+    let jaEncerradas = 0;
+    const abertas = [];
+    for (const nota of notas.rows) {
+      const numero = nota.NUMERO_NF || String(nota.CD_NFE);
+      const st = String(nota.ST_RECEBIMENTO || 'ABERTA').trim().toUpperCase();
+      if (st === 'ENCERRADA') {
+        jaEncerradas += 1;
+        continue;
+      }
+      if (String(nota.FG_FISICA || 'N').trim().toUpperCase() !== 'S') {
+        abertas.push({ cdNfe: nota.CD_NFE, numero, motivo: 'Não marcada na doca' });
+        continue;
+      }
+      const cdDono = typeof nota.CD_DONO === 'number' ? nota.CD_DONO : parseInt(nota.CD_DONO, 10);
+      if (!Number.isFinite(cdDono)) {
+        abertas.push({ cdNfe: nota.CD_NFE, numero, motivo: 'Nota sem dono do estoque' });
+        continue;
+      }
+      const linhas = Array.isArray(nota.LINHAS_JSON) ? nota.LINHAS_JSON : [];
+      const confSalva = parseConferenciaJsonArmazenada(nota.CONFERENCIA_JSON).filter(itemTemDadosConferencia);
+      let payloadEnc = [];
+      let deparaUpsertEnc = [];
+      if (confSalva.length) {
+        payloadEnc = confSalva;
+      } else {
+        const itens = [];
+        let falha = null;
+        for (const ln of linhas) {
+          const nItem = String(ln.nItem ?? '').trim();
+          if (!nItem) continue;
+          const rawQtd = String(ln.qCom ?? '').trim().replace(',', '.');
+          const qtd = rawQtd === '' ? NaN : Number(rawQtd);
+          if (!Number.isFinite(qtd) || qtd < 0) {
+            falha = 'Quantidade do XML inválida';
+            break;
+          }
+          const cProd = String(ln.cProd || '').trim();
+          let codigoProduto = '';
+          if (cProd) {
+            const hit = await resolverProdutoEstoque(pool, tid, cdDono, cProd, { codigoExterno: cProd });
+            if (hit && hit.codigoEstoque) codigoProduto = hit.codigoEstoque;
+          }
+          itens.push({ nItem, qtdRecebida: qtd, codigoProduto });
+        }
+        if (falha) {
+          abertas.push({ cdNfe: nota.CD_NFE, numero, motivo: falha });
+          continue;
+        }
+        if (!itens.length) {
+          abertas.push({ cdNfe: nota.CD_NFE, numero, motivo: 'Nota sem itens' });
+          continue;
+        }
+        const montado = await montarPayloadConferenciaItens(tid, cdDono, linhas, itens, sg);
+        if (!montado.ok) {
+          abertas.push({ cdNfe: nota.CD_NFE, numero, motivo: motivoEncerrarCarreta(montado.error) });
+          continue;
+        }
+        payloadEnc = montado.payload;
+        deparaUpsertEnc = montado.deparaUpsertReq || [];
+      }
+      if (!payloadEnc.length) {
+        abertas.push({ cdNfe: nota.CD_NFE, numero, motivo: 'Nenhum item conferido' });
+        continue;
+      }
+      const semQtd = identificarItensSemQtdRecebida(payloadEnc);
+      if (semQtd.length) {
+        abertas.push({ cdNfe: nota.CD_NFE, numero, motivo: 'Item sem quantidade recebida' });
+        continue;
+      }
+      const pronto = await completarPayloadEncerramento(tid, cdDono, payloadEnc);
+      if (!pronto.ok) {
+        abertas.push({ cdNfe: nota.CD_NFE, numero, motivo: pronto.motivo });
+        continue;
+      }
+      const gravado = await persistirEncerramentoDocumento(
+        tid,
+        sg,
+        nota.CD_NFE,
+        cdDono,
+        pronto.payload,
+        deparaUpsertEnc,
+        nm,
+        dtRec.value,
+        null
+      );
+      if (!gravado.ok) {
+        if (gravado.status === 409) jaEncerradas += 1;
+        else abertas.push({ cdNfe: nota.CD_NFE, numero, motivo: motivoEncerrarCarreta(gravado.error) });
+        continue;
+      }
+      encerradas += 1;
+    }
+
+    let entradaEncerrada = false;
+    if (notas.rows.length && abertas.length === 0) {
+      try {
+        await crossdock.mudarFase(tid, sg, cdLote, { fase: 'ENCERRADO' });
+        entradaEncerrada = true;
+        await pool.query(
+          `UPDATE "WMS_CROSSDOCK_LOTE"
+              SET "STATUS_CARGA" = 'CONFERIDA', "DH_MAINTENANCE" = CURRENT_TIMESTAMP
+            WHERE "CD_LOTE" = $1::integer AND "TENANT_ID" = $2
+              AND COALESCE("STATUS_CARGA", 'RECEBIDA') IN ('RECEBIDA', 'EM_CONFERENCIA')`,
+          [cdLote, tid]
+        );
+      } catch (eFase) {
+        if (eFase && eFase.code === '42703') entradaEncerrada = true;
+        else if (!(eFase && eFase.status === 409)) throw eFase;
+      }
+    }
+
+    return res.json({
+      ok: true,
+      encerradas,
+      jaEncerradas,
+      abertas: abertas.length,
+      grupos: agruparPendenciasCarreta(abertas),
+      entradaEncerrada,
+    });
+  } catch (e) {
+    if (schemaMissing(e)) {
+      return res.status(503).json({
+        error: 'Estrutura de crossdocking desatualizada. Execute os scripts da carga e do recebimento.',
+      });
+    }
+    console.error('[WMS recebimento] encerrarNotasCarreta:', e);
+    return res.status(500).json({ error: 'Erro ao encerrar as notas da carreta.' });
+  }
+}
+
 module.exports = {
   importarXml,
   resolverCodigoEstoqueRecebimento,
@@ -2417,6 +2994,7 @@ module.exports = {
   trocarDonoDocumento,
   salvarConferencia,
   encerrarRecebimento,
+  encerrarNotasCarreta,
   reabrirRecebimento,
   criarLoteCrossdock,
   listarLotesCrossdock,
@@ -2424,5 +3002,6 @@ module.exports = {
   vincularNfesLote,
   desvincularNfesLote,
   mudarFaseLote,
+  definirPastaLote,
   associarCargaLote,
 };

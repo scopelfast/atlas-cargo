@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas Cargo — Disparos</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #faf9f6;
+      --surface: #ffffff;
+      --elevated: #f5f3ee;
+      --text: #1c1a16;
+      --muted: #5d594f;
+      --subtle: #7d786c;
+      --border: #e7e3da;
+      --border-strong: #d2cdbf;
+      --accent: #506d48;
+      --accent-hover: #41573b;
+      --accent-soft: #e4ebe0;
+      --warning: #b07a2b;
+      --warning-soft: #f6edd9;
+      --danger: #a94a3c;
+      --danger-soft: #f8ebe8;
+      --info: #4a7a93;
+      --shadow: 0 1px 2px rgba(20, 18, 14, 0.05);
+      --sidebar: 250px;
+      --header: 64px;
+      --font: "Atkinson Hyperlegible", "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.4 var(--font);
+    }
+    button, select { font: inherit; color: inherit; }
+    .app { display: flex; min-height: 100%; }
+
+    .sidebar {
+      width: var(--sidebar);
+      flex: 0 0 var(--sidebar);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: var(--header);
+      padding: 0 16px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+    }
+    .modulo { padding: 14px 14px 6px; }
+    .modulo label {
+      display: block;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--subtle);
+      margin-bottom: 6px;
+    }
+    .modulo select {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    nav { padding: 8px 10px 20px; overflow: auto; }
+    .grupo {
+      margin: 14px 8px 6px;
+      font-size: 11px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--subtle);
+    }
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .item .dot {
+      width: 16px;
+      text-align: center;
+      color: var(--subtle);
+      font-size: 12px;
+    }
+    .item.ativo {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .item.ativo .dot { color: var(--accent); }
+
+    .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    header.top {
+      height: var(--header);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 20px;
+      border-bottom: 1px solid transparent;
+    }
+    .hamb {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .quem { line-height: 1.25; }
+    .quem strong { display: block; font-size: 14px; }
+    .quem span { color: var(--muted); font-size: 12px; }
+    .spacer { flex: 1; }
+    .icones { display: flex; gap: 6px; }
+    .ico {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .idioma { display: flex; gap: 4px; align-items: center; color: var(--subtle); font-size: 12px; }
+    .idioma b {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-radius: 6px;
+      padding: 4px 7px;
+    }
+    .idioma span { padding: 4px 7px; }
+    .sair {
+      border: 1px solid var(--danger);
+      color: var(--danger);
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 6px 12px;
+    }
+
+    .content { padding: 8px 22px 28px; }
+    .titulo {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 22px; margin: 0 0 2px; font-weight: 700; }
+    .titulo p { margin: 0; color: var(--muted); }
+    .quando { color: var(--subtle); font-size: 12px; white-space: nowrap; }
+
+    .grade {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+    .card h2 {
+      margin: 0;
+      padding: 14px 14px 10px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .onda-item {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 2px 10px;
+      margin: 0 8px 8px;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+    }
+    .onda-item.sel {
+      background: var(--accent-soft);
+      border-color: #d3e0cc;
+    }
+    .onda-item .rota { font-weight: 700; }
+    .onda-item .meta, .onda-item .estado { color: var(--muted); font-size: 12px; }
+    .onda-item .estado { text-align: right; }
+    .onda-item .qtd { font-weight: 700; text-align: right; }
+
+    .cabeca {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 16px 0;
+    }
+    .cabeca h2 { padding: 0; font-size: 16px; }
+    .cabeca .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .resumo { color: var(--subtle); font-size: 12px; text-align: right; }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding: 14px 16px;
+    }
+    .kpi {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 36px 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+    .bolha {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .kpi.warn .bolha { background: var(--warning-soft); color: var(--warning); }
+    .kpi.bad .bolha { background: var(--danger-soft); color: var(--danger); }
+    .kpi .nome {
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .kpi strong { display: block; font-size: 18px; line-height: 1.1; }
+    .kpi em { font-style: normal; color: var(--subtle); font-size: 12px; font-weight: 400; }
+
+    .filtros {
+      display: flex;
+      gap: 6px;
+      padding: 0 16px 12px;
+      flex-wrap: wrap;
+    }
+    .filtros span {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+    .filtros .on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--subtle);
+      font-weight: 700;
+      padding: 8px 16px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      background: #fcfbf8;
+    }
+    td {
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: 0; }
+    .pessoa { font-weight: 700; }
+    .sub { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+    .gesto {
+      display: inline-flex;
+      align-items: center;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .gesto.primario {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .gesto.atencao {
+      background: var(--warning-soft);
+      border-color: #e6d3a8;
+      color: #7a5414;
+    }
+    .gesto.erro {
+      background: var(--surface);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .arquivo {
+      margin: 0 16px 16px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--elevated);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .arquivo strong { color: var(--text); }
+    .exemplo {
+      margin-top: 10px;
+      color: var(--subtle);
+      font-size: 12px;
+    }
+    @media (max-width: 1100px) {
+      .grade, .kpis { grid-template-columns: 1fr 1fr; }
+      .sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="mark">A</span> Atlas Cargo</div>
+      <div class="modulo">
+        <label>Módulo de produto</label>
+        <select aria-label="Módulo de produto">
+          <option>Todos os módulos</option>
+        </select>
+      </div>
+      <nav>
+        <div class="grupo">Cadastros</div>
+        <a class="item" href="#"><span class="dot">≡</span> Cadastro Geral</a>
+        <a class="item" href="#"><span class="dot">·</span> Cidade</a>
+        <div class="grupo">Equipamentos</div>
+        <a class="item" href="#"><span class="dot">▣</span> Veículos</a>
+        <a class="item" href="#"><span class="dot">·</span> Classe frota</a>
+        <div class="grupo">Logística</div>
+        <a class="item" href="#"><span class="dot">→</span> Viagem</a>
+        <a class="item ativo" href="#"><span class="dot">▹</span> Disparos</a>
+        <a class="item" href="#"><span class="dot">·</span> Roteiro</a>
+        <a class="item" href="#"><span class="dot">·</span> Situação</a>
+      </nav>
+    </aside>
+
+    <div class="main">
+      <header class="top">
+        <button class="hamb" type="button" aria-label="Menu">≡</button>
+        <div class="quem">
+          <strong>Torre logística</strong>
+          <span>default · instalação padrão</span>
+        </div>
+        <div class="spacer"></div>
+        <div class="icones" aria-hidden="true">
+          <button class="ico" type="button">☎</button>
+          <button class="ico" type="button">?</button>
+          <button class="ico" type="button">▣</button>
+          <button class="ico" type="button">⌂</button>
+        </div>
+        <div class="idioma">Idioma <b>PT</b><span>ES</span></div>
+        <button class="sair" type="button">Sair</button>
+      </header>
+
+      <div class="content">
+        <div class="titulo">
+          <div>
+            <h1>Disparos</h1>
+            <p>Viagem aberta com aceite na mesa vem na frente. Campanha que ainda sai fica atrás.</p>
+          </div>
+          <div class="quando">08/12/2026 · manhã da torre</div>
+        </div>
+
+        <div class="grade">
+          <section class="card" aria-label="Ondas">
+            <h2>Ondas</h2>
+            <article class="onda-item sel">
+              <div class="rota">9041 · Curitiba → Joinville</div>
+              <div class="qtd">12</div>
+              <div class="meta">Manual · coleta hoje 14:00</div>
+              <div class="estado">Aceite na mesa</div>
+            </article>
+            <article class="onda-item">
+              <div class="rota">Cargas Sul · 3 viagens</div>
+              <div class="qtd">28</div>
+              <div class="meta">Campanha · envio 07:40</div>
+              <div class="estado">Ainda saindo</div>
+            </article>
+            <article class="onda-item">
+              <div class="rota">9038 · Londrina → Maringá</div>
+              <div class="qtd">9</div>
+              <div class="meta">Manual · coleta ontem</div>
+              <div class="estado">Fechada</div>
+            </article>
+          </section>
+
+          <section class="card" aria-label="Viagem 9041">
+            <div class="cabeca">
+              <div>
+                <h2>Viagem 9041 · Curitiba → Joinville</h2>
+                <div class="meta">Disparo manual das 08:14 · classe da viagem no anúncio</div>
+              </div>
+              <div class="resumo">12 acionados<br>6 abriram o link<br>5 responderam</div>
+            </div>
+
+            <div class="kpis">
+              <article class="kpi">
+                <div class="bolha">1</div>
+                <div><span class="nome">Escolher agora</span><strong>Rita Colaço</strong><em>aceitou 08:44</em></div>
+              </article>
+              <article class="kpi warn">
+                <div class="bolha">1</div>
+                <div><span class="nome">Ligar</span><strong>Helena Vaz</strong><em>abriu 08:55 e calou</em></div>
+              </article>
+              <article class="kpi">
+                <div class="bolha">5</div>
+                <div><span class="nome">Reenviar</span><strong>Sem abrir o link</strong><em>mensagem saiu</em></div>
+              </article>
+              <article class="kpi bad">
+                <div class="bolha">1</div>
+                <div><span class="nome">Corrigir telefone</span><strong>Marcos Tel</strong><em>envio falhou</em></div>
+              </article>
+            </div>
+
+            <div class="filtros">
+              <span class="on">Para trabalhar agora</span>
+              <span>Onda inteira</span>
+              <span>Aguarda torre</span>
+              <span>Abriu e calou</span>
+              <span>Sem acesso</span>
+              <span>Falha</span>
+            </div>
+
+            <table>
+              <thead>
+                <tr>
+                  <th>Pessoa</th>
+                  <th>Passo</th>
+                  <th>Acessou</th>
+                  <th>Gesto</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="pessoa">Rita Colaço</span><span class="sub">TAC · truck</span></td>
+                  <td>Aceitou, aguarda a torre</td>
+                  <td>08:40</td>
+                  <td><span class="gesto primario">Escolher agora</span></td>
+                </tr>
+                <tr>
+                  <td><span class="pessoa">Helena Vaz</span><span class="sub">TAC · toco</span></td>
+                  <td>Abriu e não respondeu</td>
+                  <td>08:55</td>
+                  <td><span class="gesto atencao">Ligar</span></td>
+                </tr>
+                <tr>
+                  <td><span class="pessoa">Caio Bento</span><span class="sub">Frota · toco</span></td>
+                  <td>Enviado, sem acesso</td>
+                  <td>—</td>
+                  <td><span class="gesto">Reenviar</span></td>
+                </tr>
+                <tr>
+                  <td><span class="pessoa">Neusa Klein</span><span class="sub">TAC · truck</span></td>
+                  <td>Enviado, sem acesso</td>
+                  <td>—</td>
+                  <td><span class="gesto">Reenviar</span></td>
+                </tr>
+                <tr>
+                  <td><span class="pessoa">Igor Salomão</span><span class="sub">Agregado · bitruck</span></td>
+                  <td>Enviado, sem acesso</td>
+                  <td>—</td>
+                  <td><span class="gesto">Reenviar</span></td>
+                </tr>
+                <tr>
+                  <td><span class="pessoa">Vera Luz</span><span class="sub">TAC · toco</span></td>
+                  <td>Enviado, sem acesso</td>
+                  <td>—</td>
+                  <td><span class="gesto">Reenviar</span></td>
+                </tr>
+                <tr>
+                  <td><span class="pessoa">Beto Amaral</span><span class="sub">Frota · truck</span></td>
+                  <td>Enviado, sem acesso</td>
+                  <td>—</td>
+                  <td><span class="gesto">Reenviar</span></td>
+                </tr>
+                <tr>
+                  <td><span class="pessoa">Marcos Tel</span><span class="sub">Número incompleto</span></td>
+                  <td>Falha no envio</td>
+                  <td>—</td>
+                  <td><span class="gesto erro">Corrigir telefone</span></td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="arquivo"><strong>Encerrados nesta onda · 4.</strong> Paulo Henrique confirmado às 08:31. Davi Nunes aceitou e ficou de fora. Lúcia Prado recusou, já está em viagem. Omar Dias recusou pelo valor.</p>
+          </section>
+        </div>
+        <p class="exemplo">Exemplo para validação. Nomes e horários não são operação real. Atualize a página se o navegador ainda mostrar o desenho anterior.</p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

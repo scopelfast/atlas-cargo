@@ -5,6 +5,23 @@
 
 (function() {
   const t = (k) => (typeof window.tWeb === 'function' ? window.tWeb(k) : k);
+  const fetchDireto = window.fetch.bind(window);
+  function fetch(input, init) {
+    const base = init && typeof init === 'object' ? init : {};
+    const extra = {};
+    const h = base.headers;
+    if (h) {
+      if (typeof Headers !== 'undefined' && h instanceof Headers) {
+        h.forEach((v, k) => { extra[k] = v; });
+      } else if (Array.isArray(h)) {
+        h.forEach((par) => { if (par && par.length >= 2) extra[par[0]] = par[1]; });
+      } else {
+        Object.assign(extra, h);
+      }
+    }
+    const headers = getAuthHeadersRel(extra);
+    return fetchDireto(input, Object.assign({}, base, { headers }));
+  }
   let chartStatus = null;
   let chartPorData = null;
   let dadosAtuais = null;

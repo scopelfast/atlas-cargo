@@ -2374,6 +2374,17 @@
 
   // Função auxiliar para aplicar parâmetros ao módulo carregado
   function aplicarParametrosModulo(params) {
+    if (params.wmsCdNfe != null && String(params.wmsCdNfe).trim() !== '') {
+      const cdNota = params.wmsCdNfe;
+      const tentarNota = function (faltam) {
+        if (typeof window.abrirDetalheWmsRecebimento === 'function') {
+          window.abrirDetalheWmsRecebimento(cdNota);
+          return;
+        }
+        if (faltam > 0) setTimeout(function () { tentarNota(faltam - 1); }, 400);
+      };
+      tentarNota(6);
+    }
     if (params.idViagem) {
       const filtroIdViagem = document.getElementById('filtroIdViagem');
       if (filtroIdViagem) {

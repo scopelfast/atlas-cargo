@@ -68,7 +68,7 @@ function rotuloTipoMovimento(tp, opts) {
   if (opts.fgExpedicaoEstornada) return 'Expedição estornada (reabertura)';
   const t = String(tp || '').toUpperCase();
   if (t === 'ENTRADA_RECEBIMENTO') return 'Entrada';
-  if (t === 'EXPEDICAO_SAIDA') return 'Saída';
+  if (t === 'EXPEDICAO_SAIDA' || t === 'CROSSDOCK_SAIDA') return 'Saída';
   if (t === 'EXPEDICAO_ESTORNO') return 'Estorno saída';
   if (t === 'EXPEDICAO_LIQUIDA') return 'Expedição (líquido)';
   if (t === 'INVENTARIO_AJUSTE') return 'Ajuste inventário';
@@ -309,7 +309,8 @@ function montarDocumentoLinha(row, ctx) {
     (tp === 'ENTRADA_RECEBIMENTO' ||
       row.REF_CD_NFE ||
       tp === 'EXPEDICAO_SAIDA' ||
-      tp === 'EXPEDICAO_ESTORNO')
+      tp === 'EXPEDICAO_ESTORNO' ||
+      tp === 'CROSSDOCK_SAIDA')
   ) {
     return formatDocumentoNf(row.NUMERO_NF, row.SERIE);
   }
@@ -751,6 +752,33 @@ function recalcularSaldoNaOrdemExibida(linhas, saldoInicialPorChave, comSaldoIni
  * @param {object[]} linhas
  * @param {{ dtDe?: string }} opts
  */
+async function carregarNfCrossdockSaida(tenantId, linhas) {
+  const chaves = [];
+  for (const row of linhas || []) {
+    if (String(row.TP_MOVIMENTO || '').toUpperCase() !== 'CROSSDOCK_SAIDA') continue;
+    const key = String(row.IDEMPOTENCY_KEY || '');
+    const m = key.match(/^CDK_SAIDA\|L\d+\|N(\d+)\|O\d+\|I([^|]*)\|P\d+/);
+    if (!m) continue;
+    chaves.push({ key, cdNfe: parseInt(m[1], 10), nItem: m[2] });
+  }
+  const mapa = new Map();
+  const ids = [...new Set(chaves.map((c) => c.cdNfe).filter(Number.isFinite))];
+  if (!ids.length) return mapa;
+  const r = await pool.query(
+    `SELECT "CD_NFE", "NUMERO_NF", "SERIE"
+       FROM "WMS_NFE_ENTRADA"
+      WHERE "TENANT_ID" = $1 AND "CD_NFE" = ANY($2::int[])`,
+    [tenantId, ids]
+  );
+  const porId = new Map((r.rows || []).map((row) => [parseInt(row.CD_NFE, 10), row]));
+  for (const item of chaves) {
+    const nf = porId.get(item.cdNfe);
+    if (!nf) continue;
+    mapa.set(item.key, { CD_NFE: nf.CD_NFE, NUMERO_NF: nf.NUMERO_NF, SERIE: nf.SERIE, N_ITEM: item.nItem });
+  }
+  return mapa;
+}
+
 async function enriquecerLinhasMovimentacao(tenantId, linhas, opts) {
   opts = opts || {};
   linhas = linhas || [];
@@ -772,6 +800,7 @@ async function enriquecerLinhasMovimentacao(tenantId, linhas, opts) {
   const mapaNf = await carregarItensNfSaidaPorCargaProduto(tenantId, paresExp);
   const mapaTransf = await carregarTransferenciaPorMovimento(tenantId, cdMovimentos);
   const mapaBaixa = await carregarBaixaPorMovimentos(tenantId, cdMovimentos);
+  const mapaCross = await carregarNfCrossdockSaida(tenantId, linhas);
 
   let expandidas = explodirLinhasExpedicao(linhas, mapaNf);
 
@@ -795,8 +824,14 @@ async function enriquecerLinhasMovimentacao(tenantId, linhas, opts) {
         if (b.CODIGO_OL) extra.OBS_DOCUMENTO = `OL ${b.CODIGO_OL} — ${b.DS_MOTIVO || ''}`.trim();
       }
     }
-    if (row.NUMERO_NF && !row.SERIE && row.REF_CD_NFE) {
-      /* série já pode vir do SQL ent */
+    if (tp === 'CROSSDOCK_SAIDA') {
+      const nf = mapaCross.get(String(row.IDEMPOTENCY_KEY || ''));
+      if (nf) {
+        extra.NUMERO_NF = nf.NUMERO_NF;
+        extra.SERIE = nf.SERIE;
+        extra.REF_CD_NFE = nf.CD_NFE;
+        extra.N_ITEM = nf.N_ITEM;
+      }
     }
     return Object.assign({}, row, extra);
   });

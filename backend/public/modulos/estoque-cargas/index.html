@@ -842,6 +842,25 @@
           </div>
           <p id="cargaNfFiltroResumo" class="hint" style="display: none; margin: 0;"></p>
         </div>
+        <div id="cargaPaletesBox" class="filtros-box" style="margin: 16px 0;">
+          <h3 style="margin-top: 0;"><i class="bx bx-package"></i> Paletes que estão saindo</h3>
+          <p class="hint" style="margin-top: 0;">Leia a etiqueta do palete que está subindo. O sistema confere o código e a quantidade com as notas desta carga. Se a etiqueta tiver mais do que a nota pede, avisa e gera outra etiqueta para a sobra. A quantidade não se digita. O saldo oficial só baixa na expedição.</p>
+          <div class="filtros-grid" style="max-width: 860px;">
+            <div>
+              <label for="cargaPaleteCodigo">Etiqueta do palete</label>
+              <input type="text" id="cargaPaleteCodigo" class="form-control" maxlength="32" placeholder="Ler ou digitar o PLT" autocomplete="off" />
+            </div>
+          </div>
+          <div class="filtros-actions">
+            <button type="button" class="btn-filtro btn-filtro-aplicar" id="btnConferirPaleteCarga"><i class="bx bx-barcode-reader"></i> Conferir etiqueta</button>
+            <button type="button" class="btn-filtro btn-filtro-novo" id="btnAtrelarPaleteCarga" disabled><i class="bx bx-link"></i> Atrelar o que a nota pede</button>
+          </div>
+          <div id="cargaPaleteConferencia" class="hint" style="display: none; margin-top: 10px;"></div>
+          <div id="cargaPaleteSobra" class="hint" style="display: none; margin-top: 10px;"></div>
+          <div id="listaCargaPaletes" class="wms-sep-table-wrap" style="margin-top: 12px;">
+            <p class="empty" style="padding: 16px;">Nenhum palete atrelado.</p>
+          </div>
+        </div>
         <h3><i class="bx bx-plus"></i> Incluir NF disponível</h3>
         <div class="filtros-grid" style="max-width: 720px;">
           <div style="grid-column: 1 / -1;">
@@ -876,6 +895,7 @@
           <li>Resolva cadastro de entrega pendente antes de montar. NF fora de carga pode ser excluída enquanto a tela permitir.</li>
           <li>No Grid, <strong>Criar carga</strong> com descrição que identifique rota, data e veículo.</li>
           <li>Em Dados, <strong>Adicionar à carga</strong> ou bipar a chave de 44 dígitos. Confira o dono da carga com as notas.</li>
+          <li>No mesmo Dados, leia a etiqueta do palete que está saindo e <strong>Conferir etiqueta</strong>. O sistema compara com a quantidade das notas desta carga. Se a etiqueta tiver mais, a mensagem diz quanto sai e que a sobra precisa de outra etiqueta. <strong>Atrelar o que a nota pede</strong> usa esse número. A quantidade não é digitada. A sobra volta em <strong>5.3.Acondicionamento</strong>, aba <strong>Guardar sobra</strong>. Isso não dá baixa no saldo. A baixa continua na Expedição. Carga já em expedição não aceita palete.</li>
           <li><strong>Distribuir NF por rota</strong> sugere a alocação. Revise o Grid antes de liberar para a expedição.</li>
           <li><strong>Imprimir resumo ¹</strong> é a visão consolidada da carga. <strong>Resumo ²</strong> é o romaneio por NF e cliente. Frio costuma ser impresso na expedição.</li>
           <li>Transferir destino ou mesclar cargas quando o veículo mudou. Leia o resumo do modal antes de confirmar.</li>
@@ -1385,6 +1405,6 @@
   <script src="/js/wms-file-escolher.js?v=20261203"></script>
   <script src="/js/cache-buster.js?v=202604281900"></script>
   <script src="/js/grid-editor.js?v=20261206-padrao"></script>
-  <script src="js/script.js?v=20261206-grid"></script>
+  <script src="js/script.js?v=20261208-palete3"></script>
 </body>
 </html>

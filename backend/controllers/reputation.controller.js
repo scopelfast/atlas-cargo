@@ -249,67 +249,53 @@ const reputationController = {
       const { periodoInicio, periodoFim, limit = 100, offset = 0 } = req.query;
       
       const pool = await poolPromise;
-      const request = pool.request();
-      request.input('tenantId', sql.NVarChar(64), tenantIdForRequest(req));
-
-      let query = `
-        SELECT 
-          rd.ID,
-          rd.ID_MOTORISTA,
-          rd.PONTUACAO_GERAL,
-          rd.ENTREGAS_NO_PRAZO,
-          rd.ENTREGAS_TOTAL,
-          rd.AVALIACOES_MEDIA,
-          rd.TEMPO_MEDIO_RESPOSTA,
-          rd.TAXA_ACEITACAO,
-          rd.PERIODO_INICIO,
-          rd.PERIODO_FIM,
-          rd.DH_CALCULO,
-          cg.RZSOCIAL as NOME_MOTORISTA,
-          ROW_NUMBER() OVER (ORDER BY rd.PONTUACAO_GERAL DESC, rd.ENTREGAS_TOTAL DESC) as POSICAO
-        FROM [dbo].[RANKING_DATA] rd
-        LEFT JOIN [dbo].[CADASTROGERAL] cg ON rd.ID_MOTORISTA = cg.CDCADASTRO AND cg."TENANT_ID" = @tenantId
-        WHERE rd."TENANT_ID" = @tenantId
-      `;
-
+      const tenantId = tenantIdForRequest(req);
+      const params = [tenantId];
+      let where = 'WHERE rd."TENANT_ID" = $1';
       if (periodoInicio) {
-        request.input('periodoInicio', sql.Date, periodoInicio);
-        query += ` AND rd.PERIODO_INICIO >= @periodoInicio`;
+        params.push(periodoInicio);
+        where += ` AND rd."PERIODO_INICIO" >= $${params.length}`;
       }
       if (periodoFim) {
-        request.input('periodoFim', sql.Date, periodoFim);
-        query += ` AND rd.PERIODO_FIM <= @periodoFim`;
+        params.push(periodoFim);
+        where += ` AND rd."PERIODO_FIM" <= $${params.length}`;
       }
-
-      query += ` ORDER BY rd.PONTUACAO_GERAL DESC, rd.ENTREGAS_TOTAL DESC
-        OFFSET @offset ROWS
-        FETCH NEXT @limit ROWS ONLY
-      `;
-
-      request.input('offset', sql.Int, parseInt(offset));
-      request.input('limit', sql.Int, parseInt(limit));
-
-      const result = await request.query(query);
-
-      // Contar total
-      let countQuery = `SELECT COUNT(*) as total FROM [dbo].[RANKING_DATA] rd WHERE rd."TENANT_ID" = @tenantId`;
-      const countRequest = pool.request();
-      countRequest.input('tenantId', sql.NVarChar(64), tenantIdForRequest(req));
-      if (periodoInicio) {
-        countRequest.input('periodoInicio', sql.Date, periodoInicio);
-        countQuery += ` AND rd.PERIODO_INICIO >= @periodoInicio`;
-      }
-      if (periodoFim) {
-        countRequest.input('periodoFim', sql.Date, periodoFim);
-        countQuery += ` AND rd.PERIODO_FIM <= @periodoFim`;
-      }
-
-      const countResult = await countRequest.query(countQuery);
-      const total = countResult.recordset[0].total;
+      const filtro = params.slice();
+      const off = Math.max(0, parseInt(offset, 10) || 0);
+      const lim = Math.min(500, Math.max(1, parseInt(limit, 10) || 100));
+      params.push(off, lim);
+      const result = await pool.query(
+        `SELECT
+           rd."ID",
+           rd."ID_MOTORISTA",
+           rd."PONTUACAO_GERAL",
+           rd."ENTREGAS_NO_PRAZO",
+           rd."ENTREGAS_TOTAL",
+           rd."AVALIACOES_MEDIA",
+           rd."TEMPO_MEDIO_RESPOSTA",
+           rd."TAXA_ACEITACAO",
+           rd."PERIODO_INICIO",
+           rd."PERIODO_FIM",
+           rd."DH_CALCULO",
+           cg."RZSOCIAL" AS "NOME_MOTORISTA",
+           ROW_NUMBER() OVER (ORDER BY rd."PONTUACAO_GERAL" DESC, rd."ENTREGAS_TOTAL" DESC) AS "POSICAO"
+         FROM "RANKING_DATA" rd
+         LEFT JOIN "CADASTROGERAL" cg
+           ON rd."ID_MOTORISTA" = cg."CDCADASTRO" AND cg."TENANT_ID" = rd."TENANT_ID"
+         ${where}
+         ORDER BY rd."PONTUACAO_GERAL" DESC, rd."ENTREGAS_TOTAL" DESC
+         OFFSET $${filtro.length + 1} LIMIT $${filtro.length + 2}`,
+        params
+      );
+      const countResult = await pool.query(
+        `SELECT COUNT(*)::int AS total FROM "RANKING_DATA" rd ${where}`,
+        filtro
+      );
+      const total = countResult.rows[0] ? countResult.rows[0].total : 0;
 
       res.json({
         success: true,
-        data: result.recordset,
+        data: result.rows,
         total: total
       });
     } catch (err) {
@@ -369,27 +355,27 @@ const reputationController = {
       // Top 10
       let top10Query = `
         SELECT TOP 10
-          rd.ID_MOTORISTA,
-          cg.RZSOCIAL as NOME_MOTORISTA,
-          rd.PONTUACAO_GERAL,
-          rd.ENTREGAS_NO_PRAZO,
-          rd.ENTREGAS_TOTAL,
-          rd.AVALIACOES_MEDIA
+          rd."ID_MOTORISTA",
+          cg."RZSOCIAL" as "NOME_MOTORISTA",
+          rd."PONTUACAO_GERAL",
+          rd."ENTREGAS_NO_PRAZO",
+          rd."ENTREGAS_TOTAL",
+          rd."AVALIACOES_MEDIA"
         FROM [dbo].[RANKING_DATA] rd
-        LEFT JOIN [dbo].[CADASTROGERAL] cg ON rd.ID_MOTORISTA = cg.CDCADASTRO AND cg."TENANT_ID" = @tenantId
+        LEFT JOIN [dbo].[CADASTROGERAL] cg ON rd."ID_MOTORISTA" = cg."CDCADASTRO" AND cg."TENANT_ID" = @tenantId
         WHERE rd."TENANT_ID" = @tenantId
       `;
 
       if (periodoInicio) {
         request.input('periodoInicio', sql.Date, periodoInicio);
-        top10Query += ` AND rd.PERIODO_INICIO >= @periodoInicio`;
+        top10Query += ` AND rd."PERIODO_INICIO" >= @periodoInicio`;
       }
       if (periodoFim) {
         request.input('periodoFim', sql.Date, periodoFim);
-        top10Query += ` AND rd.PERIODO_FIM <= @periodoFim`;
+        top10Query += ` AND rd."PERIODO_FIM" <= @periodoFim`;
       }
 
-      top10Query += ` ORDER BY rd.PONTUACAO_GERAL DESC`;
+      top10Query += ` ORDER BY rd."PONTUACAO_GERAL" DESC`;
 
       const top10Result = await request.query(top10Query);
 
@@ -399,49 +385,49 @@ const reputationController = {
         .input('tenantId', sql.NVarChar(64), tenantIdForRequest(req))
         .query(`
         SELECT 
-          FORMAT(PERIODO_INICIO, 'yyyy-MM') as MES,
-          AVG(PONTUACAO_GERAL) as PONTUACAO_MEDIA,
-          SUM(ENTREGAS_TOTAL) as TOTAL_ENTREGAS,
-          AVG(AVALIACOES_MEDIA) as MEDIA_AVALIACOES
-        FROM [dbo].[RANKING_DATA]
-        WHERE "TENANT_ID" = @tenantId
-          AND PERIODO_INICIO >= DATEADD(MONTH, -12, GETDATE())
-        GROUP BY FORMAT(PERIODO_INICIO, 'yyyy-MM')
-        ORDER BY MES
+          to_char(rd."PERIODO_INICIO", 'YYYY-MM') as "MES",
+          AVG(rd."PONTUACAO_GERAL") as "PONTUACAO_MEDIA",
+          SUM(rd."ENTREGAS_TOTAL") as "TOTAL_ENTREGAS",
+          AVG(rd."AVALIACOES_MEDIA") as "MEDIA_AVALIACOES"
+        FROM [dbo].[RANKING_DATA] rd
+        WHERE rd."TENANT_ID" = @tenantId
+          AND rd."PERIODO_INICIO" >= (CURRENT_TIMESTAMP - INTERVAL '12 months')
+        GROUP BY to_char(rd."PERIODO_INICIO", 'YYYY-MM')
+        ORDER BY "MES"
       `);
 
       // Distribuição de pontuação
       const distReq = pool.request().input('tenantId', sql.NVarChar(64), tenantIdForRequest(req));
-      let distWhere = `WHERE "TENANT_ID" = @tenantId`;
+      let distWhere = `WHERE rd."TENANT_ID" = @tenantId`;
       if (periodoInicio) {
         distReq.input('periodoInicio', sql.Date, periodoInicio);
-        distWhere += ` AND PERIODO_INICIO >= @periodoInicio`;
+        distWhere += ` AND rd."PERIODO_INICIO" >= @periodoInicio`;
       }
       if (periodoFim) {
         distReq.input('periodoFim', sql.Date, periodoFim);
-        distWhere += ` AND PERIODO_FIM <= @periodoFim`;
+        distWhere += ` AND rd."PERIODO_FIM" <= @periodoFim`;
       }
       const distribuicaoResult = await distReq.query(`
         SELECT 
           CASE 
-            WHEN PONTUACAO_GERAL >= 90 THEN '90-100'
-            WHEN PONTUACAO_GERAL >= 80 THEN '80-89'
-            WHEN PONTUACAO_GERAL >= 70 THEN '70-79'
-            WHEN PONTUACAO_GERAL >= 60 THEN '60-69'
+            WHEN rd."PONTUACAO_GERAL" >= 90 THEN '90-100'
+            WHEN rd."PONTUACAO_GERAL" >= 80 THEN '80-89'
+            WHEN rd."PONTUACAO_GERAL" >= 70 THEN '70-79'
+            WHEN rd."PONTUACAO_GERAL" >= 60 THEN '60-69'
             ELSE '0-59'
-          END as FAIXA,
-          COUNT(*) as QUANTIDADE
-        FROM [dbo].[RANKING_DATA]
+          END as "FAIXA",
+          COUNT(*) as "QUANTIDADE"
+        FROM [dbo].[RANKING_DATA] rd
         ${distWhere}
         GROUP BY 
           CASE 
-            WHEN PONTUACAO_GERAL >= 90 THEN '90-100'
-            WHEN PONTUACAO_GERAL >= 80 THEN '80-89'
-            WHEN PONTUACAO_GERAL >= 70 THEN '70-79'
-            WHEN PONTUACAO_GERAL >= 60 THEN '60-69'
+            WHEN rd."PONTUACAO_GERAL" >= 90 THEN '90-100'
+            WHEN rd."PONTUACAO_GERAL" >= 80 THEN '80-89'
+            WHEN rd."PONTUACAO_GERAL" >= 70 THEN '70-79'
+            WHEN rd."PONTUACAO_GERAL" >= 60 THEN '60-69'
             ELSE '0-59'
           END
-        ORDER BY FAIXA
+        ORDER BY "FAIXA"
       `);
 
       res.json({

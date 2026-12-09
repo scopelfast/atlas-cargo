@@ -13,6 +13,7 @@ router.get(
   '/wms/relatorios/demonstrativo-movimentacao',
   rel.listarDemonstrativoMovimentacaoRelatorio
 );
+router.get('/wms/relatorios/notas-cross', rel.listarNotasCrossRelatorio);
 router.get('/wms/relatorios/separacao-opl', rel.listarSeparacaoOplRelatorio);
 router.get('/wms/relatorios/comparativo-nf-opl', rel.listarComparativoNfOplRelatorio);
 router.get('/wms/relatorios/conversao-embalagem', rel.listarConversaoEmbalagemRelatorio);

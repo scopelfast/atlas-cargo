@@ -1258,11 +1258,11 @@
       </div>
       <div class="filtros-box" id="painelCrossdock">
         <h3><i class="bx bx-package"></i> Crossdocking em lote</h3>
-        <p class="crossdock-hint">Vincular, desvincular ou trocar a fase não altera saldo, conferência nem status da NF. A carga associada não é expedida daqui.</p>
+        <p class="crossdock-hint">Vincular ou desvincular não altera saldo, conferência nem status da NF. A saída para o veículo 5.4 fica no Crossdocking, aba Carga. Cada nota mostra onde está: no veículo, pronta para separar, na van ou saiu.</p>
         <div class="filtros-grid" style="grid-template-columns: 1.2fr 1.2fr 1fr 1fr;">
           <div>
-            <label for="crossdock_codigo">Código do lote *</label>
-            <input type="text" id="crossdock_codigo" class="form-control" maxlength="40" placeholder="Ex.: CDK-2026-04-27-A" />
+            <label for="crossdock_codigo">Código do lote</label>
+            <input type="text" id="crossdock_codigo" class="form-control" maxlength="40" readonly tabindex="-1" placeholder="Gerado ao criar" title="Gerado automaticamente" />
           </div>
           <div>
             <label for="crossdock_nome">Nome do lote</label>
@@ -1277,10 +1277,6 @@
             <input type="text" id="crossdock_obs" class="form-control" maxlength="255" placeholder="Opcional" />
           </div>
         </div>
-        <label class="crossdock-hint" for="crossdock_exigir_seq_novo">
-          <input type="checkbox" id="crossdock_exigir_seq_novo" />
-          Exigir sequência neste lote (RECEBIMENTO → SEPARACAO → PRE_EMBARQUE → EMBARCADO → ENCERRADO). Desmarcado, a troca continua livre.
-        </label>
         <div class="filtros-actions" style="margin-top: 6px;">
           <button type="button" id="btnCriarLoteCrossdock" class="btn-filtro btn-filtro-novo"><i class="bx bx-plus-circle"></i> Criar lote</button>
         </div>
@@ -1290,14 +1286,12 @@
             <input type="text" id="crossdock_filtro_codigo" class="form-control" maxlength="40" placeholder="Parte do código" />
           </div>
           <div>
-            <label for="crossdock_filtro_fase">Filtrar fase</label>
+            <label for="crossdock_filtro_fase">Pasta</label>
             <select id="crossdock_filtro_fase" class="form-control">
               <option value="">Todas</option>
-              <option value="RECEBIMENTO">RECEBIMENTO</option>
-              <option value="SEPARACAO">SEPARACAO</option>
-              <option value="PRE_EMBARQUE">PRE_EMBARQUE</option>
-              <option value="EMBARCADO">EMBARCADO</option>
-              <option value="ENCERRADO">ENCERRADO</option>
+              <option value="A">Aberta</option>
+              <option value="F">Fechada</option>
+              <option value="E">Encerrada</option>
             </select>
           </div>
           <div class="filtros-actions" style="align-items: flex-end;">
@@ -1310,42 +1304,15 @@
             <option value="">Selecione...</option>
           </select>
         </div>
-        <p id="crossdock_carga_atual" class="crossdock-hint">Lote sem carga programada.</p>
-        <div class="filtros-grid" style="margin-top:10px; grid-template-columns: 1.5fr 1fr;">
+        <p id="crossdock_carga_atual" class="crossdock-hint">A saída para o veículo 5.4 fica no Crossdocking, aba Carga.</p>
+        <div class="filtros-grid" style="margin-top:10px;">
           <div>
             <label for="crossdock_nfes">Anexar NF-e no lote (CD_NFE ou chave 44 dígitos; separados por vírgula)</label>
-            <input type="text" id="crossdock_nfes" class="form-control" placeholder="Ex.: 1201 ou NFe-41260405037980000382550020016321681088696246" />
-          </div>
-          <div>
-            <label for="crossdock_fase">Trocar fase do lote</label>
-            <select id="crossdock_fase" class="form-control">
-              <option value="RECEBIMENTO">RECEBIMENTO</option>
-              <option value="SEPARACAO">SEPARACAO</option>
-              <option value="PRE_EMBARQUE">PRE_EMBARQUE</option>
-              <option value="EMBARCADO">EMBARCADO</option>
-              <option value="ENCERRADO">ENCERRADO</option>
-            </select>
-            <label class="crossdock-hint" for="crossdock_exigir_seq">
-              <input type="checkbox" id="crossdock_exigir_seq" />
-              Exigir sequência de fases neste lote
-            </label>
-          </div>
-        </div>
-        <div class="filtros-grid" style="margin-top:10px; grid-template-columns: 1fr auto auto;">
-          <div>
-            <label for="crossdock_cd_carga">Carga programada (opcional, código já existente)</label>
-            <input type="number" id="crossdock_cd_carga" class="form-control" min="1" step="1" placeholder="CD_CARGA do mesmo tenant" />
-          </div>
-          <div class="filtros-actions" style="align-items: flex-end;">
-            <button type="button" id="btnAssociarCargaCrossdock" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-link"></i> Associar carga</button>
-          </div>
-          <div class="filtros-actions" style="align-items: flex-end;">
-            <button type="button" id="btnLimparCargaCrossdock" class="btn-filtro btn-filtro-limpar"><i class="bx bx-x"></i> Remover carga</button>
+            <input type="text" id="crossdock_nfes" class="form-control" placeholder="Ex.: 1201 ou a chave de 44 dígitos" />
           </div>
         </div>
         <div class="filtros-actions">
           <button type="button" id="btnVincularNfesLote" class="btn-filtro btn-filtro-aplicar"><i class="bx bx-link"></i> Anexar NF-e</button>
-          <button type="button" id="btnMudarFaseLote" class="btn-filtro btn-filtro-novo"><i class="bx bx-transfer"></i> Atualizar fase</button>
         </div>
         <div id="crossdockNfesLista" style="margin-top: 12px;"></div>
       </div>
@@ -1363,7 +1330,7 @@
           <li><strong>Salvar conferência</strong> grava a nota e ela continua aberta. O farol amarelo é conferência salva. O verde é nota só importada.</li>
           <li><strong>Encerrar NF</strong> é o passo que faz a quantidade entrar no saldo. O farol vermelho é recebimento encerrado. Gere as etiquetas se a operação pedir.</li>
           <li>No XML, o campo <strong>Carga de crossdock</strong> é opcional. Preenchido, a nota importada entra naquela carreta. Vazio, a importação segue como antes.</li>
-          <li>Nota que está numa carga de crossdock ativa não imprime etiqueta por volume. Imprime uma etiqueta da NF e uma da carga. A etiqueta por volume continua no estoque normal.</li>
+          <li>Etiquetas imprime o modelo de volume da conferência, também quando a nota está numa carga de crossdock. A etiqueta da carreta fica no Crossdocking, aba Carga.</li>
           <li>Dono errado: use <strong>Corrigir dono</strong>. Não apague a NF e não arrume isso na separação.</li>
         </ol>
         <h3>O que esta tela não faz</h3>
@@ -1516,6 +1483,6 @@
       }
     })();
   </script>
-  <script src="js/script.js?v=20261206-imprimir"></script>
+  <script src="js/script.js?v=20261208-pasta"></script>
 </body>
 </html>

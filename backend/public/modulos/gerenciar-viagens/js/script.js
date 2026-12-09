@@ -9,6 +9,12 @@
 
 (function() {
   const t = (k) => (typeof window.tWeb === 'function' ? window.tWeb(k) : k);
+  function textoRegistros(count, sufixo) {
+    let bruto = t('web.modulos.viagens.registrosEncontrados');
+    if (!bruto || bruto.indexOf('web.modulos.') === 0) bruto = '0 registro(s) encontrado(s)';
+    const base = String(bruto).replace(/^0\s*/, '').replace(/\{n\}/g, '').trim();
+    return String(count) + ' ' + base + (sufixo || '');
+  }
 
   // Flag global para controlar se o overlay está visível
   if (typeof window.overlayMostrado === 'undefined') {
@@ -36,6 +42,23 @@
       if (user && (user.login || user.SGUSUARIO)) headers['user-login'] = user.login || user.SGUSUARIO;
     } catch (e) {}
     return headers;
+  }
+
+  const fetchDireto = window.fetch.bind(window);
+  function fetch(input, init) {
+    const base = init && typeof init === 'object' ? init : {};
+    const extra = {};
+    const h = base.headers;
+    if (h) {
+      if (typeof Headers !== 'undefined' && h instanceof Headers) {
+        h.forEach((v, k) => { extra[k] = v; });
+      } else if (Array.isArray(h)) {
+        h.forEach((par) => { if (par && par.length >= 2) extra[par[0]] = par[1]; });
+      } else {
+        Object.assign(extra, h);
+      }
+    }
+    return fetchDireto(input, Object.assign({}, base, { headers: getAuthHeaders(extra) }));
   }
 
   function buildApiUrl(path) {
@@ -1810,7 +1833,7 @@
       const countEl = document.getElementById('viagensGridCountText');
       if (countEl) {
         const count = viagens.length || 0;
-        countEl.textContent = count + ' ' + (t('web.modulos.viagens.registrosEncontrados').replace(/^0\s*/, ''));
+        countEl.textContent = textoRegistros(count);
       }
       
       // Renderizar grid se já estiver inicializado
@@ -8730,7 +8753,7 @@
               ? t('web.modulos.viagens.convocacoesContadorSufixoDivergencia')
               : 'Somente divergência de placas')
           : '';
-      countEl.textContent = count + ' ' + (t('web.modulos.viagens.registrosEncontrados').replace(/^0\s*/, '')) + sufDiv;
+      countEl.textContent = textoRegistros(count, sufDiv);
     }
     
     if (convocacoes.length === 0) {
